@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>پنل ادمین | اوج</title>
+<style>
+  body { font-family: Vazirmatn, Tahoma, sans-serif; background:#0a1628; color:#eee; margin:0; padding:16px; }
+  h1 { font-size:20px; }
+  .card { background:#132038; border-radius:12px; padding:12px; margin-bottom:12px; }
+  .card img { max-width:100%; border-radius:8px; margin:8px 0; }
+  .row { display:flex; gap:8px; margin-top:8px; }
+  button { flex:1; padding:10px; border:none; border-radius:8px; font-weight:bold; cursor:pointer; }
+  .approve { background:#1fae5e; color:#fff; }
+  .reject { background:#c0392b; color:#fff; }
+  #login { max-width:320px; margin:60px auto; display:flex; flex-direction:column; gap:8px; }
+  input { padding:10px; border-radius:8px; border:1px solid #333; background:#0a1628; color:#eee; }
+  #loginBtn { background:#0a84ff; color:#fff; }
+  small { color:#9aa5b1; }
+  #msg { text-align:center; color:#e67e22; }
+</style>
+</head>
+<body>
+
+<div id="login">
+  <h1>ورود ادمین</h1>
+  <input id="email" type="email" placeholder="ایمیل">
+  <input id="password" type="password" placeholder="رمز عبور">
+  <button id="loginBtn">ورود</button>
+  <p id="msg"></p>
+</div>
+
+<div id="panel" style="display:none">
+  <h1>گزارش‌های در انتظار تایید</h1>
+  <div id="list">در حال بارگذاری...</div>
+</div>
+
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+// 🔧 این دو مقدار رو بعد از ساخت پروژه Supabase جایگزین کن
+const SUPABASE_URL = 'https://ukghbwqfgibsxcsundkt.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_PLQ9EgZMX3XbuptfCp8Uow_ZyiV7KOT';
+const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+const loginDiv = document.querySelector('#login');
+const panelDiv = document.querySelector('#panel');
+const listDiv = document.querySelector('#list');
+const msg = document.querySelector('#msg');
+
+document.querySelector('#loginBtn').addEventListener('click', async () => {
+  const email = document.querySelector('#email').value.trim();
+  const password = document.querySelector('#password').value;
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) { msg.textContent = 'خطا: ' + error.message; return; }
+  await checkAdminAndLoad();
+});
+
+async function checkAdminAndLoad() {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return;
+
+  const { data: adminRow } = await supabase.from('admins').select('*').eq('user_id', user.id).maybeSingle();
+  if (!adminRow) {
+    msg.textContent = 'این حساب دسترسی ادمین ندارد.';
+    await supabase.auth.signOut();
+    return;
+  }
+
+  loginDiv.style.display = 'none';
+  panelDiv.style.display = 'block';
+  loadReports();
+}
+
+async function loadReports() {
+  const { data, error } = await supabase
+    .from('reports')
+    .select('*')
+    .eq('status', 'pending')
+    .order('created_at', { ascending: false });
+
+  if (error) { listDiv.textContent = 'خطا در بارگذاری.'; return; }
+  if (!data.length) { listDiv.textContent = 'گزارش در انتظاری وجود ندارد.'; return; }
+
+  listDiv.innerHTML = data.map(r => `
+    <div class="card" data-id="${r.id}">
+      ${r.photo_url ? `<img src="${r.photo_url}">` : ''}
+      <p>${r.description}</p>
+      <small>${r.city || ''} — ${r.reporter_name || 'ناشناس'} — ${new Date(r.created_at).toLocaleString('fa-IR')}</small>
+      <div class="row">
+        <button class="approve">تایید</button>
+        <button class="reject">رد</button>
+      </div>
+    </div>
+  `).join('');
+
+  listDiv.querySelectorAll('.approve').forEach(btn =>
+    btn.addEventListener('click', (e) => updateStatus(e, 'approved')));
+  listDiv.querySelectorAll('.reject').forEach(btn =>
+    btn.addEventListener('click', (e) => updateStatus(e, 'rejected')));
+}
+
+async function updateStatus(e, status) {
+  const card = e.target.closest('.card');
+  const id = card.dataset.id;
+  const { error } = await supabase
+    .from('reports')
+    .update({ status, reviewed_at: new Date().toISOString() })
+    .eq('id', id);
+  if (error) { alert('خطا: ' + error.message); return; }
+  card.remove();
+}
+
+// اگر قبلاً لاگین بوده، مستقیم بره تو پنل
+supabase.auth.getSession().then(({ data }) => {
+  if (data.session) checkAdminAndLoad();
+});
+</script>
+</body>
+</html>
