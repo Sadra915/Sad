@@ -26,6 +26,14 @@ let toastTimer = null;
 let pendingFile = null;
 const signedUrlCache = new Map();
 
+const PROVINCE_CITY_NAMES = ["آرین‌شهر","اسدیه","آیسک","بشرویه","دیهوک","ارسک","اسفدن","عشق‌آباد","اسلامیه","فردوس","گزیک","قاین","حاجی‌آباد","خوسف","خضری دشت‌بیاض","مود","نهبندان","نیمبلوک","قهستان","سرایان","سربیشه","سه‌قلعه","شوسف","طبس","طبس مسینا","زیرکوه","زهان"];
+let selectedCommunityCity = "all";
+function cityOptions(selected = PROVINCE_CITY_NAMES[0]) {
+  return PROVINCE_CITY_NAMES.map(city =>
+    `<option value="${esc(city)}" ${city === selected ? "selected" : ""}>${esc(city)}</option>`
+  ).join("");
+}
+
 const REPORT_REASONS = [
   ["spam", "اسپم یا تبلیغات ناخواسته"],
   ["harassment", "آزار، توهین یا تهدید"],
@@ -190,11 +198,11 @@ async function loadWeatherHub() {
   const [alertsResult, observationsResult] = await Promise.all([
     supabase.from("weather_alerts")
       .select("id,title,body,alert_type,severity,city,neighborhood,starts_at,ends_at,source_label")
-      .eq("city", "بیرجند").eq("status", "published").lte("starts_at", now)
+      .in("city", PROVINCE_CITY_NAMES).eq("status", "published").lte("starts_at", now)
       .order("starts_at", { ascending: false }).limit(12),
     supabase.from("weather_observations")
       .select("id,observation_type,description,city,neighborhood,observed_at,temperature_c,wind_speed_kmh,precipitation_mm")
-      .eq("city", "بیرجند").eq("status", "verified")
+      .in("city", PROVINCE_CITY_NAMES).eq("status", "verified")
       .order("observed_at", { ascending: false }).limit(25),
   ]);
   if (alertsPanel) {
@@ -205,7 +213,7 @@ async function loadWeatherHub() {
           const icon = ({rain:"🌧️",snow:"❄️",dust:"🌫️",wind:"💨",heat:"🌡️",cold:"🧊",storm:"⛈️",flood:"🌊",road:"🚧",general:"📢"})[alert.alert_type] || "📢";
           const severity = ({info:"اطلاع‌رسانی",watch:"مراقبت",warning:"هشدار",emergency:"اضطراری"})[alert.severity] || "اطلاعیه";
           return `<article class="weather-alert severity-${esc(alert.severity)}"><span class="weather-alert-icon">${icon}</span><div><b>${esc(alert.title)} · ${severity}</b><p>${esc(alert.body)}</p><small>${esc(alert.neighborhood || alert.city)} · ${esc(dateLabel(alert.starts_at))}${alert.source_label ? " · " + esc(alert.source_label) : ""}</small></div></article>`;
-        }).join("") || '<div class="inline-empty">در حال حاضر هشدار فعالی برای بیرجند ثبت نشده است.</div>';
+        }).join("") || '<div class="inline-empty">در حال حاضر هشدار فعالی برای شهرهای انتخاب‌شدهٔ استان ثبت نشده است.</div>';
   }
   if (observationsPanel) {
     const types = ({rain:"بارش",snow:"برف",dust:"گردوغبار",wind:"باد",fog:"مه",heat:"گرما",cold:"سرما",storm:"توفان",hail:"تگرگ",other:"سایر"});
@@ -223,8 +231,9 @@ async function loadWeatherHub() {
 }
 function openWeatherObservationForm() {
   if (!requireAuth() || !requireBackend()) return;
-  openModal("ثبت مشاهدهٔ هوا در بیرجند", `
+  openModal("ثبت مشاهدهٔ هوا در استان", `
     <form class="modal-form" id="weatherObservationForm">
+      <label>شهر<select name="city" required>${cityOptions()}</select></label>
       <label>نوع مشاهده<select name="observation_type" required>
         <option value="rain">بارش</option><option value="snow">برف</option><option value="dust">گردوغبار</option><option value="wind">باد</option><option value="fog">مه</option><option value="heat">گرما</option><option value="cold">سرما</option><option value="storm">توفان</option><option value="hail">تگرگ</option><option value="other">سایر</option>
       </select></label>
@@ -252,7 +261,7 @@ function openWeatherObservationForm() {
       const toNumber = value => String(value ?? "").trim() === "" ? null : Number(value);
       const { error } = await supabase.from("weather_observations").insert({
         reporter_id: currentUser.id,
-        city: "بیرجند",
+        city: String(values.city || PROVINCE_CITY_NAMES[0]),
         neighborhood: String(values.neighborhood ?? "").trim() || null,
         observation_type: values.observation_type,
         description: String(values.description ?? "").trim(),
@@ -278,11 +287,25 @@ function openWeatherObservationForm() {
 
 function wireNavigation() {
   $$("[data-view]").forEach(button => button.addEventListener("click", () => switchView(button.dataset.view)));
+  const themeKey = "owj-theme";
+  const initialTheme = localStorage.getItem(themeKey) || localStorage.getItem("owj-social-theme") || "light";
+  document.body.classList.toggle("dark", initialTheme === "dark");
   $("#themeToggle").addEventListener("click", () => {
-    document.body.classList.toggle("dark");
-    localStorage.setItem("owj-social-theme", document.body.classList.contains("dark") ? "dark" : "light");
+    const dark = document.body.classList.toggle("dark");
+    localStorage.setItem(themeKey, dark ? "dark" : "light");
+    localStorage.setItem("owj-social-theme", dark ? "dark" : "light");
   });
-  if (localStorage.getItem("owj-social-theme") === "dark") document.body.classList.add("dark");
+  const cityFilter = $("#communityCityFilter");
+  if (cityFilter) {
+    selectedCommunityCity = cityFilter.value || "all";
+    cityFilter.addEventListener("change", () => {
+      selectedCommunityCity = cityFilter.value || "all";
+      feedOffset = 0;
+      exploreOffset = 0;
+      loadFeed();
+      if (activeView === "explore") loadExplore();
+    });
+  }
   $("#authButton").addEventListener("click", openAuthModal);
   $("#profileButton").addEventListener("click", () => switchView("profile"));
   $("#openComposer").addEventListener("click", openComposer);
@@ -584,8 +607,9 @@ function showFormError(form, message) {
 }
 function openComposer(prefill = "") {
   if (!requireAuth()) return;
-  openModal("ثبت گزارش در بیرجند", `
+  openModal("ثبت گزارش در خراسان جنوبی", `
     <form class="modal-form" id="postForm">
+      <label>شهر<select name="city" required>${cityOptions(selectedCommunityCity === "all" ? PROVINCE_CITY_NAMES[0] : selectedCommunityCity)}</select></label>
       <label>عنوان<input name="title" minlength="3" maxlength="100" required placeholder="مثلاً آسمان نیمه‌ابری در محلهٔ شما"></label>
       <label>توضیحات<textarea name="body" maxlength="1500" placeholder="چه چیزی مشاهده کردی؟"></textarea></label>
       <label>نوع گزارش<select name="kind">
@@ -644,7 +668,7 @@ async function submitPost(event) {
       title,
       body: String(data.body ?? "").trim(),
       kind: String(data.kind || "general"),
-      city: "بیرجند",
+      city: PROVINCE_CITY_NAMES.includes(String(data.city)) ? String(data.city) : PROVINCE_CITY_NAMES[0],
       location_label: String(data.location_label ?? "").trim() || null,
       visibility: String(data.visibility || "public"),
       media_path: media?.path ?? null,
@@ -773,9 +797,12 @@ async function loadFeedPage(append = false, overrideKind = null, containerId = "
   if (!append) container.innerHTML = '<div class="loading-line">در حال دریافت گزارش‌ها…</div>';
   let query = supabase.from("posts")
     .select("id,author_id,title,body,kind,city,location_label,media_path,media_type,media_size_bytes,status,visibility,comments_enabled,view_count,created_at,published_at,edited_at")
-    .eq("status", "approved").is("deleted_at", null).eq("city", "بیرجند")
+    .eq("status", "approved").is("deleted_at", null)
     .order("published_at", { ascending: false })
     .range(append ? offset : 0, (append ? offset : 0) + PAGE_SIZE - 1);
+  query = selectedCommunityCity === "all"
+    ? query.in("city", PROVINCE_CITY_NAMES)
+    : query.eq("city", selectedCommunityCity);
   if (isExplore) {
     query = query.eq("visibility", "public");
     const safeTerm = exploreTerm.replace(/[%,()]/g, " ").trim();
@@ -1589,7 +1616,7 @@ function openEditProfile() {
   openModal("ویرایش پروفایل", `
     <form class="modal-form" id="editProfileForm">
       <label>نام نمایشی<input name="display_name" required minlength="2" maxlength="40" value="${esc(profile.display_name || "")}"></label>
-      <label>نام کاربری<input name="username" required minlength="3" maxlength="24" value="${esc(profile.username || "")}"></label>
+      <label>نام کاربری<input name="username" required pattern="[A-Za-z0-9_]{3,24}" minlength="3" maxlength="24" value="${esc(profile.username || "")}"></label>
       <label>معرفی کوتاه<textarea name="bio" maxlength="300">${esc(profile.bio || "")}</textarea></label>
       <label>تصویر آواتار<input name="avatar_file" type="file" accept="image/*"></label>
       <label>کاور پروفایل<input name="cover_file" type="file" accept="image/*"></label>
@@ -1617,8 +1644,16 @@ function openEditProfile() {
         const cover = await uploadMedia(data.cover_file, "covers");
         changes.profile_cover_path = cover.path;
       }
-      const { error } = await supabase.from("profiles").update(changes).eq("id", currentUser.id);
-      if (error) throw error;
+        const { data: savedProfile, error } = await supabase.from("profiles")
+        .update(changes)
+        .eq("id", currentUser.id)
+        .select("id,display_name,username,bio")
+        .maybeSingle();
+      if (error) {
+        if (error.code === "23505") throw new Error("این نام کاربری قبلاً توسط شخص دیگری انتخاب شده است.");
+        throw error;
+      }
+      if (!savedProfile) throw new Error("پروفایل ذخیره نشد؛ دسترسی حساب یا اتصال را بررسی کن و دوباره تلاش کن.");
       closeModal();
       await loadMyProfile();
       await loadProfileView();
@@ -1656,7 +1691,7 @@ async function openAccountRequest(type) {
 
 async function loadCosmetics() {
   if (!backendReady()) {
-    $("#cosmeticsGrid").innerHTML = '<div class="inline-empty">کاتالوگ ظاهرها در نسخهٔ آزمایشیٔ طراحی نمایش داده می‌شود؛ برای ذخیرهٔ انتخاب‌ها دیتابیس لازم است.</div>';
+    $("#cosmeticsGrid").innerHTML = '<div class="inline-empty">فروشگاه ظاهرها در دسترس نیست؛ اتصال دیتابیس را بررسی کن.</div>';
     return;
   }
   const { data, error } = await supabase.from("cosmetic_catalog")
@@ -1859,11 +1894,15 @@ async function init() {
     });
     if (!currentUser) await Promise.all([loadFeed(), loadStories(), loadRooms()]);
   } else {
-    setConnection(false, "تنظیم دیتابیس لازم است");
+    setConnection(false, "اتصال برقرار نیست");
     updateAuthHeader();
-    $("#feedList").innerHTML = '<div class="inline-empty">ظاهر و مسیرهای اوج آماده‌اند. این نسخه تا اتصال Supabase آزمایشی فقط پیش‌نمایش است و هیچ حساب، پست یا پیامی ذخیره نمی‌کند.</div>';
-    $("#storiesStrip").innerHTML = '<button class="story-item" id="previewStory"><span class="story-ring add"><span>＋</span></span><span>استوری من</span></button><div class="inline-empty">استوری‌های واقعی بعد از اتصال نمایش داده می‌شوند.</div>';
-    $("#roomsList").innerHTML = '<div class="inline-empty">اتاق‌های گفتگو پس از اتصال فعال خواهند شد.</div>';
+    $("#feedList").innerHTML = '<div class="inline-empty">برای فعال شدن فید، تنظیمات اتصال دیتابیس را بررسی کن.</div>';
+    $("#storiesStrip").innerHTML = '<div class="inline-empty">سرویس استوری در دسترس نیست؛ اتصال دیتابیس را بررسی کن.</div>';
+    $("#roomsList").innerHTML = '<div class="inline-empty">اتصال بخش گفتگو برقرار نیست؛ وضعیت سرویس را بررسی کن.</div>';
+  }
+  const requestedView = new URLSearchParams(location.search).get("view");
+  if (["feed","explore","weather","rooms","saved","profile","premium"].includes(requestedView)) {
+    switchView(requestedView);
   }
 }
 init().catch(error => {
