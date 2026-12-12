@@ -2,7 +2,7 @@
 create extension if not exists pgcrypto;
 create table if not exists public.profiles (
  id uuid primary key references auth.users(id) on delete cascade,
- username text unique check (username is null or username ~ '^[a-zA-Z0-9_]{3,24}$'),
+ username text unique check (username is null or username ~ '^[a-zA-Z0-9_]{3,24}' and char_length(username) between 3 and 24),
  display_name text not null default 'کاربر اوج' check (char_length(display_name) between 2 and 40),
  bio text not null default '' check (char_length(bio)<=300),
  avatar_path text,
