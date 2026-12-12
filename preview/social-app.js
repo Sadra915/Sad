@@ -505,7 +505,8 @@ function ticksMarkup(user) {
 async function avatarMarkup(user, sizeClass = "") {
   const url = user?.avatar_path ? await signedUrl(user.avatar_path) : "";
   const frame = user?.avatar_frame_slug ? esc(user.avatar_frame_slug) : "";
-  return `<span class="avatar ${sizeClass} ${frame ? "frame-" + frame : ""}">${url ? `<img src="${esc(safeUrl(url))}" alt="">` : esc(initials(user?.display_name))}</span>`;
+  const preset = user?.avatar_preset_slug ? esc(user.avatar_preset_slug) : "";
+  return `<span class="avatar ${sizeClass} ${frame ? "frame-" + frame : ""} ${preset ? "preset-" + preset : ""}">${url ? `<img src="${esc(safeUrl(url))}" alt="">` : esc(initials(user?.display_name))}</span>`;
 }
 
 async function loadFeed(append = false, overrideKind = null, containerId = "feedList") {
@@ -790,12 +791,14 @@ async function loadRoomMessages() {
     const mediaHtml = media ? (message.media_type === "video"
       ? `<video src="${esc(safeUrl(media))}" controls playsinline></video>`
       : `<img src="${esc(safeUrl(media))}" alt="تصویر پیام" loading="lazy">`) : "";
+    const chatTheme = author?.chat_theme_slug ? "theme-" + esc(author.chat_theme_slug) : "";
+    const messageEffect = author?.message_effect_slug ? "effect-" + esc(author.message_effect_slug) : "";
     return `
       <article class="chat-message ${isMine ? "mine" : ""}" data-message-id="${esc(message.id)}" data-author-id="${esc(message.author_id)}">
         ${avatar}
         <div class="chat-bubble-wrap">
           <div class="chat-bubble-author">${esc(author?.display_name || "کاربر اوج")} ${ticksMarkup(author)}</div>
-          <div class="chat-bubble">${message.body ? esc(message.body) : ""}${mediaHtml}</div>
+          <div class="chat-bubble ${chatTheme} ${messageEffect}">${message.body ? esc(message.body) : ""}${mediaHtml}</div>
           <small class="chat-time">${esc(dateLabel(message.created_at))} · <button class="post-report" data-chat-report="${esc(message.id)}" data-author="${esc(message.author_id)}">گزارش</button></small>
         </div>
       </article>`;
@@ -870,8 +873,9 @@ async function loadProfileView() {
     supabase.from("user_follows").select("followed_id", { count: "exact", head: true }).eq("follower_id", currentUser.id),
   ]);
   const avatar = await avatarMarkup(profile);
+  const themeClass = profile.profile_theme_slug ? "theme-" + esc(profile.profile_theme_slug) : "";
   $("#profilePanel").innerHTML = `
-    <div class="profile-cover"></div>
+    <div class="profile-cover ${themeClass}"></div>
     <div class="profile-head">${avatar}<div class="profile-meta"><h2>${esc(profile.display_name)} ${ticksMarkup(profile)}</h2><p>@${esc(profile.username || "بدون‌نام‌کاربری")}</p></div></div>
     <p class="profile-bio">${esc(profile.bio || "هنوز توضیحی برای پروفایل ثبت نشده است.")}</p>
     <div class="profile-stats">
@@ -879,7 +883,15 @@ async function loadProfileView() {
       <span><b>${Number(followersResult.count ?? 0).toLocaleString("fa-IR")}</b><small>دنبال‌کننده</small></span>
       <span><b>${Number(followingResult.count ?? 0).toLocaleString("fa-IR")}</b><small>دنبال‌شونده</small></span>
       <span><b>${Number(profile.reputation ?? 0).toLocaleString("fa-IR")}</b><small>اعتبار</small></span>
+    </div>
+    <div class="profile-actions">
+      <button class="secondary-button" id="profileBlueRequest">درخواست تیک آبی</button>
+      <button class="secondary-button" id="profilePremiumRequest">درخواست پرمیوم</button>
+      <button class="text-button" id="profileLogout">خروج از حساب</button>
     </div>`;
+  $("#profileBlueRequest").addEventListener("click", () => openAccountRequest("blue_tick"));
+  $("#profilePremiumRequest").addEventListener("click", () => openAccountRequest("premium"));
+  $("#profileLogout").addEventListener("click", logout);
   const { data: myPosts } = await supabase.from("posts").select("*").eq("author_id", currentUser.id).order("created_at", { ascending: false }).limit(10);
   $("#myPosts").innerHTML = (myPosts ?? []).map(post => `
     <article class="post-card"><h3 class="post-title">${esc(post.title)}</h3><p class="post-body">${esc(post.body)}</p><small class="chat-time">${esc(dateLabel(post.created_at))} · ${esc(post.status)}</small></article>`).join("") || '<div class="inline-empty">هنوز پستی ثبت نکرده‌ای.</div>';
@@ -892,6 +904,8 @@ function openEditProfile() {
       <label>نام نمایشی<input name="display_name" required minlength="2" maxlength="40" value="${esc(profile.display_name || "")}"></label>
       <label>نام کاربری<input name="username" required minlength="3" maxlength="24" value="${esc(profile.username || "")}"></label>
       <label>معرفی کوتاه<textarea name="bio" maxlength="300">${esc(profile.bio || "")}</textarea></label>
+      <label>تصویر آواتار<input name="avatar_file" type="file" accept="image/*"></label>
+      <label>کاور پروفایل<input name="cover_file" type="file" accept="image/*"></label>
       <label>حساب<select name="is_private"><option value="false">عمومی</option><option value="true" ${profile.is_private ? "selected" : ""}>خصوصی</option></select></label>
       <button class="modal-submit">ذخیرهٔ تغییرات</button>
     </form>`);
@@ -901,17 +915,31 @@ function openEditProfile() {
     const data = Object.fromEntries(new FormData(form));
     const username = String(data.username).trim().toLowerCase();
     if (!/^[a-z0-9_]{3,24}$/.test(username)) return toast("نام کاربری معتبر نیست.", true);
-    const { error } = await supabase.from("profiles").update({
+    const changes = {
       display_name: String(data.display_name).trim(),
       username,
       bio: String(data.bio ?? "").trim(),
       is_private: data.is_private === "true",
-    }).eq("id", currentUser.id);
-    if (error) return toast(error.message, true);
-    closeModal();
-    await loadProfileView();
-    updateAuthHeader();
-    toast("پروفایل به‌روزرسانی شد.");
+    };
+    try {
+      if (data.avatar_file instanceof File && data.avatar_file.size) {
+        const avatar = await uploadMedia(data.avatar_file, "avatars");
+        changes.avatar_path = avatar.path;
+      }
+      if (data.cover_file instanceof File && data.cover_file.size) {
+        const cover = await uploadMedia(data.cover_file, "covers");
+        changes.profile_cover_path = cover.path;
+      }
+      const { error } = await supabase.from("profiles").update(changes).eq("id", currentUser.id);
+      if (error) throw error;
+      closeModal();
+      await loadMyProfile();
+      await loadProfileView();
+      updateAuthHeader();
+      toast("پروفایل به‌روزرسانی شد.");
+    } catch (error) {
+      toast(error.message || "به‌روزرسانی پروفایل انجام نشد.", true);
+    }
   });
 }
 
