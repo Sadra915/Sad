@@ -43,3 +43,13 @@ test("admin predicate function is executable only by authenticated users", () =>
   assert.match(adminFunctionMigration, /REVOKE EXECUTE ON FUNCTION public\.is_owj_admin\(\) FROM PUBLIC, anon/i);
   assert.match(adminFunctionMigration, /GRANT EXECUTE ON FUNCTION public\.is_owj_admin\(\) TO authenticated/i);
 });
+
+const profileMigration = await readFile(new URL("../supabase/migrations/20261212181301_hide_profile_contact_verification_flag.sql", import.meta.url), "utf8");
+const socialApp = await readFile(new URL("../social-app.js", import.meta.url), "utf8");
+
+test("profile contact verification flag is not selectable by browser roles", () => {
+  assert.match(profileMigration, /REVOKE SELECT ON TABLE public\.profiles FROM PUBLIC, anon, authenticated/i);
+  assert.doesNotMatch(profileMigration, /contact_email_verified/i);
+  assert.match(socialApp, /from\("profiles"\)\.select\("id,username,display_name/);
+  assert.doesNotMatch(socialApp, /from\("profiles"\)\.select\("\*"/);
+});
