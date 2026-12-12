@@ -26,6 +26,8 @@ jobs:
             node --input-type=module --check < "$file"
           done < <(find . -type f -name '*.js' -not -path './.git/*' -print0)
           node --input-type=module --check < media-policy.mjs
+      - name: Test restored weather dashboard and province coverage
+        run: node --test tests/owj-restored-dashboard.test.mjs
       - name: Test private owner login recovery
         run: node --test tests/private-preview.test.mjs
       - name: Test OWJ project identity and backend config
