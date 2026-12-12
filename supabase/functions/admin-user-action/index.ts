@@ -145,6 +145,25 @@ Deno.serve(async (req: Request) => {
     const isModerator = ["owner", "admin", "moderator"].includes(role);
     const isAdsManager = ["owner", "admin", "ads_manager"].includes(role);
 
+    // Protect the administrator hierarchy: moderators cannot act on staff,
+    // admins cannot act on owners or peer admins, and no one can target an owner.
+    if (targetUserId) {
+      const { data: targetStaff, error: targetStaffError } = await admin
+        .from("admin_users")
+        .select("role")
+        .eq("user_id", targetUserId)
+        .maybeSingle();
+      if (targetStaffError) return json(500, { error: "بررسی سطح دسترسی کاربر مقصد انجام نشد." });
+      const targetRole = targetStaff?.role ?? null;
+      if (
+        targetRole === "owner" ||
+        (targetRole === "admin" && !isOwner) ||
+        (["moderator", "support", "ads_manager"].includes(targetRole) && !isAdmin)
+      ) {
+        return json(403, { error: "برای انجام اقدام روی این عضو تیم، سطح دسترسی بالاتری لازم است." });
+      }
+    }
+
     if ((moderatorActions.has(action) && !isModerator) ||
         (administratorActions.has(action) && !isAdmin) ||
         (action === "resolve_report" && !isModerator) ||
