@@ -1,8 +1,8 @@
-const CACHE_VERSION = "owj-v21-offline-modules-security";
+const CACHE_VERSION = "owj-v22-public-launch";
 const SHELL_CACHE = CACHE_VERSION + "-shell";
 const DATA_CACHE = CACHE_VERSION + "-weather";
 const SHELL_FILES = [
-  "./","./index.html","./home.html","./launch.css","./launch.js",
+  "./","./index.html","./home.html",
   "./home.css","./config.js","./api.js","./home.js","./weather-alerts.js","./community.html","./community.css","./social-app.js","./media-policy.mjs",
   "./admin.html","./admin-app.js","./runtime-config.js","./manifest.json","./favicon.svg",
   "./private-preview.html","./private-preview.js","./launch-gate.js"
