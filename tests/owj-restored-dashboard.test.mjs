@@ -29,7 +29,7 @@ test("South Khorasan city list includes non-Birjand localities with coordinates"
     assert.ok(ids.has(id), `missing city id: ${id}`);
   }
   assert.match(config, /DEFAULT_CITY: "birjand"/);
-  assert.match(map, /all[eٔ ]* نقاط شهری تعریف‌شده در CITIES/);
+  assert.match(map, /تمام نقاط شهری تعریف‌شده در CITIES/);
 });
 
 test("service worker caches the restored weather app modules and invalidates old shell", () => {
