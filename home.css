@@ -20,3 +20,33 @@ body.dark{--ink:#e7eff5;--muted:#9bb0bd;--line:#2a4355;--soft:#203746;background
 .admin-link{font-size:10px;color:#64879a;border:1px solid #e4edf1;padding:8px 10px;border-radius:11px;background:rgba(255,255,255,.72)}.admin-link:hover{background:#eaf4f8;color:#347da5}@media(max-width:700px){.admin-link{display:none}}
 
 .alert-section{margin:28px 0}.weather-alerts-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}.weather-alert-card{border:1px solid var(--line);border-radius:16px;background:#fff;padding:15px;box-shadow:0 10px 28px rgba(34,75,99,.045)}.weather-alert-card .alert-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.weather-alert-card .alert-severity{font-size:9px;padding:5px 8px;border-radius:99px;background:#edf5f8;color:#5e8ca3}.weather-alert-card.severity-warning .alert-severity,.weather-alert-card.severity-emergency .alert-severity{background:#fff0eb;color:#bd7668}.weather-alert-card.severity-watch .alert-severity{background:#fff7e8;color:#ad8a4c}.weather-alert-card h3{font-size:13px;margin:0 0 7px;color:var(--ink)}.weather-alert-card p{font-size:10px;line-height:1.9;color:var(--muted);margin:0 0 10px;white-space:pre-wrap}.weather-alert-card small{font-size:8px;color:#99aab4}.weather-alert-empty{grid-column:1/-1;border:1px dashed #dce8ed;border-radius:15px;padding:17px;text-align:center;color:#8da2af;font-size:10px;background:#ffffffa8}
+
+
+/* Province directory, shared navigation icons and accessible dark mode. */
+.nav-icon{width:18px;height:18px;display:inline-block;flex:0 0 18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+.desktop-nav a{display:inline-flex;align-items:center;gap:7px}
+.mobile-nav .nav-icon{width:21px;height:21px;flex-basis:21px}
+.province-cities-section{scroll-margin-top:90px}
+.province-city-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.province-city-card{min-width:0;display:grid;grid-template-columns:1fr auto;gap:5px 8px;align-items:center;background:var(--card,#fff);border:1px solid var(--line,#e4edf1);border-radius:15px;padding:12px 13px;box-shadow:0 8px 22px rgba(34,75,99,.045)}
+.province-city-name{font-size:11px;color:var(--ink,#29495b);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.province-city-temp{font-size:20px;line-height:1.2;color:var(--sky-deep,#397e9f);font-variant-numeric:tabular-nums}
+.province-city-condition{grid-column:1/-1;color:var(--muted,#8297a3);font-size:9px;min-height:17px}
+.live-entry-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.live-entry-card{display:flex;flex-direction:column;align-items:flex-start;gap:7px;border:1px solid var(--line,#e4edf1);background:var(--card,#fff);border-radius:18px;padding:16px;transition:transform .2s,border-color .2s}
+.live-entry-card:hover{transform:translateY(-2px);border-color:#9fc8d6}
+.live-entry-card b{font-size:12px;color:var(--ink,#29495b)}
+.live-entry-card small{font-size:9px;color:var(--muted,#8297a3)}
+.live-entry-icon,.community-entry-symbol{width:40px;height:40px;border-radius:13px;background:#eaf4f7;color:#5a91aa;display:grid;place-items:center}
+.live-entry-icon svg,.community-entry-symbol svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.community-entry-panel{display:flex;align-items:center;gap:14px;padding:17px;background:var(--card,#fff);border:1px solid var(--line,#e4edf1);border-radius:18px}
+.community-entry-panel>div:nth-child(2){flex:1}
+.community-entry-panel b{font-size:12px;color:var(--ink,#29495b)}
+.community-entry-panel p{font-size:9px;line-height:1.8;color:var(--muted,#8297a3);margin:4px 0 0}
+.community-entry-button{flex:0 0 auto;padding:10px 13px;background:#5d9bb5;color:white;border-radius:11px;font-size:10px}
+body.dark .province-city-card,body.dark .live-entry-card,body.dark .community-entry-panel{background:#1d394b;border-color:#2b4a5d;color:#e5eef4}
+body.dark .province-city-name,body.dark .live-entry-card b,body.dark .community-entry-panel b{color:#e2edf4}
+body.dark .province-city-condition,body.dark .live-entry-card small,body.dark .community-entry-panel p{color:#a7bdc8}
+body.dark .live-entry-icon,body.dark .community-entry-symbol{background:#294b60;color:#b9dbe8}
+@media(max-width:1100px){.province-city-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:760px){.province-city-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.province-city-card{padding:10px}.live-entry-grid{grid-template-columns:1fr}.live-entry-card{flex-direction:row;align-items:center}.live-entry-card small{margin-right:auto}.community-entry-panel{align-items:flex-start;flex-wrap:wrap}.community-entry-button{margin-right:54px}.desktop-nav .nav-icon{width:16px;height:16px}}
