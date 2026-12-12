@@ -174,9 +174,15 @@ const OwjApi = (() => {
 
   /** دریافت هم‌زمان داده تمام شهرها → نقشه cityId -> data */
   async function fetchAll(cities) {
-    const entries = await Promise.all(
-      cities.map(async city => [city.id, await fetchCity(city)])
-    );
+    const entries = [];
+    const batchSize = 5;
+    for (let offset = 0; offset < cities.length; offset += batchSize) {
+      const batch = cities.slice(offset, offset + batchSize);
+      const results = await Promise.all(
+        batch.map(async city => [city.id, await fetchCity(city)])
+      );
+      entries.push(...results);
+    }
     return Object.fromEntries(entries);
   }
 
