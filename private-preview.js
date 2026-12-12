@@ -73,7 +73,7 @@ function handleAuthError(error) {
   const wait = message.match(/after\s+(\d+)\s*seconds?/i);
   if (error?.code === "invalid_credentials" || error?.code === "email_not_confirmed") {
     if (resendConfirmationButton) resendConfirmationButton.hidden = false;
-    show("ورود انجام نشد. ایمیل یا رمز را بررسی کن. وضعیت حساب مالک در Auth نشان می‌دهد ایمیل هنوز تأیید نشده؛ دکمهٔ «ارسال مجدد ایمیل تأیید» را بزن و لینک ارسالی را باز کن.", true);
+    show("ورود انجام نشد. ایمیل یا رمز را بررسی کن. اگر ایمیل این حساب هنوز تأیید نشده، دکمهٔ «ارسال مجدد ایمیل تأیید» را بزن و لینک ارسالی را باز کن.", true);
     return;
   }
   if (/security purposes|rate limit|too many requests|over_email_send_rate_limit/i.test(message)) {
@@ -94,11 +94,7 @@ if (!config.supabaseUrl || !config.publishableKey) {
   });
 
   client.auth.onAuthStateChange((event, session) => {
-    if (event === "PASSWORD_RECOVERY") {
-      enterRecovery(session);
-    } else if (event === "SIGNED_IN" && hasAuthCallback() && !recoveryMode) {
-      queueMicrotask(() => verifyOwnerSession(session, "تأیید ایمیل"));
-    }
+    if (event === "PASSWORD_RECOVERY") enterRecovery(session);
   });
 
   client.auth.getSession().then(({ data, error }) => {
