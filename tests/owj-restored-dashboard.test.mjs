@@ -7,6 +7,7 @@ const index = await read("../index.html");
 const config = await read("../config.js");
 const map = await read("../map.js");
 const api = await read("../api.js");
+const app = await read("../app.js");
 const sw = await read("../service-worker.js");
 
 test("public homepage restores the full weather dashboard and links to the current home and community", () => {
@@ -25,7 +26,8 @@ test("South Khorasan city inventory includes 27 non-Birjand localities with coor
   const entries = [...block.matchAll(/\{ id: "([^"]+)",\s*name: "([^"]+)",\s*lat: ([\d.]+),\s*lon: ([\d.]+)/g)];
   assert.equal(entries.length, 28);
   assert.match(config, /const PROVINCE_CITIES = CITIES\.filter\(city => !city\.isCapital\)/);
-  assert.match(map, /تمام نقاط شهری تعریف‌شده در CITIES/);
+  assert.match(map, /تمام نقاط شهری تعریف‌شده در PROVINCE_CITIES/);
+  assert.match(app, /OwjApi\.fetchAll\(PROVINCE_CITIES\)/);
 });
 
 test("weather requests are batched to avoid a province-wide request burst", () => {
