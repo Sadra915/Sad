@@ -738,17 +738,25 @@ async function loadStories() {
   const items = await Promise.all((data ?? []).map(async story => {
     const author = profiles.get(story.author_id);
     const media = await signedUrl(story.media_path);
-    return `<button class="story-item" data-story-url="${esc(media)}" data-story-caption="${esc(story.caption || "")}">
+    return `<button class="story-item" data-story-id="${esc(story.id)}" data-story-author="${esc(story.author_id)}" data-story-type="${esc(story.media_type)}" data-story-url="${esc(media)}" data-story-caption="${esc(story.caption || "")}">
       <span class="story-ring"><span>${media ? `<img src="${esc(safeUrl(media))}" alt="">` : esc(initials(author?.display_name))}</span></span>
       <span>${esc(author?.display_name || "کاربر اوج")}</span>
     </button>`;
   }));
   $("#storiesStrip").innerHTML = `<button class="story-item" id="createStoryQuick"><span class="story-ring add"><span>＋</span></span><span>استوری من</span></button>` + (items.join("") || '<div class="inline-empty">هنوز استوری فعالی ثبت نشده است.</div>');
   $("#createStoryQuick").addEventListener("click", openStoryComposer);
-  $$(".story-item[data-story-url]").forEach(button => button.addEventListener("click", () => {
+  $(".story-item[data-story-url]").forEach(button => button.addEventListener("click", async () => {
     const url = button.dataset.storyUrl;
     const caption = button.dataset.storyCaption;
-    openModal("استوری بیرجند", `<img class="preview-file" src="${esc(safeUrl(url))}" alt=""><p class="modal-hint">${esc(caption)}</p>`);
+    const storyId = button.dataset.storyId;
+    const mediaHtml = button.dataset.storyType === "video"
+      ? `<video class="preview-file" src="${esc(safeUrl(url))}" controls autoplay playsinline></video>`
+      : `<img class="preview-file" src="${esc(safeUrl(url))}" alt="">`;
+    openModal("استوری بیرجند", `${mediaHtml}<p class="modal-hint">${esc(caption)}</p>`);
+    if (currentUser && button.dataset.storyAuthor !== currentUser.id) {
+      const { error } = await supabase.from("story_views").insert({ story_id: storyId, viewer_id: currentUser.id });
+      if (error && error.code !== "23505") console.debug("Story view was not stored:", error.message);
+    }
   }));
 }
 
@@ -1175,7 +1183,6 @@ async function init() {
     $("#storiesStrip").innerHTML = '<button class="story-item" id="previewStory"><span class="story-ring add"><span>＋</span></span><span>استوری من</span></button><div class="inline-empty">استوری‌های واقعی بعد از اتصال نمایش داده می‌شوند.</div>';
     $("#roomsList").innerHTML = '<div class="inline-empty">اتاق‌های گفتگو پس از اتصال فعال خواهند شد.</div>';
   }
-  wireReportHelp();
 }
 init().catch(error => {
   console.error("Owj social app init:", error);
