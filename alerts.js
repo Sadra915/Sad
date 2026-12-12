@@ -90,7 +90,7 @@ const OwjAlerts = (() => {
   /** ارزیابی همه شهرها و بازگرداندن نقشه cityId -> alerts[] */
   function evaluateAll(allCityData) {
     const map = {};
-    CITIES.forEach(c => {
+    PROVINCE_CITIES.forEach(c => {
       map[c.id] = evaluateCity(c.id, c.name, allCityData[c.id]);
     });
     return map;
