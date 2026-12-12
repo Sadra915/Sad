@@ -132,7 +132,7 @@ const OwjMap = (() => {
     dataLayerGroup.clearLayers();
     cityMarkers = {};
 
-    CITIES.forEach(city => {
+    PROVINCE_CITIES.forEach(city => {
       const data = allData[city.id];
       const value = valueFor(layer, city, data);
       const color = colorFor(layer, value);
