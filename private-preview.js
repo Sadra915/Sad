@@ -2,23 +2,16 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 
 const form = document.querySelector("#loginForm");
 const button = document.querySelector("#submitButton");
-const signupButton = document.querySelector("#signupButton");
-const signupFields = document.querySelector("#signupFields");
 const statusBox = document.querySelector("#status");
 const forgotButton = document.querySelector("#forgotButton");
-const resendConfirmationButton = document.querySelector("#resendConfirmationButton");
 const recoveryPanel = document.querySelector("#recoveryPanel");
 const savePasswordButton = document.querySelector("#savePasswordButton");
 const recoveryPassword = document.querySelector("#recoveryPassword");
 const config = window.OWJ_CONFIG ?? {};
 const PRIVATE_CALLBACK_URL = "https://sadra915.github.io/Sad/private-preview.html";
 let client = null;
-let signupMode = false;
 let recoveryMode = false;
 let recoverySession = null;
-let confirmationCooldownUntil = 0;
-let confirmationCooldownTimer = null;
-
 function show(message, error = false) {
   if (!statusBox) return;
   statusBox.textContent = message;
@@ -26,31 +19,12 @@ function show(message, error = false) {
 }
 function setBusy(busy) {
   button.disabled = busy;
-  signupButton.disabled = busy;
+
   if (forgotButton) forgotButton.disabled = busy;
-  if (resendConfirmationButton) resendConfirmationButton.disabled = busy || Date.now() < confirmationCooldownUntil;
+
 }
 function getEmail() {
   return String(document.querySelector("#email")?.value || "").trim();
-}
-function startConfirmationCooldown(seconds = 60) {
-  confirmationCooldownUntil = Date.now() + Math.max(1, seconds) * 1000;
-  if (confirmationCooldownTimer) clearInterval(confirmationCooldownTimer);
-  const tick = () => {
-    const remaining = Math.max(0, Math.ceil((confirmationCooldownUntil - Date.now()) / 1000));
-    if (resendConfirmationButton) {
-      resendConfirmationButton.disabled = remaining > 0;
-      resendConfirmationButton.textContent = remaining > 0
-        ? `ارسال مجدد ایمیل تأیید (${remaining} ثانیه)`
-        : "ارسال مجدد ایمیل تأیید";
-    }
-    if (!remaining && confirmationCooldownTimer) {
-      clearInterval(confirmationCooldownTimer);
-      confirmationCooldownTimer = null;
-    }
-  };
-  tick();
-  confirmationCooldownTimer = setInterval(tick, 1000);
 }
 function hasAuthCallback() {
   const query = new URLSearchParams(window.location.search);
@@ -64,7 +38,7 @@ function enterRecovery(session) {
   recoverySession = session || recoverySession;
   recoveryPanel.hidden = false;
   form.hidden = true;
-  if (resendConfirmationButton) resendConfirmationButton.hidden = true;
+
   show("لینک بازیابی تأیید شد. یک رمز جدید و قوی انتخاب کن.");
 }
 async function verifyOwnerSession(session, context = "ورود") {
@@ -92,19 +66,6 @@ async function verifyOwnerSession(session, context = "ورود") {
 function handleAuthError(error) {
   const message = String(error?.message || "");
   const wait = message.match(/after\s+(\d+)\s*seconds?/i);
-  if (error?.code === "invalid_credentials" || error?.code === "email_not_confirmed") {
-    if (resendConfirmationButton) resendConfirmationButton.hidden = false;
-    show("ورود انجام نشد: رمز عبور نادرست است یا ایمیل هنوز تأیید نشده. اگر رمز را فراموش کرده‌ای، «فراموشی رمز عبور» را بزن؛ اگر ایمیل را تأیید نکرده‌ای، می‌توانی درخواست ارسال دوبارهٔ لینک تأیید بدهی.", true);
-    return;
-  }
-  if (/security purposes|rate limit|too many requests|over_email_send_rate_limit/i.test(message)) {
-    const cooldown = wait ? Number(wait[1]) + 2 : 60;
-    startConfirmationCooldown(cooldown);
-    show(wait
-      ? "برای امنیت حساب، ارسال ایمیل محدود شده است. " + wait[1] + " ثانیه صبر کن و سپس فقط یک بار درخواست بده."
-      : "سرویس ایمیل درخواست‌های اخیر را محدود کرده است. دکمهٔ ارسال دوباره موقتاً غیرفعال شد؛ چند دقیقه صبر کن و دوباره تلاش کن.", true);
-    return;
-  }
   show(message || "عملیات ناموفق بود. اطلاعات حساب و اتصال را بررسی کن.", true);
 }
 
@@ -121,7 +82,7 @@ if (!config.supabaseUrl || !config.publishableKey) {
       enterRecovery(session);
     } else if (event === "SIGNED_IN" && hasAuthCallback()) {
       setTimeout(() => {
-        if (!recoveryMode) verifyOwnerSession(session, "تأیید ایمیل");
+        if (!recoveryMode) verifyOwnerSession(session, "ورود مالک");
       }, 250);
     }
   });
@@ -132,27 +93,17 @@ if (!config.supabaseUrl || !config.publishableKey) {
       return;
     }
     if (data.session && !hasAuthCallback() && !recoveryMode) {
-      show("نشست قبلی پیدا شد؛ نقش مالک در حال بررسی است.");
+      show("نشست قبلی پیدا شد؛ دسترسی مالک در حال بررسی است.");
       return verifyOwnerSession(data.session, "نشست مالک");
     }
     if (hasAuthCallback() && !recoveryMode) {
-      show("در حال تأیید لینک امن ایمیل…");
+      show("در حال بررسی نشست امن…");
     }
   }).catch(error => {
     console.error("Private preview session check:", error);
     show("بررسی نشست انجام نشد. صفحه را یک بار تازه‌سازی کن.", true);
   });
 }
-
-signupButton.addEventListener("click", () => {
-  signupMode = !signupMode;
-  signupFields.hidden = !signupMode;
-  button.textContent = signupMode ? "ساخت حساب" : "ورود امن به نسخهٔ خصوصی";
-  signupButton.textContent = signupMode ? "بازگشت به ورود" : "ساخت حساب جدید";
-  show(signupMode
-    ? "پس از ساخت حساب، برای فعال‌شدن پیش‌نمایش خصوصی باید نقش مالک به‌صورت امن اختصاص داده شود."
-    : "فقط حساب مالک می‌تواند وارد نسخهٔ خصوصی شود.");
-});
 
 forgotButton?.addEventListener("click", async () => {
   if (!client) return;
@@ -175,33 +126,6 @@ forgotButton?.addEventListener("click", async () => {
   } finally {
     forgotButton.disabled = false;
     forgotButton.textContent = "فراموشی رمز عبور؟ ارسال لینک بازیابی";
-  }
-});
-
-resendConfirmationButton?.addEventListener("click", async () => {
-  if (!client || Date.now() < confirmationCooldownUntil) return;
-  const email = getEmail();
-  if (!email) {
-    show("ابتدا ایمیل حساب مالک را وارد کن.", true);
-    document.querySelector("#email").focus();
-    return;
-  }
-  resendConfirmationButton.disabled = true;
-  resendConfirmationButton.textContent = "در حال ارسال…";
-  try {
-    const { error } = await client.auth.resend({
-      type: "signup",
-      email,
-      options: { emailRedirectTo: PRIVATE_CALLBACK_URL }
-    });
-    if (error) throw error;
-    startConfirmationCooldown(60);
-    show("درخواست ارسال ایمیل تأیید پذیرفته شد. صندوق ورودی و Spam را بررسی کن؛ پس از باز کردن لینک، نقش مالک به‌صورت خودکار بررسی می‌شود.");
-  } catch (error) {
-    handleAuthError(error);
-  } finally {
-    resendConfirmationButton.disabled = false;
-    resendConfirmationButton.textContent = "ارسال مجدد ایمیل تأیید";
   }
 });
 
@@ -244,27 +168,6 @@ form.addEventListener("submit", async (event) => {
     const values = new FormData(form);
     const email = String(values.get("email") ?? "").trim();
     const password = String(values.get("password") ?? "");
-    if (signupMode) {
-      const username = String(values.get("username") ?? "").trim();
-      const displayName = String(values.get("displayName") ?? "").trim();
-      if (!/^[a-zA-Z0-9_]{3,24}$/.test(username)) throw new Error("نام کاربری باید ۳ تا ۲۴ نویسه و فقط شامل حروف انگلیسی، عدد یا زیرخط باشد.");
-      if (displayName.length < 2 || displayName.length > 40) throw new Error("نام نمایشی باید بین ۲ تا ۴۰ نویسه باشد.");
-      if (password.length < 8) throw new Error("رمز عبور باید حداقل ۸ نویسه داشته باشد.");
-      const { data, error } = await client.auth.signUp({
-        email,
-        password,
-        options: {
-          data: { username, display_name: displayName },
-          emailRedirectTo: PRIVATE_CALLBACK_URL
-        }
-      });
-      if (error) throw error;
-      show(data.session
-        ? "حساب ساخته شد. برای فعال‌کردن پیش‌نمایش خصوصی، نقش مالک باید جداگانه بررسی شود."
-        : "ایمیل تأیید ارسال شد. صندوق ورودی و Spam را بررسی و لینک را باز کن؛ ساخت حساب به‌تنهایی دسترسی مالک نمی‌دهد.");
-      return;
-    }
-
     const { data, error } = await client.auth.signInWithPassword({ email, password });
     if (error) throw error;
     if (!data.user) throw new Error("حساب کاربری پیدا نشد.");
