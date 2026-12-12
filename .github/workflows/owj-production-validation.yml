@@ -30,7 +30,7 @@ jobs:
         run: node --test tests/private-preview.test.mjs
       - name: Check DOM collection selectors
         run: |
-          node -e 'const fs = require("node:fs"); const source = fs.readFileSync("social-app.js", "utf8"); if (/(?<!\$)\$\([^()\n]*\)\.(?:forEach|find|map|filter|reduce)\(/.test(source)) throw new Error("Use $ (querySelectorAll) before iterating DOM collections");'
+          node -e 'const fs = require("node:fs"); const source = fs.readFileSync("social-app.js", "utf8"); if (/(?<!\$)\$\([^()\n]*\)\.(?:forEach|find|map|filter|reduce)\(/.test(source)) throw new Error("Use querySelectorAll before iterating DOM collections");'
       - name: Test OWJ media entitlements
         run: node --test tests/media-policy.test.mjs
       - name: Test OWJ database hardening migration
