@@ -5,10 +5,11 @@
 
 const OwjState = (() => {
   const storedCity = localStorage.getItem(CONFIG.LS_LAST_CITY);
+  const storedTheme = localStorage.getItem("owj-theme") || localStorage.getItem("owj-social-theme") || localStorage.getItem(CONFIG.LS_THEME);
   const initialCity = PROVINCE_CITIES.some(city => city.id === storedCity) ? storedCity : CONFIG.DEFAULT_CITY;
   const state = {
     selectedCity: initialCity,
-    theme: localStorage.getItem(CONFIG.LS_THEME) || "dark",
+    theme: storedTheme || "dark",
     unit: localStorage.getItem(CONFIG.LS_UNIT) || "metric",
     allCityData: {},
     alerts: {},
@@ -25,6 +26,8 @@ const OwjState = (() => {
   function setTheme(theme) {
     state.theme = theme;
     localStorage.setItem(CONFIG.LS_THEME, theme);
+    localStorage.setItem("owj-theme", theme);
+    localStorage.setItem("owj-social-theme", theme);
     document.documentElement.setAttribute("data-theme", theme);
   }
 
