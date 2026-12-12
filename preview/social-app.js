@@ -1,0 +1,1134 @@
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm";
+
+const $ = (selector, root = document) => root.querySelector(selector);
+const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+const CFG = window.OWJ_CONFIG ?? {};
+let supabase = null;
+let session = null;
+let currentUser = null;
+let profile = null;
+let activeRoomId = null;
+let activeRoomChannel = null;
+let currentKind = "all";
+let feedOffset = 0;
+const PAGE_SIZE = 12;
+let toastTimer = null;
+let pendingFile = null;
+const signedUrlCache = new Map();
+
+const REPORT_REASONS = [
+  ["spam", "اسپم یا تبلیغات ناخواسته"],
+  ["harassment", "آزار، توهین یا تهدید"],
+  ["hate", "نفرت‌پراکنی"],
+  ["impersonation", "جعل هویت"],
+  ["privacy", "انتشار اطلاعات خصوصی"],
+  ["misinformation", "اطلاعات گمراه‌کننده"],
+  ["fake_weather_alert", "هشدار جعلی هواشناسی"],
+  ["unsafe_ad", "تبلیغ مشکوک یا مخرب"],
+  ["nudity", "محتوای جنسی نامناسب"],
+  ["violence", "خشونت"],
+  ["scam", "کلاهبرداری"],
+  ["other", "سایر موارد"],
+];
+
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[char]);
+}
+function safeUrl(value) {
+  try {
+    const url = new URL(value, location.href);
+    return ["https:", "http:", "blob:"].includes(url.protocol) ? url.href : "";
+  } catch {
+    return "";
+  }
+}
+function initials(name) {
+  const clean = String(name ?? "").trim();
+  return clean ? clean.slice(0, 1) : "ا";
+}
+function dateLabel(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleString("fa-IR", { dateStyle: "short", timeStyle: "short" });
+}
+function toast(message, error = false) {
+  const node = $("#toast");
+  if (!node) return;
+  node.textContent = message;
+  node.classList.toggle("error", error);
+  node.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => node.classList.remove("show"), 2800);
+}
+function setConnection(connected, message) {
+  const badge = $("#connectionBadge");
+  const warning = $("#stagingWarning");
+  if (badge) {
+    badge.textContent = message;
+    badge.classList.toggle("online", connected);
+    badge.classList.toggle("offline", !connected);
+  }
+  if (warning) warning.hidden = connected;
+}
+function backendReady() {
+  return !!(supabase && CFG.supabaseUrl && CFG.publishableKey);
+}
+function requireBackend() {
+  if (backendReady()) return true;
+  toast("برای اتصال واقعی، ابتدا URL و Publishable Key محیط آزمایشی را در runtime-config.js وارد کن.", true);
+  return false;
+}
+function requireAuth() {
+  if (currentUser) return true;
+  openAuthModal();
+  return false;
+}
+
+function openModal(title, html) {
+  $("#modalTitle").textContent = title;
+  $("#modalContent").innerHTML = html;
+  $("#modalBackdrop").hidden = false;
+  document.body.classList.add("modal-open");
+}
+function closeModal() {
+  $("#modalBackdrop").hidden = true;
+  document.body.classList.remove("modal-open");
+}
+function wireModal() {
+  $("#closeModal").addEventListener("click", closeModal);
+  $("#modalBackdrop").addEventListener("click", event => {
+    if (event.target === $("#modalBackdrop")) closeModal();
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !$("#modalBackdrop").hidden) closeModal();
+  });
+}
+
+function switchView(view) {
+  $$(".view").forEach(section => section.classList.toggle("active", section.id === "view-" + view));
+  $$("[data-view]").forEach(button => button.classList.toggle("active", button.dataset.view === view));
+  if (view === "rooms") loadRooms();
+  if (view === "saved") loadSaved();
+  if (view === "profile") loadProfileView();
+  if (view === "premium") loadCosmetics();
+  if (view === "explore") loadExplore();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+function wireNavigation() {
+  $$("[data-view]").forEach(button => button.addEventListener("click", () => switchView(button.dataset.view)));
+  $("#themeToggle").addEventListener("click", () => {
+    document.body.classList.toggle("dark");
+    localStorage.setItem("owj-social-theme", document.body.classList.contains("dark") ? "dark" : "light");
+  });
+  if (localStorage.getItem("owj-social-theme") === "dark") document.body.classList.add("dark");
+  $("#authButton").addEventListener("click", openAuthModal);
+  $("#profileButton").addEventListener("click", () => switchView("profile"));
+  $("#openComposer").addEventListener("click", openComposer);
+  $("#composerTrigger").addEventListener("click", openComposer);
+  $("#mobileCreate").addEventListener("click", openComposer);
+  $("#quickPhoto").addEventListener("click", () => openComposer("image"));
+  $("#quickWeather").addEventListener("click", () => openComposer("weather"));
+  $("#addStory").addEventListener("click", openStoryComposer);
+  $("#requestPremium").addEventListener("click", () => openAccountRequest("premium"));
+  $("#editProfile").addEventListener("click", openEditProfile);
+  $("#feedFilters").addEventListener("click", event => {
+    const button = event.target.closest("[data-kind]");
+    if (!button) return;
+    currentKind = button.dataset.kind;
+    $$("#feedFilters button").forEach(item => item.classList.toggle("selected", item === button));
+    feedOffset = 0;
+    loadFeed();
+  });
+  $("#loadMorePosts").addEventListener("click", () => loadFeed(true));
+  $("#searchButton").addEventListener("click", loadExplore);
+  $("#exploreSearch").addEventListener("keydown", event => {
+    if (event.key === "Enter") loadExplore();
+  });
+  $("#openReportHelp").addEventListener("click", () => openModal("قوانین و گزارش تخلف",
+    '<p class="modal-hint">پست‌ها و پیام‌های عمومی بدون تأیید قبلی منتشر می‌شوند. هر کاربر می‌تواند محتوای نامناسب را گزارش کند. مدیران پس از بررسی می‌توانند محتوا را مخفی یا حذف کنند، اخطار بدهند یا محدودیت اعمال کنند. گزارش‌دهنده به‌طور عمومی نمایش داده نمی‌شود.</p>'));
+}
+
+function openAuthModal() {
+  if (!requireBackend()) return;
+  openModal("ورود یا ساخت حساب", `
+    <div class="auth-tabs"><button type="button" class="selected" data-auth-mode="login">ورود</button><button type="button" data-auth-mode="signup">ثبت‌نام</button></div>
+    <div id="authFormHost"></div>
+  `);
+  renderAuthForm("login");
+  $$("#modalContent [data-auth-mode]").forEach(button => button.addEventListener("click", () => {
+    $$("#modalContent [data-auth-mode]").forEach(item => item.classList.toggle("selected", item === button));
+    renderAuthForm(button.dataset.authMode);
+  }));
+}
+function renderAuthForm(mode) {
+  const host = $("#authFormHost");
+  if (!host) return;
+  host.innerHTML = mode === "signup" ? `
+    <form class="modal-form" id="authForm">
+      <label>نام نمایشی<input name="display_name" required minlength="2" maxlength="40" placeholder="نام شما"></label>
+      <label>نام کاربری<input name="username" required pattern="[A-Za-z0-9_]{3,24}" maxlength="24" placeholder="username"></label>
+      <label>ایمیل<input name="email" type="email" required autocomplete="email" placeholder="name@example.com"></label>
+      <label>رمز عبور<input name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="حداقل ۸ نویسه"></label>
+      <button class="modal-submit" type="submit">ساخت حساب و ورود</button>
+      <small class="modal-hint">تأیید ایمیل برای ورود عادی اجباری نیست. لطفاً ایمیلی وارد کن که به آن دسترسی داری؛ بازیابی رمز به ایمیل وابسته است.</small>
+    </form>` : `
+    <form class="modal-form" id="authForm">
+      <div class="auth-method"><label><input type="radio" name="login_method" value="email" checked> ایمیل</label><label><input type="radio" name="login_method" value="username"> نام کاربری</label></div>
+      <label id="loginIdentityLabel">ایمیل<input name="identity" required autocomplete="username" placeholder="name@example.com"></label>
+      <label>رمز عبور<input name="password" type="password" required autocomplete="current-password"></label>
+      <button class="modal-submit" type="submit">ورود به اوج</button>
+      <button type="button" class="text-button" id="forgotPassword">بازیابی رمز عبور</button>
+      <small class="modal-hint">ورود معمولی بدون نیاز به تأیید ایمیل طراحی شده است.</small>
+    </form>`;
+  if (mode === "login") {
+    $$('input[name="login_method"]', host).forEach(radio => radio.addEventListener("change", () => {
+      const isEmail = radio.value === "email" && radio.checked;
+      const label = $("#loginIdentityLabel", host);
+      label.firstChild.textContent = isEmail ? "ایمیل" : "نام کاربری";
+      $('input[name="identity"]', host).placeholder = isEmail ? "name@example.com" : "username";
+    }));
+    $("#forgotPassword", host).addEventListener("click", openForgotPassword);
+  }
+  $("#authForm", host).addEventListener("submit", event => {
+    event.preventDefault();
+    mode === "signup" ? signUp(event.currentTarget) : signIn(event.currentTarget);
+  });
+}
+async function signUp(form) {
+  if (!requireBackend()) return;
+  const data = Object.fromEntries(new FormData(form));
+  const username = String(data.username).trim().toLowerCase();
+  if (!/^[a-z0-9_]{3,24}$/.test(username)) return toast("نام کاربری باید ۳ تا ۲۴ حرف انگلیسی، عدد یا زیرخط باشد.", true);
+  const { data: result, error } = await supabase.auth.signUp({
+    email: String(data.email).trim(),
+    password: String(data.password),
+    options: { data: { display_name: String(data.display_name).trim(), username } },
+  });
+  if (error) return toast(error.message, true);
+  if (!result.session) {
+    toast("حساب ثبت شد؛ تنظیم Confirm Email در Supabase هنوز ورود فوری را فعال نکرده است.", true);
+    return;
+  }
+  session = result.session;
+  currentUser = result.user;
+  closeModal();
+  await afterLogin();
+  toast("به اوج خوش آمدی!");
+}
+async function signIn(form) {
+  if (!requireBackend()) return;
+  const data = Object.fromEntries(new FormData(form));
+  const method = data.login_method || "email";
+  let result;
+  if (method === "username") {
+    const { data: response, error } = await supabase.functions.invoke("username-login", {
+      body: { username: String(data.identity).trim().toLowerCase(), password: String(data.password) },
+    });
+    if (error || !response?.access_token || !response?.refresh_token) {
+      return toast(response?.error || "ورود ناموفق بود. نام کاربری و رمز عبور را بررسی کن.", true);
+    }
+    const sessionResult = await supabase.auth.setSession({
+      access_token: response.access_token,
+      refresh_token: response.refresh_token,
+    });
+    if (sessionResult.error) return toast("ساخت نشست کاربری ناموفق بود.", true);
+    result = sessionResult.data;
+  } else {
+    const { data: authData, error } = await supabase.auth.signInWithPassword({
+      email: String(data.identity).trim(), password: String(data.password),
+    });
+    if (error) return toast(error.message, true);
+    result = authData;
+  }
+  session = result.session;
+  currentUser = result.user;
+  closeModal();
+  await afterLogin();
+  toast("ورود با موفقیت انجام شد.");
+}
+function openForgotPassword() {
+  openModal("بازیابی رمز عبور", `
+    <form id="forgotForm" class="modal-form">
+      <label>ایمیل حساب<input name="email" type="email" required placeholder="name@example.com"></label>
+      <button class="modal-submit">ارسال لینک بازیابی</button>
+      <small class="modal-hint">برای بازیابی باید به صندوق ایمیل واردشده دسترسی داشته باشی.</small>
+    </form>`);
+  $("#forgotForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const email = new FormData(event.currentTarget).get("email");
+    const { error } = await supabase.auth.resetPasswordForEmail(String(email).trim(), {
+      redirectTo: location.origin + location.pathname,
+    });
+    if (error) return toast(error.message, true);
+    closeModal();
+    toast("در صورت معتبر بودن آدرس، لینک بازیابی ارسال شد.");
+  });
+}
+async function logout() {
+  if (!backendReady()) return;
+  const { error } = await supabase.auth.signOut();
+  if (error) return toast(error.message, true);
+  session = null;
+  currentUser = null;
+  profile = null;
+  updateAuthHeader();
+  await loadFeed();
+  toast("از حساب خارج شدی.");
+}
+function updateAuthHeader() {
+  const authButton = $("#authButton");
+  const profileButton = $("#profileButton");
+  authButton.hidden = !!currentUser;
+  profileButton.hidden = !currentUser;
+  if (currentUser) {
+    $("#headerName").textContent = profile?.display_name || currentUser.email?.split("@")[0] || "کاربر اوج";
+    $("#headerAvatar").textContent = initials(profile?.display_name);
+    $("#composerAvatar").textContent = initials(profile?.display_name);
+  } else {
+    $("#composerAvatar").textContent = "ا";
+  }
+}
+async function afterLogin() {
+  await loadMyProfile();
+  updateAuthHeader();
+  await Promise.all([loadFeed(), loadStories(), loadRooms(), loadNotifications()]);
+}
+async function loadMyProfile() {
+  if (!currentUser) return null;
+  const { data, error } = await supabase.from("profiles").select("*").eq("id", currentUser.id).maybeSingle();
+  if (error) {
+    console.error(error);
+    profile = null;
+    return null;
+  }
+  profile = data;
+  return profile;
+}
+
+function signedUrl(path, seconds = 3600) {
+  if (!path) return Promise.resolve("");
+  if (signedUrlCache.has(path)) return Promise.resolve(signedUrlCache.get(path));
+  return supabase.storage.from("owj-media").createSignedUrl(path, seconds)
+    .then(({ data, error }) => {
+      if (error || !data?.signedUrl) return "";
+      signedUrlCache.set(path, data.signedUrl);
+      return data.signedUrl;
+    });
+}
+async function compressImage(file) {
+  if (!file || !file.type.startsWith("image/")) return file;
+  if (file.type === "image/gif" || file.type === "image/svg+xml") return file;
+  const bitmap = await createImageBitmap(file);
+  const maxDimension = 1920;
+  const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  const context = canvas.getContext("2d", { alpha: false });
+  if (!context) return file;
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close?.();
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/webp", 0.82));
+  if (!blob) return file;
+  return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".webp", { type: "image/webp", lastModified: Date.now() });
+}
+function uploadPath(userId, folder, file) {
+  const extension = file.type === "image/webp" ? "webp" :
+    file.type === "image/png" ? "png" :
+    file.type === "image/jpeg" ? "jpg" :
+    file.type === "video/mp4" ? "mp4" : "bin";
+  return `${userId}/${folder}/${crypto.randomUUID()}.${extension}`;
+}
+async function uploadMedia(file, folder) {
+  if (!requireAuth() || !requireBackend()) throw new Error("ورود و اتصال لازم است.");
+  if (!file) return null;
+  const isImage = file.type.startsWith("image/");
+  const isVideo = file.type.startsWith("video/");
+  if (!isImage && !isVideo) throw new Error("فقط عکس یا ویدئو قابل ارسال است.");
+  if (isVideo && file.size > 25 * 1024 * 1024) throw new Error("حجم ویدئو باید کمتر از ۲۵ مگابایت باشد.");
+  let media = file;
+  if (isImage) {
+    if (file.size > 15 * 1024 * 1024) throw new Error("حجم عکس اولیه بیشتر از ۱۵ مگابایت است.");
+    media = await compressImage(file);
+  }
+  const path = uploadPath(currentUser.id, folder, media);
+  const { error } = await supabase.storage.from("owj-media").upload(path, media, {
+    contentType: media.type,
+    cacheControl: "3600",
+    upsert: false,
+  });
+  if (error) throw error;
+  return { path, type: isImage ? "image" : "video", size: media.size };
+}
+
+function showFormError(form, message) {
+  const el = $("[data-form-error]", form);
+  if (el) el.textContent = message;
+  else toast(message, true);
+}
+function openComposer(prefill = "") {
+  if (!requireAuth()) return;
+  openModal("ثبت گزارش در بیرجند", `
+    <form class="modal-form" id="postForm">
+      <label>عنوان<input name="title" minlength="3" maxlength="100" required placeholder="مثلاً آسمان نیمه‌ابری در محلهٔ شما"></label>
+      <label>توضیحات<textarea name="body" maxlength="1500" placeholder="چه چیزی مشاهده کردی؟"></textarea></label>
+      <label>نوع گزارش<select name="kind">
+        <option value="general">گزارش عمومی</option><option value="rain">بارش</option><option value="dust">گردوغبار</option><option value="snow">برف</option><option value="storm">طوفان یا باد شدید</option>
+      </select></label>
+      <label class="file-picker">＋ افزودن عکس یا ویدئو<input name="media" type="file" accept="image/*,video/mp4,video/webm" hidden></label>
+      <div id="filePreview"></div>
+      <label>محدودهٔ تقریبی (اختیاری)<input name="location_label" maxlength="100" placeholder="مثلاً شمال شهر / محلهٔ معلم"></label>
+      <label>مخاطب<select name="visibility"><option value="public">همهٔ کاربران</option><option value="followers">دنبال‌کنندگان</option><option value="private">فقط من</option></select></label>
+      <div data-form-error class="form-error"></div>
+      <button class="modal-submit" type="submit">انتشار فوری</button>
+      <small class="modal-hint">پست عمومی پس از ثبت بلافاصله نمایش داده می‌شود. در صورت گزارش تخلف، مدیر می‌تواند آن را بررسی یا مخفی کند.</small>
+    </form>`);
+  const form = $("#postForm");
+  if (prefill === "weather") $('select[name="kind"]', form).value = "rain";
+  $('input[name="media"]', form).addEventListener("change", event => {
+    pendingFile = event.target.files?.[0] ?? null;
+    $("#filePreview").innerHTML = pendingFile
+      ? `<small class="modal-hint">${esc(pendingFile.name)} · ${(pendingFile.size / 1024 / 1024).toFixed(1)} MB</small>`
+      : "";
+  });
+  form.addEventListener("submit", submitPost);
+}
+async function submitPost(event) {
+  event.preventDefault();
+  if (!requireAuth() || !requireBackend()) return;
+  const form = event.currentTarget;
+  const data = Object.fromEntries(new FormData(form));
+  const title = String(data.title).trim();
+  if (title.length < 3) return showFormError(form, "عنوان حداقل باید ۳ نویسه باشد.");
+  const button = $('button[type="submit"]', form);
+  button.disabled = true;
+  button.textContent = "در حال انتشار…";
+  let media = null;
+  try {
+    if (pendingFile) media = await uploadMedia(pendingFile, "posts");
+    const row = {
+      author_id: currentUser.id,
+      title,
+      body: String(data.body ?? "").trim(),
+      kind: String(data.kind || "general"),
+      city: "بیرجند",
+      location_label: String(data.location_label ?? "").trim() || null,
+      visibility: String(data.visibility || "public"),
+      media_path: media?.path ?? null,
+      media_type: media?.type ?? null,
+      media_size_bytes: media?.size ?? null,
+      status: "approved",
+    };
+    const { error } = await supabase.from("posts").insert(row);
+    if (error) {
+      if (media?.path) await supabase.storage.from("owj-media").remove([media.path]);
+      throw error;
+    }
+    pendingFile = null;
+    closeModal();
+    feedOffset = 0;
+    await loadFeed();
+    toast("گزارشت منتشر شد.");
+  } catch (error) {
+    console.error(error);
+    showFormError(form, error.message || "انتشار گزارش انجام نشد.");
+    button.disabled = false;
+    button.textContent = "انتشار فوری";
+  }
+}
+async function openStoryComposer() {
+  if (!requireAuth() || !requireBackend()) return;
+  openModal("افزودن استوری ۲۴ ساعته", `
+    <form class="modal-form" id="storyForm">
+      <label class="file-picker">＋ انتخاب عکس یا ویدئو<input name="media" type="file" accept="image/*,video/mp4,video/webm" required hidden></label>
+      <label>توضیح کوتاه<input name="caption" maxlength="300" placeholder="یک جمله دربارهٔ وضعیت آسمان"></label>
+      <div data-form-error class="form-error"></div>
+      <button class="modal-submit">انتشار استوری</button>
+      <small class="modal-hint">استوری بعد از ۲۴ ساعت از فید ناپدید می‌شود.</small>
+    </form>`);
+  $("#storyForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const file = new FormData(form).get("media");
+    const button = $('button[type="submit"]', form);
+    if (!(file instanceof File) || !file.size) return showFormError(form, "یک فایل عکس یا ویدئو انتخاب کن.");
+    button.disabled = true;
+    button.textContent = "در حال ارسال…";
+    try {
+      const media = await uploadMedia(file, "stories");
+      const { error } = await supabase.from("stories").insert({
+        author_id: currentUser.id,
+        media_path: media.path,
+        media_type: media.type,
+        caption: String(new FormData(form).get("caption") ?? "").trim() || null,
+        visibility: "public",
+        status: "approved",
+        expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+      });
+      if (error) {
+        await supabase.storage.from("owj-media").remove([media.path]);
+        throw error;
+      }
+      closeModal();
+      await loadStories();
+      toast("استوری منتشر شد.");
+    } catch (error) {
+      showFormError(form, error.message || "ثبت استوری انجام نشد.");
+      button.disabled = false;
+      button.textContent = "انتشار استوری";
+    }
+  });
+}
+
+async function loadProfiles(userIds) {
+  const ids = [...new Set(userIds.filter(Boolean))];
+  if (!ids.length) return new Map();
+  const { data, error } = await supabase.from("profiles")
+    .select("id,username,display_name,bio,avatar_path,blue_tick,premium_tick,admin_tick,active_user,reputation,avatar_frame_slug")
+    .in("id", ids);
+  if (error) {
+    console.warn("Profile lookup:", error.message);
+    return new Map();
+  }
+  return new Map((data ?? []).map(item => [item.id, item]));
+}
+function ticksMarkup(user) {
+  const ticks = [];
+  if (user?.blue_tick) ticks.push('<span class="tick" title="تأییدشده">✓</span>');
+  if (user?.admin_tick) ticks.push('<span class="tick admin" title="مدیر">◆</span>');
+  if (user?.premium_tick) ticks.push('<span class="tick premium" title="پرمیوم">✦</span>');
+  if (user?.active_user) ticks.push('<span class="active-tag">فعال</span>');
+  return ticks.join("");
+}
+async function avatarMarkup(user, sizeClass = "") {
+  const url = user?.avatar_path ? await signedUrl(user.avatar_path) : "";
+  const frame = user?.avatar_frame_slug ? esc(user.avatar_frame_slug) : "";
+  return `<span class="avatar ${sizeClass} ${frame ? "frame-" + frame : ""}">${url ? `<img src="${esc(safeUrl(url))}" alt="">` : esc(initials(user?.display_name))}</span>`;
+}
+
+async function loadFeed(append = false, overrideKind = null, containerId = "feedList") {
+  if (!requireBackend()) {
+    if (containerId === "feedList") {
+      $("#feedList").innerHTML = '<div class="inline-empty">ظاهر جدید اوج آماده است. برای فید زنده، دیتابیس آزمایشی را به این پیش‌نمایش وصل کن.</div>';
+    }
+    return;
+  }
+  const kind = overrideKind ?? currentKind;
+  const container = $("#" + containerId);
+  if (!container) return;
+  if (!append) container.innerHTML = '<div class="loading-line">در حال دریافت گزارش‌ها…</div>';
+  let query = supabase.from("posts")
+    .select("id,author_id,title,body,kind,city,location_label,media_path,media_type,media_size_bytes,status,visibility,comments_enabled,view_count,created_at,published_at")
+    .eq("status", "approved").is("deleted_at", null).eq("city", "بیرجند")
+    .order("published_at", { ascending: false }).range(append ? feedOffset : 0, (append ? feedOffset : 0) + PAGE_SIZE - 1);
+  if (kind && kind !== "all") query = query.eq("kind", kind);
+  const { data, error } = await query;
+  if (error) {
+    container.innerHTML = `<div class="inline-empty">دریافت گزارش‌ها ناموفق بود: ${esc(error.message)}</div>`;
+    return;
+  }
+  const posts = data ?? [];
+  if (!append) feedOffset = 0;
+  if (!posts.length && !append) {
+    container.innerHTML = '<div class="inline-empty">هنوز گزارشی منتشر نشده است. اولین گزارش بیرجند را ثبت کن.</div>';
+    $("#loadMorePosts").hidden = true;
+    $("#postCount").textContent = "۰";
+    return;
+  }
+  const profiles = await loadProfiles(posts.map(post => post.author_id));
+  const postIds = posts.map(post => post.id);
+  const [likesResult, commentsResult, myLikesResult] = await Promise.all([
+    supabase.from("post_likes").select("post_id,user_id").in("post_id", postIds),
+    supabase.from("comments").select("id,post_id,author_id,body,created_at").in("post_id", postIds).eq("status", "approved").is("deleted_at", null).order("created_at", { ascending: false }),
+    currentUser ? supabase.from("post_likes").select("post_id").eq("user_id", currentUser.id).in("post_id", postIds) : Promise.resolve({ data: [], error: null }),
+  ]);
+  const likeCounts = new Map();
+  for (const like of likesResult.data ?? []) likeCounts.set(like.post_id, (likeCounts.get(like.post_id) ?? 0) + 1);
+  const commentsByPost = new Map();
+  for (const comment of commentsResult.data ?? []) {
+    const list = commentsByPost.get(comment.post_id) ?? [];
+    if (list.length < 3) list.push(comment);
+    commentsByPost.set(comment.post_id, list);
+  }
+  const myLikes = new Set((myLikesResult.data ?? []).map(item => item.post_id));
+  const html = await Promise.all(posts.map(post => renderPost(post, profiles.get(post.author_id), likeCounts.get(post.id) ?? 0, myLikes.has(post.id), commentsByPost.get(post.id) ?? [])));
+  if (append) container.insertAdjacentHTML("beforeend", html.join(""));
+  else container.innerHTML = html.join("");
+  feedOffset = (append ? feedOffset : 0) + posts.length;
+  $("#loadMorePosts").hidden = posts.length < PAGE_SIZE;
+  if (containerId === "feedList") $("#postCount").textContent = String(feedOffset);
+  wirePostActions(container);
+  if (containerId === "feedList") await maybeRenderAd(posts.length);
+}
+async function renderPost(post, author, likes, liked, comments) {
+  const mediaUrl = post.media_path ? await signedUrl(post.media_path) : "";
+  const avatar = await avatarMarkup(author);
+  const media = mediaUrl ? (post.media_type === "video"
+    ? `<video class="post-video" src="${esc(safeUrl(mediaUrl))}" controls playsinline preload="metadata"></video>`
+    : `<img class="post-media" src="${esc(safeUrl(mediaUrl))}" alt="${esc(post.title)}" loading="lazy">`) : "";
+  const commentsHtml = comments.map(comment => {
+    const commentAuthor = "کاربر";
+    return `<div class="comment-line"><b>${commentAuthor}</b>${esc(comment.body)} <button class="post-report" data-report-type="comment" data-report-id="${esc(comment.id)}">گزارش</button></div>`;
+  }).join("");
+  return `
+    <article class="post-card" data-post-id="${esc(post.id)}" data-author-id="${esc(post.author_id)}">
+      <header class="post-author">
+        ${avatar}
+        <div class="post-author-meta"><b>${esc(author?.display_name || author?.username || "کاربر اوج")} ${ticksMarkup(author)}</b><small>@${esc(author?.username || "owj_user")} · ${esc(dateLabel(post.created_at))}</small></div>
+        <button class="more-button" data-report-type="post" data-report-id="${esc(post.id)}" aria-label="گزارش پست">•••</button>
+      </header>
+      <span class="post-kind">${esc(kindLabel(post.kind))}</span>
+      <h3 class="post-title">${esc(post.title)}</h3>
+      ${post.body ? `<p class="post-body">${esc(post.body)}</p>` : ""}
+      ${media}
+      ${post.location_label ? `<div class="post-location">⌖ ${esc(post.location_label)} · بیرجند</div>` : ""}
+      <div class="post-stats"><span>${likes.toLocaleString("fa-IR")} پسند</span><span>${comments.length.toLocaleString("fa-IR")} دیدگاه قابل نمایش</span></div>
+      <div class="post-actions">
+        <button class="like-post ${liked ? "liked" : ""}" data-post-id="${esc(post.id)}">${liked ? "♥" : "♡"} <span>پسندیدن</span></button>
+        <button class="focus-comment" data-post-id="${esc(post.id)}">▢ <span>دیدگاه</span></button>
+        <button class="share-post" data-post-id="${esc(post.id)}">↗ <span>اشتراک</span></button>
+        <button class="save-post" data-post-id="${esc(post.id)}" title="ذخیره">⌑</button>
+      </div>
+      <div class="comment-preview">
+        ${commentsHtml}
+        <form class="comment-form" data-post-id="${esc(post.id)}"><input name="body" maxlength="1000" placeholder="دیدگاهت را بنویس…" required><button>ارسال</button></form>
+      </div>
+    </article>`;
+}
+function kindLabel(kind) {
+  return ({ general: "گزارش محلی", rain: "بارش", dust: "گردوغبار", snow: "برف", storm: "باد و طوفان" })[kind] || "گزارش";
+}
+function wirePostActions(container = document) {
+  $$(".like-post", container).forEach(button => {
+    if (button.dataset.bound) return;
+    button.dataset.bound = "1";
+    button.addEventListener("click", () => toggleLike(button.dataset.postId, button));
+  });
+  $$(".comment-form", container).forEach(form => {
+    if (form.dataset.bound) return;
+    form.dataset.bound = "1";
+    form.addEventListener("submit", submitComment);
+  });
+  $$(".focus-comment", container).forEach(button => button.addEventListener("click", () => {
+    const form = `[data-post-id="${CSS.escape(button.dataset.postId)}"] .comment-form input`;
+    $(form)?.focus();
+  }));
+  $$(".save-post", container).forEach(button => button.addEventListener("click", () => savePost(button.dataset.postId)));
+  $$(".share-post", container).forEach(button => button.addEventListener("click", () => sharePost(button.dataset.postId)));
+  $$("[data-report-type]", container).forEach(button => {
+    if (button.dataset.reportBound) return;
+    button.dataset.reportBound = "1";
+    button.addEventListener("click", () => openReport(button.dataset.reportType, button.dataset.reportId, button.closest("[data-author-id]")?.dataset.authorId));
+  });
+}
+async function toggleLike(postId, button) {
+  if (!requireAuth() || !requireBackend()) return;
+  button.disabled = true;
+  const isLiked = button.classList.contains("liked");
+  const operation = isLiked
+    ? supabase.from("post_likes").delete().eq("post_id", postId).eq("user_id", currentUser.id)
+    : supabase.from("post_likes").insert({ post_id: postId, user_id: currentUser.id });
+  const { error } = await operation;
+  button.disabled = false;
+  if (error) return toast(error.message, true);
+  button.classList.toggle("liked", !isLiked);
+  button.innerHTML = (isLiked ? "♡" : "♥") + " <span>پسندیدن</span>";
+  const card = button.closest(".post-card");
+  const stats = $(".post-stats span", card);
+  const count = Number(String(stats?.textContent ?? "0").replace(/[^0-9]/g, "")) || 0;
+  if (stats) stats.textContent = Math.max(0, count + (isLiked ? -1 : 1)).toLocaleString("fa-IR") + " پسند";
+}
+async function submitComment(event) {
+  event.preventDefault();
+  if (!requireAuth() || !requireBackend()) return;
+  const form = event.currentTarget;
+  const body = String(new FormData(form).get("body") ?? "").trim();
+  if (!body) return;
+  const button = $("button", form);
+  button.disabled = true;
+  const { error } = await supabase.from("comments").insert({
+    post_id: form.dataset.postId,
+    author_id: currentUser.id,
+    body,
+    status: "approved",
+  });
+  button.disabled = false;
+  if (error) return toast(error.message, true);
+  form.reset();
+  await loadFeed(false);
+  toast("دیدگاهت منتشر شد.");
+}
+async function savePost(postId) {
+  if (!requireAuth() || !requireBackend()) return;
+  const { error } = await supabase.from("post_saves").upsert({ user_id: currentUser.id, post_id: postId }, { onConflict: "user_id,post_id" });
+  if (error) return toast(error.message, true);
+  toast("گزارش به ذخیره‌شده‌ها اضافه شد.");
+}
+async function sharePost(postId) {
+  const url = new URL("./community.html#post-" + postId, location.href).href;
+  try {
+    if (navigator.share) await navigator.share({ title: "گزارش اوج", url });
+    else await navigator.clipboard.writeText(url);
+    toast("پیوند گزارش آمادهٔ اشتراک‌گذاری است.");
+  } catch { /* User cancelled share. */ }
+}
+
+function openReport(targetType, targetId, reportedUserId = null) {
+  if (!requireAuth() || !requireBackend()) return;
+  const reasonOptions = REPORT_REASONS.map(([key, title]) => `<option value="${key}">${esc(title)}</option>`).join("");
+  openModal("گزارش تخلف", `
+    <form id="reportForm" class="modal-form">
+      <label>دلیل گزارش<select name="reason" required>${reasonOptions}</select></label>
+      <label>توضیحات تکمیلی (اختیاری)<textarea name="details" maxlength="1500" placeholder="جزئیات لازم برای بررسی…"></textarea></label>
+      <div data-form-error class="form-error"></div>
+      <button class="modal-submit">ارسال محرمانهٔ گزارش</button>
+      <small class="modal-hint">کد پیگیری پس از ثبت نمایش داده می‌شود. هویت گزارش‌دهنده برای عموم قابل مشاهده نیست.</small>
+    </form>`);
+  $("#reportForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = Object.fromEntries(new FormData(form));
+    const { data: report, error } = await supabase.from("content_reports").insert({
+      reporter_id: currentUser.id,
+      target_type: targetType,
+      target_id: targetId,
+      reported_user_id: reportedUserId,
+      reason: data.reason,
+      details: String(data.details ?? "").trim() || null,
+      status: "new",
+    }).select("tracking_code").single();
+    if (error) return showFormError(form, error.message);
+    closeModal();
+    toast("گزارش ثبت شد · کد پیگیری: " + report.tracking_code);
+  });
+}
+
+async function loadStories() {
+  if (!backendReady()) {
+    $("#storiesStrip").innerHTML = '<div class="inline-empty">بعد از اتصال دیتابیس، استوری‌های ۲۴ ساعتهٔ کاربران نمایش داده می‌شود.</div>';
+    return;
+  }
+  const { data, error } = await supabase.from("stories")
+    .select("id,author_id,media_path,media_type,caption,created_at,expires_at")
+    .eq("status", "approved").gt("expires_at", new Date().toISOString())
+    .order("created_at", { ascending: false }).limit(24);
+  if (error) {
+    $("#storiesStrip").innerHTML = '<div class="inline-empty">دریافت استوری‌ها ناموفق بود.</div>';
+    return;
+  }
+  const profiles = await loadProfiles((data ?? []).map(story => story.author_id));
+  const items = await Promise.all((data ?? []).map(async story => {
+    const author = profiles.get(story.author_id);
+    const media = await signedUrl(story.media_path);
+    return `<button class="story-item" data-story-url="${esc(media)}" data-story-caption="${esc(story.caption || "")}">
+      <span class="story-ring"><span>${media ? `<img src="${esc(safeUrl(media))}" alt="">` : esc(initials(author?.display_name))}</span></span>
+      <span>${esc(author?.display_name || "کاربر اوج")}</span>
+    </button>`;
+  }));
+  $("#storiesStrip").innerHTML = `<button class="story-item" id="createStoryQuick"><span class="story-ring add"><span>＋</span></span><span>استوری من</span></button>` + (items.join("") || '<div class="inline-empty">هنوز استوری فعالی ثبت نشده است.</div>');
+  $("#createStoryQuick").addEventListener("click", openStoryComposer);
+  $$(".story-item[data-story-url]").forEach(button => button.addEventListener("click", () => {
+    const url = button.dataset.storyUrl;
+    const caption = button.dataset.storyCaption;
+    openModal("استوری بیرجند", `<img class="preview-file" src="${esc(safeUrl(url))}" alt=""><p class="modal-hint">${esc(caption)}</p>`);
+  }));
+}
+
+async function loadRooms() {
+  if (!backendReady()) {
+    $("#roomsList").innerHTML = '<div class="inline-empty">اتاق‌ها پس از اتصال دیتابیس نمایش داده می‌شوند.</div>';
+    return;
+  }
+  const { data, error } = await supabase.from("chat_rooms")
+    .select("id,slug,title,city,is_active")
+    .eq("is_active", true).order("title");
+  if (error) {
+    $("#roomsList").innerHTML = '<div class="inline-empty">بارگذاری اتاق‌ها ناموفق بود.</div>';
+    return;
+  }
+  $("#roomCount").textContent = String(data?.length ?? 0);
+  $("#roomsList").innerHTML = (data ?? []).map(room => `
+    <button class="room-option ${room.id === activeRoomId ? "active" : ""}" data-room-id="${esc(room.id)}">
+      <span class="room-icon">${esc(initials(room.title))}</span><span><b>${esc(room.title)}</b><small>${esc(room.city || "بیرجند")}</small></span><span>›</span>
+    </button>`).join("") || '<div class="inline-empty">اتاق فعالی موجود نیست.</div>';
+  $$(".room-option").forEach(button => button.addEventListener("click", () => selectRoom(button.dataset.roomId)));
+  if (!activeRoomId && data?.length) selectRoom(data[0].id);
+}
+async function selectRoom(roomId) {
+  activeRoomId = roomId;
+  $$(".room-option").forEach(button => button.classList.toggle("active", button.dataset.roomId === roomId));
+  const room = $$(".room-option").find(button => button.dataset.roomId === roomId);
+  $("#activeRoomTitle").textContent = room ? $("b", room).textContent : "گفتگوی بیرجند";
+  $("#activeRoomDescription").textContent = "اتاق عمومی · انتشار فوری";
+  if (activeRoomChannel) await supabase.removeChannel(activeRoomChannel);
+  await loadRoomMessages();
+  activeRoomChannel = supabase.channel("owj-room-" + roomId)
+    .on("postgres_changes", {
+      event: "INSERT", schema: "public", table: "chat_messages",
+      filter: "room_id=eq." + roomId,
+    }, () => loadRoomMessages())
+    .subscribe();
+}
+async function loadRoomMessages() {
+  if (!activeRoomId || !backendReady()) return;
+  const { data, error } = await supabase.from("chat_messages")
+    .select("id,room_id,author_id,body,status,created_at,media_path,media_type,deleted_at")
+    .eq("room_id", activeRoomId).eq("status", "approved")
+    .is("deleted_at", null).order("created_at", { ascending: true }).limit(100);
+  if (error) {
+    $("#chatMessages").innerHTML = '<div class="inline-empty">دریافت پیام‌ها ناموفق بود.</div>';
+    return;
+  }
+  const profiles = await loadProfiles((data ?? []).map(message => message.author_id));
+  const messages = await Promise.all((data ?? []).map(async message => {
+    const author = profiles.get(message.author_id);
+    const isMine = message.author_id === currentUser?.id;
+    const avatar = await avatarMarkup(author);
+    const media = message.media_path ? await signedUrl(message.media_path) : "";
+    const mediaHtml = media ? (message.media_type === "video"
+      ? `<video src="${esc(safeUrl(media))}" controls playsinline></video>`
+      : `<img src="${esc(safeUrl(media))}" alt="تصویر پیام" loading="lazy">`) : "";
+    return `
+      <article class="chat-message ${isMine ? "mine" : ""}" data-message-id="${esc(message.id)}" data-author-id="${esc(message.author_id)}">
+        ${avatar}
+        <div class="chat-bubble-wrap">
+          <div class="chat-bubble-author">${esc(author?.display_name || "کاربر اوج")} ${ticksMarkup(author)}</div>
+          <div class="chat-bubble">${message.body ? esc(message.body) : ""}${mediaHtml}</div>
+          <small class="chat-time">${esc(dateLabel(message.created_at))} · <button class="post-report" data-chat-report="${esc(message.id)}" data-author="${esc(message.author_id)}">گزارش</button></small>
+        </div>
+      </article>`;
+  }));
+  $("#chatMessages").innerHTML = messages.join("") || '<div class="inline-empty">هنوز پیامی در این اتاق ارسال نشده است.</div>';
+  $$("[data-chat-report]").forEach(button => button.addEventListener("click", () =>
+    openReport("chat_message", button.dataset.chatReport, button.dataset.author)));
+  $("#chatMessages").scrollTop = $("#chatMessages").scrollHeight;
+}
+async function sendChat(event) {
+  event.preventDefault();
+  if (!requireAuth() || !requireBackend()) return;
+  if (!activeRoomId) return toast("ابتدا یک اتاق را انتخاب کن.", true);
+  const text = $("#chatText").value.trim();
+  const file = $("#chatImage").files?.[0] ?? null;
+  if (!text && !file) return;
+  const button = $("#sendChatButton");
+  button.disabled = true;
+  let media = null;
+  try {
+    if (file) media = await uploadMedia(file, "chat");
+    const { error } = await supabase.from("chat_messages").insert({
+      room_id: activeRoomId,
+      author_id: currentUser.id,
+      body: text,
+      status: "approved",
+      media_path: media?.path ?? null,
+      media_type: media?.type ?? null,
+      media_size_bytes: media?.size ?? null,
+    });
+    if (error) {
+      if (media?.path) await supabase.storage.from("owj-media").remove([media.path]);
+      throw error;
+    }
+    $("#chatText").value = "";
+    $("#chatImage").value = "";
+    await loadRoomMessages();
+  } catch (error) {
+    toast(error.message || "ارسال پیام ناموفق بود.", true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function loadSaved() {
+  if (!requireAuth() || !requireBackend()) return;
+  const { data, error } = await supabase.from("post_saves")
+    .select("post_id").eq("user_id", currentUser.id).order("created_at", { ascending: false });
+  if (error) {
+    $("#savedFeed").innerHTML = '<div class="inline-empty">ذخیره‌شده‌ها دریافت نشد.</div>';
+    return;
+  }
+  const ids = (data ?? []).map(item => item.post_id);
+  if (!ids.length) {
+    $("#savedFeed").innerHTML = '<div class="inline-empty">هنوز گزارشی ذخیره نکرده‌ای.</div>';
+    return;
+  }
+  const { data: posts } = await supabase.from("posts").select("*").in("id", ids).eq("status", "approved");
+  $("#savedFeed").innerHTML = (posts ?? []).map(post => `
+    <article class="post-card"><b>${esc(post.title)}</b><p class="post-body">${esc(post.body)}</p><small class="chat-time">${esc(dateLabel(post.created_at))}</small></article>`).join("");
+}
+async function loadProfileView() {
+  if (!requireAuth() || !requireBackend()) return;
+  await loadMyProfile();
+  if (!profile) {
+    $("#profilePanel").innerHTML = '<div class="inline-empty">پروفایل بارگیری نشد.</div>';
+    return;
+  }
+  const [postsResult, followersResult, followingResult] = await Promise.all([
+    supabase.from("posts").select("id", { count: "exact", head: true }).eq("author_id", currentUser.id),
+    supabase.from("user_follows").select("follower_id", { count: "exact", head: true }).eq("followed_id", currentUser.id),
+    supabase.from("user_follows").select("followed_id", { count: "exact", head: true }).eq("follower_id", currentUser.id),
+  ]);
+  const avatar = await avatarMarkup(profile);
+  $("#profilePanel").innerHTML = `
+    <div class="profile-cover"></div>
+    <div class="profile-head">${avatar}<div class="profile-meta"><h2>${esc(profile.display_name)} ${ticksMarkup(profile)}</h2><p>@${esc(profile.username || "بدون‌نام‌کاربری")}</p></div></div>
+    <p class="profile-bio">${esc(profile.bio || "هنوز توضیحی برای پروفایل ثبت نشده است.")}</p>
+    <div class="profile-stats">
+      <span><b>${Number(postsResult.count ?? 0).toLocaleString("fa-IR")}</b><small>پست</small></span>
+      <span><b>${Number(followersResult.count ?? 0).toLocaleString("fa-IR")}</b><small>دنبال‌کننده</small></span>
+      <span><b>${Number(followingResult.count ?? 0).toLocaleString("fa-IR")}</b><small>دنبال‌شونده</small></span>
+      <span><b>${Number(profile.reputation ?? 0).toLocaleString("fa-IR")}</b><small>اعتبار</small></span>
+    </div>`;
+  const { data: myPosts } = await supabase.from("posts").select("*").eq("author_id", currentUser.id).order("created_at", { ascending: false }).limit(10);
+  $("#myPosts").innerHTML = (myPosts ?? []).map(post => `
+    <article class="post-card"><h3 class="post-title">${esc(post.title)}</h3><p class="post-body">${esc(post.body)}</p><small class="chat-time">${esc(dateLabel(post.created_at))} · ${esc(post.status)}</small></article>`).join("") || '<div class="inline-empty">هنوز پستی ثبت نکرده‌ای.</div>';
+}
+function openEditProfile() {
+  if (!requireAuth() || !requireBackend()) return;
+  if (!profile) return toast("پروفایل در دسترس نیست.", true);
+  openModal("ویرایش پروفایل", `
+    <form class="modal-form" id="editProfileForm">
+      <label>نام نمایشی<input name="display_name" required minlength="2" maxlength="40" value="${esc(profile.display_name || "")}"></label>
+      <label>نام کاربری<input name="username" required minlength="3" maxlength="24" value="${esc(profile.username || "")}"></label>
+      <label>معرفی کوتاه<textarea name="bio" maxlength="300">${esc(profile.bio || "")}</textarea></label>
+      <label>حساب<select name="is_private"><option value="false">عمومی</option><option value="true" ${profile.is_private ? "selected" : ""}>خصوصی</option></select></label>
+      <button class="modal-submit">ذخیرهٔ تغییرات</button>
+    </form>`);
+  $("#editProfileForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = Object.fromEntries(new FormData(form));
+    const username = String(data.username).trim().toLowerCase();
+    if (!/^[a-z0-9_]{3,24}$/.test(username)) return toast("نام کاربری معتبر نیست.", true);
+    const { error } = await supabase.from("profiles").update({
+      display_name: String(data.display_name).trim(),
+      username,
+      bio: String(data.bio ?? "").trim(),
+      is_private: data.is_private === "true",
+    }).eq("id", currentUser.id);
+    if (error) return toast(error.message, true);
+    closeModal();
+    await loadProfileView();
+    updateAuthHeader();
+    toast("پروفایل به‌روزرسانی شد.");
+  });
+}
+
+async function openAccountRequest(type) {
+  if (!requireAuth() || !requireBackend()) return;
+  const title = type === "premium" ? "درخواست اوج پرمیوم" : type === "blue_tick" ? "درخواست تیک آبی" : "درخواست کاربر فعال";
+  const requestType = type;
+  openModal(title, `
+    <form class="modal-form" id="accountRequestForm">
+      <label>دلیل درخواست<textarea name="reason" minlength="5" maxlength="1000" required placeholder="دربارهٔ فعالیت و دلیل درخواستت توضیح بده…"></textarea></label>
+      <div data-form-error class="form-error"></div>
+      <button class="modal-submit">ارسال برای بررسی مدیر</button>
+      <small class="modal-hint">ارسال درخواست به‌معنای اعطای خودکار تیک یا پرمیوم نیست؛ نتیجه بعد از بررسی مدیر اعلام می‌شود.</small>
+    </form>`);
+  $("#accountRequestForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const reason = String(new FormData(form).get("reason") ?? "").trim();
+    const { error } = await supabase.from("account_requests").insert({
+      user_id: currentUser.id, request_type: requestType, reason, status: "pending",
+    });
+    if (error) return showFormError(form, error.message);
+    closeModal();
+    toast("درخواستت برای بررسی ثبت شد.");
+  });
+}
+
+async function loadCosmetics() {
+  if (!backendReady()) {
+    $("#cosmeticsGrid").innerHTML = '<div class="inline-empty">کاتالوگ ظاهرها در نسخهٔ آزمایشیٔ طراحی نمایش داده می‌شود؛ برای ذخیرهٔ انتخاب‌ها دیتابیس لازم است.</div>';
+    return;
+  }
+  const { data, error } = await supabase.from("cosmetic_catalog")
+    .select("id,slug,name,description,cosmetic_type,tier,is_animated,config")
+    .eq("is_active", true).order("tier").order("name");
+  if (error) {
+    $("#cosmeticsGrid").innerHTML = '<div class="inline-empty">کاتالوگ دریافت نشد.</div>';
+    return;
+  }
+  const { data: inventory } = currentUser
+    ? await supabase.from("user_cosmetics").select("cosmetic_id").eq("user_id", currentUser.id)
+    : { data: [] };
+  const owned = new Set((inventory ?? []).map(item => item.cosmetic_id));
+  const activePremium = !!profile?.premium_tick && (!profile.premium_expires_at || new Date(profile.premium_expires_at) > new Date());
+  $("#cosmeticsGrid").innerHTML = (data ?? []).map(item => {
+    const canUse = item.tier === "free" || activePremium || owned.has(item.id);
+    const previewClass = item.is_animated ? "animated" : "";
+    return `
+      <article class="cosmetic-card">
+        <div class="cosmetic-preview ${previewClass}">${esc(cosmeticIcon(item.cosmetic_type))}</div>
+        <b>${esc(item.name)}</b><small>${esc(item.description || item.cosmetic_type)} · ${item.tier === "premium" ? "پرمیوم" : "رایگان"}</small>
+        <button data-equip-cosmetic="${esc(item.id)}" ${!currentUser || !canUse ? "disabled" : ""}>${currentUser && canUse ? "انتخاب ظاهر" : item.tier === "premium" ? "ویژهٔ پرمیوم" : "ورود لازم است"}</button>
+      </article>`;
+  }).join("") || '<div class="inline-empty">موردی در کاتالوگ نیست.</div>';
+  $$("[data-equip-cosmetic]").forEach(button => button.addEventListener("click", () => equipCosmetic(button.dataset.equipCosmetic, data)));
+}
+function cosmeticIcon(type) {
+  return ({ avatar: "☺", avatar_frame: "◉", profile_theme: "☁", chat_theme: "▣", message_effect: "✧", sticker_pack: "❀" })[type] || "✦";
+}
+async function equipCosmetic(id, catalog) {
+  const item = catalog.find(entry => entry.id === id);
+  if (!item || !requireAuth()) return;
+  const column = ({
+    avatar: "avatar_preset_slug",
+    avatar_frame: "avatar_frame_slug",
+    profile_theme: "profile_theme_slug",
+    chat_theme: "chat_theme_slug",
+    message_effect: "message_effect_slug",
+  })[item.cosmetic_type];
+  if (!column) return toast("این بسته هنوز انتخاب مستقیم ندارد.");
+  const { error } = await supabase.from("profiles").update({ [column]: item.slug }).eq("id", currentUser.id);
+  if (error) return toast(error.message, true);
+  await loadMyProfile();
+  toast("ظاهر انتخاب‌شده ذخیره شد.");
+}
+
+async function maybeRenderAd(postCount) {
+  const slot = $("#adSlot");
+  if (!slot || postCount < 1 || profile?.premium_tick) {
+    slot.hidden = true;
+    return;
+  }
+  const { data } = await supabase.from("ad_campaigns")
+    .select("id,title,body,creative_path,destination_url,placement,target_city")
+    .eq("status", "approved").eq("target_city", "بیرجند").eq("placement", "feed_inline")
+    .lte("starts_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(1);
+  const ad = data?.[0];
+  if (!ad) {
+    slot.hidden = true;
+    return;
+  }
+  const image = ad.creative_path ? await signedUrl(ad.creative_path) : "";
+  slot.hidden = false;
+  slot.className = "rail-card ad-side";
+  slot.innerHTML = `<span class="eyebrow">تبلیغ</span><b>${esc(ad.title)}</b><p class="rail-copy">${esc(ad.body || "")}</p>${image ? `<img src="${esc(safeUrl(image))}" alt="${esc(ad.title)}" class="post-media">` : ""}<a href="${esc(safeUrl(ad.destination_url || "#"))}" target="_blank" rel="noopener" id="adClick">${esc("مشاهدهٔ پیشنهاد")} ←</a>`;
+  recordAdEvent(ad.id, "impression", "feed_inline");
+  $("#adClick", slot)?.addEventListener("click", () => recordAdEvent(ad.id, "click", "feed_inline"));
+}
+async function recordAdEvent(campaignId, eventType, placement) {
+  if (!backendReady()) return;
+  try {
+    await supabase.functions.invoke("record-ad-event", {
+      body: { campaign_id: campaignId, event_type: eventType, placement, idempotency_key: crypto.randomUUID() },
+    });
+  } catch (error) {
+    console.debug("Ad metric was not recorded", error);
+  }
+}
+
+async function loadNotifications() {
+  if (!currentUser || !backendReady()) return;
+  const { data, error } = await supabase.from("notifications")
+    .select("id,event_type,title,body,created_at")
+    .eq("recipient_id", currentUser.id).is("read_at", null)
+    .order("created_at", { ascending: false }).limit(8);
+  if (error || !data?.length) return;
+  const badge = document.createElement("span");
+  badge.className = "notification-dot";
+  badge.title = data.length + " اعلان خوانده‌نشده";
+  $("#profileButton").append(badge);
+}
+function wireChatForm() {
+  $("#chatForm").addEventListener("submit", sendChat);
+  $("#chatImage").addEventListener("change", () => {
+    const file = $("#chatImage").files?.[0];
+    if (file) toast("فایل انتخاب شد: " + file.name);
+  });
+}
+async function initWeatherMini() {
+  try {
+    const url = "https://api.open-meteo.com/v1/forecast?latitude=32.8663&longitude=59.2211&current=temperature_2m,weather_code&timezone=Asia%2FTehran";
+    const response = await fetch(url);
+    if (!response.ok) return;
+    const result = await response.json();
+    $("#miniTemp").textContent = Math.round(result.current.temperature_2m) + "°";
+    $("#miniWeatherText").textContent = weatherLabel(result.current.weather_code);
+  } catch {
+    $("#miniWeatherText").textContent = "برای جزئیات بیشتر صفحهٔ هواشناسی را ببین.";
+  }
+}
+function weatherLabel(code) {
+  if ([95,96,99].includes(code)) return "احتمال رعدوبرق";
+  if ([71,73,75,77,85,86].includes(code)) return "شرایط برفی";
+  if ([61,63,65,80,81,82].includes(code)) return "بارش باران";
+  if ([45,48].includes(code)) return "مه‌آلود";
+  if ([1,2,3].includes(code)) return "نیمه‌ابری تا ابری";
+  return "آسمان صاف یا عمدتاً صاف";
+}
+
+async function loadExplore() {
+  if (!backendReady()) {
+    $("#exploreFeed").innerHTML = '<div class="inline-empty">برای جست‌وجوی واقعی، دیتابیس آزمایشی را وصل کن.</div>';
+    return;
+  }
+  const term = $("#exploreSearch").value.trim();
+  $("#exploreFeed").innerHTML = '<div class="loading-line">در حال جست‌وجو…</div>';
+  let query = supabase.from("posts").select("*")
+    .eq("status", "approved").eq("city", "بیرجند").is("deleted_at", null)
+    .order("published_at", { ascending: false }).limit(20);
+  if (term) {
+    const safeTerm = term.replace(/[%,()]/g, " ").trim();
+    if (safeTerm) query = query.or(`title.ilike.%${safeTerm}%,body.ilike.%${safeTerm}%`);
+  }
+  const { data, error } = await query;
+  if (error) {
+    $("#exploreFeed").innerHTML = '<div class="inline-empty">جست‌وجو ناموفق بود.</div>';
+    return;
+  }
+  const profiles = await loadProfiles((data ?? []).map(item => item.author_id));
+  const html = await Promise.all((data ?? []).map(post => renderPost(post, profiles.get(post.author_id), 0, false, [])));
+  $("#exploreFeed").innerHTML = html.join("") || '<div class="inline-empty">نتیجه‌ای یافت نشد.</div>';
+  wirePostActions($("#exploreFeed"));
+}
+function wireReportHelp() {
+  $("#openReportHelp").addEventListener("click", () => openModal("گزارش و امنیت", '<p class="modal-hint">برای هر پست، دیدگاه، استوری، پیام یا پروفایل می‌توانی گزارش ثبت کنی. گزارش‌دهنده به دیگر کاربران نمایش داده نمی‌شود. گزارش‌های تکراری فعال برای یک کاربر و یک محتوا در دیتابیس محدود می‌شوند.</p>'));
+}
+
+async function init() {
+  wireModal();
+  wireNavigation();
+  wireChatForm();
+  initWeatherMini();
+  if (backendReady()) {
+    supabase = createClient(CFG.supabaseUrl, CFG.publishableKey, {
+      auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: true },
+    });
+    setConnection(true, "اتصال آماده");
+    const { data } = await supabase.auth.getSession();
+    session = data.session;
+    currentUser = session?.user ?? null;
+    if (currentUser) await afterLogin();
+    else updateAuthHeader();
+    supabase.auth.onAuthStateChange(async (_event, newSession) => {
+      session = newSession;
+      currentUser = newSession?.user ?? null;
+      await loadMyProfile();
+      updateAuthHeader();
+      if (currentUser) await Promise.all([loadFeed(), loadStories(), loadRooms()]);
+      else {
+        profile = null;
+        if (activeRoomChannel) await supabase.removeChannel(activeRoomChannel);
+        activeRoomChannel = null;
+        await loadFeed();
+      }
+    });
+    await Promise.all([loadFeed(), loadStories(), loadRooms()]);
+  } else {
+    setConnection(false, "تنظیم دیتابیس لازم است");
+    updateAuthHeader();
+    $("#feedList").innerHTML = '<div class="inline-empty">ظاهر و مسیرهای اوج آماده‌اند. این نسخه تا اتصال Supabase آزمایشی فقط پیش‌نمایش است و هیچ حساب، پست یا پیامی ذخیره نمی‌کند.</div>';
+    $("#storiesStrip").innerHTML = '<button class="story-item" id="previewStory"><span class="story-ring add"><span>＋</span></span><span>استوری من</span></button><div class="inline-empty">استوری‌های واقعی بعد از اتصال نمایش داده می‌شوند.</div>';
+    $("#roomsList").innerHTML = '<div class="inline-empty">اتاق‌های گفتگو پس از اتصال فعال خواهند شد.</div>';
+  }
+  wireReportHelp();
+}
+init().catch(error => {
+  console.error("Owj social app init:", error);
+  setConnection(false, "راه‌اندازی ناموفق");
+  toast("راه‌اندازی جامعهٔ اوج با خطا روبه‌رو شد.", true);
+});
