@@ -1,18 +1,16 @@
 {
-  "name": "اوج | هواشناسی خراسان جنوبی",
+  "name": "اوج | هواشناسی و جامعهٔ بیرجند",
   "short_name": "اوج",
-  "description": "سامانه جامع هواشناسی زنده استان خراسان جنوبی",
+  "description": "هواشناسی هوشمند، هشدارهای محلی و جامعهٔ بیرجند",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#0a1628",
-  "theme_color": "#0a1628",
+  "background_color": "#edf5f8",
+  "theme_color": "#609bb8",
   "dir": "rtl",
   "lang": "fa",
   "icons": [
-    { "src": "./assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "./assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "./assets/icons/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "./favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ]
 }
