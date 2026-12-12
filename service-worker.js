@@ -1,4 +1,4 @@
-const CACHE_VERSION = "owj-v19-media-auth";
+const CACHE_VERSION = "owj-v20-private-login";
 const SHELL_CACHE = CACHE_VERSION + "-shell";
 const DATA_CACHE = CACHE_VERSION + "-weather";
 const SHELL_FILES = [
@@ -28,6 +28,13 @@ self.addEventListener("fetch", event => {
   const url = new URL(request.url);
   if (/supabase\.co$/i.test(url.hostname) || /\/rest\/v1\/|\/auth\/v1\/|\/functions\/v1\/|\/storage\/v1\//.test(url.pathname)) {
     event.respondWith(fetch(request));
+    return;
+  }
+  if (url.origin === self.location.origin && /\/private-preview\.(?:html|js)$/.test(url.pathname)) {
+    event.respondWith(fetch(request, { cache: "no-store" }).then(response => {
+      if (response.ok) caches.open(SHELL_CACHE).then(cache => cache.put(request, response.clone()));
+      return response;
+    }).catch(() => caches.match(request)));
     return;
   }
   if (/open-meteo\.com|rainviewer\.com/.test(url.hostname)) {
