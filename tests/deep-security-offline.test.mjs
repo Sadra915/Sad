@@ -35,3 +35,11 @@ test("username login treats underscores literally instead of ILIKE wildcards", (
   assert.match(usernameLogin, /\.eq\("username", username\.toLowerCase\(\)\)/);
   assert.doesNotMatch(usernameLogin, /\.ilike\("username", username\)/);
 });
+
+const adminFunctionMigration = await readFile(new URL("../supabase/migrations/20261212181156_secure_admin_check_function_execution.sql", import.meta.url), "utf8");
+
+test("admin predicate function is executable only by authenticated users", () => {
+  assert.match(adminFunctionMigration, /SET search_path = ''/i);
+  assert.match(adminFunctionMigration, /REVOKE EXECUTE ON FUNCTION public\.is_owj_admin\(\) FROM PUBLIC, anon/i);
+  assert.match(adminFunctionMigration, /GRANT EXECUTE ON FUNCTION public\.is_owj_admin\(\) TO authenticated/i);
+});
