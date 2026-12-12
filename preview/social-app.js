@@ -275,6 +275,12 @@ async function logout() {
   session = null;
   currentUser = null;
   profile = null;
+  if (activeRoomChannel) await supabase.removeChannel(activeRoomChannel);
+  if (activeDirectChannel) await supabase.removeChannel(activeDirectChannel);
+  activeRoomChannel = null;
+  activeDirectChannel = null;
+  activeRoomId = null;
+  activeDirectConversationId = null;
   updateAuthHeader();
   await loadFeed();
   toast("از حساب خارج شدی.");
@@ -1419,7 +1425,12 @@ async function init() {
       else {
         profile = null;
         if (activeRoomChannel) await supabase.removeChannel(activeRoomChannel);
+        if (activeDirectChannel) await supabase.removeChannel(activeDirectChannel);
         activeRoomChannel = null;
+        activeDirectChannel = null;
+        activeRoomId = null;
+        activeDirectConversationId = null;
+        $("#directMessages").innerHTML = '<div class="inline-empty">برای دیدن پیام‌های خصوصی وارد حساب شو.</div>';
         await loadFeed();
       }
     });
