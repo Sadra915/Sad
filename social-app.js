@@ -28,8 +28,9 @@ const signedUrlCache = new Map();
 
 const PROVINCE_CITY_NAMES = ["آرین‌شهر","اسدیه","آیسک","بشرویه","دیهوک","ارسک","اسفدن","عشق‌آباد","اسلامیه","فردوس","گزیک","قاین","حاجی‌آباد","خوسف","خضری دشت‌بیاض","مود","نهبندان","نیمبلوک","قهستان","سرایان","سربیشه","سه‌قلعه","شوسف","طبس","طبس مسینا","زیرکوه","زهان"];
 let selectedCommunityCity = "all";
-function cityOptions(selected = PROVINCE_CITY_NAMES[0]) {
-  return PROVINCE_CITY_NAMES.map(city =>
+function cityOptions(selected = "") {
+  const placeholder = `<option value="" disabled ${selected ? "" : "selected"}>شهر را انتخاب کن</option>`;
+  return placeholder + PROVINCE_CITY_NAMES.map(city =>
     `<option value="${esc(city)}" ${city === selected ? "selected" : ""}>${esc(city)}</option>`
   ).join("");
 }
@@ -258,10 +259,12 @@ function openWeatherObservationForm() {
     try {
       const file = new FormData(form).get("evidence");
       if (file instanceof File && file.size) media = await uploadMedia(file, "weather");
+      const selectedCity = String(values.city ?? "");
+      if (!PROVINCE_CITY_NAMES.includes(selectedCity)) throw new Error("شهر محل مشاهده را انتخاب کن.");
       const toNumber = value => String(value ?? "").trim() === "" ? null : Number(value);
       const { error } = await supabase.from("weather_observations").insert({
         reporter_id: currentUser.id,
-        city: String(values.city || PROVINCE_CITY_NAMES[0]),
+        city: selectedCity,
         neighborhood: String(values.neighborhood ?? "").trim() || null,
         observation_type: values.observation_type,
         description: String(values.description ?? "").trim(),
@@ -609,7 +612,7 @@ function openComposer(prefill = "") {
   if (!requireAuth()) return;
   openModal("ثبت گزارش در خراسان جنوبی", `
     <form class="modal-form" id="postForm">
-      <label>شهر<select name="city" required>${cityOptions(selectedCommunityCity === "all" ? PROVINCE_CITY_NAMES[0] : selectedCommunityCity)}</select></label>
+      <label>شهر<select name="city" required>${cityOptions(selectedCommunityCity === "all" ? "" : selectedCommunityCity)}</select></label>
       <label>عنوان<input name="title" minlength="3" maxlength="100" required placeholder="مثلاً آسمان نیمه‌ابری در محلهٔ شما"></label>
       <label>توضیحات<textarea name="body" maxlength="1500" placeholder="چه چیزی مشاهده کردی؟"></textarea></label>
       <label>نوع گزارش<select name="kind">
@@ -656,6 +659,7 @@ async function submitPost(event) {
   const form = event.currentTarget;
   const data = Object.fromEntries(new FormData(form));
   const title = String(data.title).trim();
+  if (!PROVINCE_CITY_NAMES.includes(String(data.city ?? ""))) return showFormError(form, "شهر محل گزارش را انتخاب کن.");
   if (title.length < 3) return showFormError(form, "عنوان حداقل باید ۳ نویسه باشد.");
   const button = $('button[type="submit"]', form);
   button.disabled = true;
@@ -668,7 +672,7 @@ async function submitPost(event) {
       title,
       body: String(data.body ?? "").trim(),
       kind: String(data.kind || "general"),
-      city: PROVINCE_CITY_NAMES.includes(String(data.city)) ? String(data.city) : PROVINCE_CITY_NAMES[0],
+      city: String(data.city),
       location_label: String(data.location_label ?? "").trim() || null,
       visibility: String(data.visibility || "public"),
       media_path: media?.path ?? null,
