@@ -353,7 +353,7 @@ begin
   if (select auth.uid()) is not null
      and (select auth.uid()) <> sender
      and not private.is_admin() then
-    raise exception 'Cannot inspect another user's block status';
+    raise exception 'Cannot inspect another user''s block status';
   end if;
   return exists (
     select 1 from public.conversation_members cm
