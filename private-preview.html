@@ -15,7 +15,12 @@
 <form id="loginForm">
 <div class="field"><label for="email">ایمیل حساب مالک</label><input id="email" name="email" type="email" autocomplete="username" required></div>
 <div class="field"><label for="password">رمز عبور</label><input id="password" name="password" type="password" autocomplete="current-password" required></div>
-<button class="submit" id="submitButton" type="submit">ورود امن به نسخهٔ آزمایشی</button>
+<button class="submit" id="submitButton" type="submit">ورود امن به نسخهٔ خصوصی</button>
+<div id="signupFields" hidden>
+<div class="field"><label for="displayName">نام نمایشی</label><input id="displayName" name="displayName" maxlength="40" placeholder="نامی که در اوج نمایش داده می‌شود"></div>
+<div class="field"><label for="username">نام کاربری</label><input id="username" name="username" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" placeholder="فقط حروف انگلیسی، عدد و زیرخط"></div>
+</div>
+<button class="submit" id="signupButton" type="button" style="background:#edf5f8;color:#557f94;margin-top:8px">ساخت حساب جدید</button>
 </form>
 <div class="status" id="status" role="status" aria-live="polite">🔒 دسترسی فقط پس از تأیید نقش owner امکان‌پذیر است.</div>
 <p class="foot">اوج · محیط آزمایشی خصوصی · هیچ دسترسی عمومی با لینک داده نمی‌شود.</p>
