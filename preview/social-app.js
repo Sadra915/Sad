@@ -175,7 +175,128 @@ async function loadWeatherHub() {
           return `<article class="weather-observation"><span class="weather-observation-icon">✓</span><div><b>${esc(types[item.observation_type] || item.observation_type)} · ${esc(item.neighborhood || item.city)}</b><p>${esc(item.description)}</p><small>${esc(dateLabel(item.observed_at))}${details ? " · " + esc(details) : ""}</small></div></article>`;
         }).join("") || '<div class="inline-empty">هنوز گزارش تأییدشده‌ای ثبت نشده است.</div>';
   }
+  const savedPanel = $("#weatherSavedPlacesList");
+  if (savedPanel) {
+    if (!currentUser) {
+      savedPanel.innerHTML = '<div class="inline-empty">برای ذخیره و همگام‌سازی مکان‌ها وارد حساب شو.</div>';
+    } else {
+      const { data: places, error: placesError } = await supabase.from("weather_saved_places")
+        .select("id,label,city,country,latitude,longitude,is_default")
+        .eq("user_id", currentUser.id).order("is_default", { ascending: false }).order("created_at");
+      savedPanel.innerHTML = placesError
+        ? '<div class="inline-empty">مکان‌های ذخیره‌شده بارگذاری نشدند.</div>'
+        : (places ?? []).map(place => `<article class="weather-observation"><span class="weather-observation-icon">${place.is_default ? "★" : "⌖"}</span><div><b>${esc(place.label)} · ${esc(place.city)}</b><small>${esc(place.country)} · ${Number(place.latitude).toFixed(3)}, ${Number(place.longitude).toFixed(3)} ${place.is_default ? "· مکان پیش‌فرض" : ""}</small></div></article>`).join("") || '<div class="inline-empty">هنوز مکانی ذخیره نکرده‌ای.</div>';
+    }
+  }
 }
+function openSavedWeatherPlaceForm() {
+  if (!requireAuth() || !requireBackend()) return;
+  openModal("افزودن مکان هواشناسی", `
+    <form class="modal-form" id="savedWeatherPlaceForm">
+      <label>نام نمایشی مکان<input name="label" required maxlength="60" placeholder="مثلاً خانه یا محل کار"></label>
+      <label>شهر<input name="city" required maxlength="80" placeholder="نام شهر"></label>
+      <label>کشور<input name="country" maxlength="80" value="ایران"></label>
+      <label>عرض جغرافیایی<input name="latitude" type="number" step="0.000001" min="-90" max="90" required></label>
+      <label>طول جغرافیایی<input name="longitude" type="number" step="0.000001" min="-180" max="180" required></label>
+      <label>منطقهٔ زمانی<input name="timezone" maxlength="80" value="Asia/Tehran" required></label>
+      <label><input type="checkbox" name="is_default"> انتخاب به‌عنوان مکان پیش‌فرض</label>
+      <div data-form-error class="form-error"></div>
+      <button class="modal-submit">ذخیرهٔ مکان</button>
+    </form>`);
+  $("#savedWeatherPlaceForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = Object.fromEntries(new FormData(form));
+    const button = $('button[type="submit"]', form);
+    button.disabled = true;
+    try {
+      const isDefault = values.is_default === "on";
+      if (isDefault) {
+        const { error: clearError } = await supabase.from("weather_saved_places")
+          .update({ is_default: false }).eq("user_id", currentUser.id).eq("is_default", true);
+        if (clearError) throw clearError;
+      }
+      const { error } = await supabase.from("weather_saved_places").insert({
+        user_id: currentUser.id,
+        label: String(values.label).trim(),
+        city: String(values.city).trim(),
+        country: String(values.country || "ایران").trim(),
+        latitude: Number(values.latitude),
+        longitude: Number(values.longitude),
+        timezone: String(values.timezone || "Asia/Tehran").trim(),
+        is_default: isDefault,
+      });
+      if (error) throw error;
+      closeModal();
+      toast("مکان هواشناسی ذخیره شد.");
+      await loadWeatherHub();
+    } catch (error) {
+      showFormError(form, error.message || "ذخیرهٔ مکان انجام نشد.");
+      button.disabled = false;
+    }
+  });
+}
+
+async function openNotificationSettings() {
+  if (!requireAuth() || !requireBackend()) return;
+  const { data: prefs, error } = await supabase.from("user_notification_preferences")
+    .select("*").eq("user_id", currentUser.id).maybeSingle();
+  if (error) return toast(error.message, true);
+  const defaults = {
+    in_app_enabled: true, push_enabled: true, email_enabled: false,
+    categories: {weather_alerts:true,comments:true,likes:true,follows:true,messages:true,community:true},
+    quiet_hours_start: "", quiet_hours_end: "", timezone: "Asia/Tehran",
+  };
+  const settings = { ...defaults, ...(prefs ?? {}) };
+  const categories = { ...defaults.categories, ...(settings.categories ?? {}) };
+  openModal("تنظیم اعلان‌های اوج", `
+    <form class="modal-form" id="notificationPreferencesForm">
+      <label><input type="checkbox" name="in_app_enabled" ${settings.in_app_enabled ? "checked" : ""}> اعلان داخل برنامه</label>
+      <label><input type="checkbox" name="push_enabled" ${settings.push_enabled ? "checked" : ""}> اعلان پوش (در صورت پشتیبانی دستگاه)</label>
+      <label><input type="checkbox" name="email_enabled" ${settings.email_enabled ? "checked" : ""}> اعلان ایمیلی</label>
+      <hr>
+      <b>موضوع اعلان‌ها</b>
+      <label><input type="checkbox" name="weather_alerts" ${categories.weather_alerts ? "checked" : ""}> هشدارهای هواشناسی</label>
+      <label><input type="checkbox" name="comments" ${categories.comments ? "checked" : ""}> دیدگاه‌ها</label>
+      <label><input type="checkbox" name="likes" ${categories.likes ? "checked" : ""}> پسندها</label>
+      <label><input type="checkbox" name="follows" ${categories.follows ? "checked" : ""}> دنبال‌کنندگان جدید</label>
+      <label><input type="checkbox" name="messages" ${categories.messages ? "checked" : ""}> پیام‌های خصوصی</label>
+      <label><input type="checkbox" name="community" ${categories.community ? "checked" : ""}> رویدادهای جامعه</label>
+      <hr>
+      <label>شروع ساعات سکوت<input type="time" name="quiet_hours_start" value="${esc(settings.quiet_hours_start || "")}"></label>
+      <label>پایان ساعات سکوت<input type="time" name="quiet_hours_end" value="${esc(settings.quiet_hours_end || "")}"></label>
+      <label>منطقهٔ زمانی<select name="timezone"><option value="Asia/Tehran" ${settings.timezone === "Asia/Tehran" ? "selected" : ""}>ایران</option><option value="Europe/Rome" ${settings.timezone === "Europe/Rome" ? "selected" : ""}>اروپای مرکزی</option><option value="UTC" ${settings.timezone === "UTC" ? "selected" : ""}>UTC</option></select></label>
+      <div data-form-error class="form-error"></div>
+      <button class="modal-submit">ذخیرهٔ تنظیمات</button>
+    </form>`);
+  $("#notificationPreferencesForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = Object.fromEntries(new FormData(form));
+    const checked = key => values[key] === "on";
+    const { error: saveError } = await supabase.from("user_notification_preferences").upsert({
+      user_id: currentUser.id,
+      in_app_enabled: checked("in_app_enabled"),
+      push_enabled: checked("push_enabled"),
+      email_enabled: checked("email_enabled"),
+      categories: {
+        weather_alerts: checked("weather_alerts"),
+        comments: checked("comments"),
+        likes: checked("likes"),
+        follows: checked("follows"),
+        messages: checked("messages"),
+        community: checked("community"),
+      },
+      quiet_hours_start: String(values.quiet_hours_start || "") || null,
+      quiet_hours_end: String(values.quiet_hours_end || "") || null,
+      timezone: String(values.timezone || "Asia/Tehran"),
+    }, { onConflict: "user_id" });
+    if (saveError) return showFormError(form, saveError.message || "ذخیره تنظیمات انجام نشد.");
+    closeModal();
+    toast("تنظیم اعلان‌ها ذخیره شد.");
+  });
+}
+
 function openWeatherObservationForm() {
   if (!requireAuth() || !requireBackend()) return;
   openModal("ثبت مشاهدهٔ هوا در بیرجند", `
@@ -247,6 +368,8 @@ function wireNavigation() {
   $("#quickWeather").addEventListener("click", openWeatherObservationForm);
   $("#quickPoll").addEventListener("click", () => openComposer("poll"));
   $("#weatherReportButton")?.addEventListener("click", openWeatherObservationForm);
+  $("#addSavedWeatherPlace")?.addEventListener("click", openSavedWeatherPlaceForm);
+  $("#notificationSettings")?.addEventListener("click", openNotificationSettings);
   $("#addStory").addEventListener("click", openStoryComposer);
   $("#requestPremium").addEventListener("click", () => openAccountRequest("premium"));
   $("#editProfile").addEventListener("click", openEditProfile);
