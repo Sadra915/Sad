@@ -101,7 +101,7 @@ security definer
 set search_path = ''
 as $$
 begin
-  if not private.is_admin() and (
+  if (select auth.uid()) is not null and not private.is_admin() and (
     new.blue_tick is distinct from old.blue_tick or
     new.premium_tick is distinct from old.premium_tick or
     new.admin_tick is distinct from old.admin_tick or
@@ -567,7 +567,7 @@ security definer
 set search_path = ''
 as $$
 begin
-  if not private.is_admin() then
+  if (select auth.uid()) is not null and not private.is_admin() then
     if tg_table_name = 'posts' then
       if new.author_id is distinct from old.author_id
         or new.status is distinct from old.status
@@ -924,7 +924,7 @@ create or replace function private.guard_direct_message()
 returns trigger language plpgsql security definer set search_path = ''
 as $
 begin
-  if not private.is_admin() and (
+  if (select auth.uid()) is not null and not private.is_admin() and (
     new.sender_id is distinct from old.sender_id
     or new.conversation_id is distinct from old.conversation_id
     or new.created_at is distinct from old.created_at
