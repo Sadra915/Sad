@@ -244,7 +244,7 @@ Deno.serve(async (req: Request) => {
       if (itemsError) throw itemsError;
       if (isGrant && premiumItems?.length) {
         const { error: grantError } = await admin.from("user_cosmetics").upsert(
-          premiumItems.map((item) => ({
+          premiumItems.map((item: { id: string }) => ({
             user_id: targetUserId,
             cosmetic_id: item.id,
             granted_by: callerData.user.id,
@@ -253,7 +253,7 @@ Deno.serve(async (req: Request) => {
         );
         if (grantError) throw grantError;
       } else if (!isGrant && premiumItems?.length) {
-        const premiumIds = premiumItems.map((item) => item.id);
+        const premiumIds = premiumItems.map((item: { id: string }) => item.id);
         const { error: revokeError } = await admin.from("user_cosmetics")
           .delete().eq("user_id", targetUserId).in("cosmetic_id", premiumIds);
         if (revokeError) throw revokeError;
