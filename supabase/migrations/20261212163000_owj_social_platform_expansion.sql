@@ -646,13 +646,17 @@ create policy "posts authenticated feed and owner" on public.posts
 for select to authenticated
 using (
   deleted_at is null and (
-    (status = 'approved' and visibility = 'public')
-    or author_id = (select auth.uid())
-    or private.is_admin()
+    (author_id = (select auth.uid()) or private.is_admin())
     or (
-      status = 'approved' and visibility = 'followers'
-      and exists (select 1 from public.user_follows f
-        where f.follower_id = (select auth.uid()) and f.followed_id = author_id)
+      status = 'approved'
+      and not private.is_blocked(author_id, (select auth.uid()))
+      and (
+        visibility = 'public'
+        or (visibility = 'followers' and exists (
+          select 1 from public.user_follows f
+          where f.follower_id = (select auth.uid()) and f.followed_id = author_id
+        ))
+      )
     )
   )
 );
@@ -687,6 +691,7 @@ for select to anon using (
 create policy "comments authenticated read" on public.comments
 for select to authenticated using (
   (status = 'approved' and deleted_at is null
+    and not private.is_blocked(author_id, (select auth.uid()))
     and exists (select 1 from public.posts p
       where p.id = post_id and p.status = 'approved' and p.deleted_at is null
         and (p.visibility = 'public' or p.author_id = (select auth.uid())
@@ -721,6 +726,7 @@ drop policy if exists "chat approved read" on public.chat_messages;
 create policy "chat messages authenticated read published" on public.chat_messages
 for select to authenticated using (
   (status = 'approved' and deleted_at is null
+    and not private.is_blocked(author_id, (select auth.uid()))
     and exists (select 1 from public.chat_rooms r where r.id = room_id and r.is_active))
   or author_id = (select auth.uid())
   or private.is_admin()
@@ -751,9 +757,12 @@ create policy "profiles anon public directory" on public.profiles
 for select to anon using (is_private = false);
 create policy "profiles authenticated directory" on public.profiles
 for select to authenticated using (
-  is_private = false or id = (select auth.uid()) or private.is_admin()
-  or exists(select 1 from public.user_follows f
-    where f.follower_id = (select auth.uid()) and f.followed_id = id)
+  id = (select auth.uid()) or private.is_admin()
+  or (
+    not private.is_blocked(id, (select auth.uid()))
+    and (is_private = false or exists(select 1 from public.user_follows f
+      where f.follower_id = (select auth.uid()) and f.followed_id = id))
+  )
 );
 
 -- Split public catalogue read from admin-only inactive rows to avoid exposing admin helpers to anon.
@@ -821,16 +830,16 @@ create policy "stories anon public read" on public.stories for select to anon
 using (status = 'approved' and visibility = 'public' and expires_at > now());
 create policy "stories authenticated read" on public.stories for select to authenticated
 using (
-  (status = 'approved' and expires_at > now() and (
-    visibility = 'public'
-    or (visibility = 'followers' and exists (
-      select 1 from public.user_follows f
-      where f.follower_id = (select auth.uid()) and f.followed_id = author_id
+  author_id = (select auth.uid()) or private.is_admin()
+  or (status = 'approved' and expires_at > now()
+    and not private.is_blocked(author_id, (select auth.uid()))
+    and (
+      visibility = 'public'
+      or (visibility = 'followers' and exists (
+        select 1 from public.user_follows f
+        where f.follower_id = (select auth.uid()) and f.followed_id = author_id
+      ))
     ))
-    or author_id = (select auth.uid())
-  ))
-  or author_id = (select auth.uid())
-  or private.is_admin()
 );
 create policy "stories owner insert" on public.stories for insert to authenticated
 with check (author_id = (select auth.uid()) and status = 'approved' and expires_at <= now() + interval '24 hours 5 minutes'
@@ -910,6 +919,25 @@ with check (
 create policy "direct messages sender update" on public.direct_messages for update to authenticated
 using (sender_id = (select auth.uid()))
 with check (sender_id = (select auth.uid()));
+
+create or replace function private.guard_direct_message()
+returns trigger language plpgsql security definer set search_path = ''
+as $
+begin
+  if not private.is_admin() and (
+    new.sender_id is distinct from old.sender_id
+    or new.conversation_id is distinct from old.conversation_id
+    or new.created_at is distinct from old.created_at
+  ) then
+    raise exception 'Message sender, conversation and timestamp cannot be changed';
+  end if;
+  return new;
+end;
+$;
+revoke all on function private.guard_direct_message() from public, anon, authenticated;
+drop trigger if exists direct_messages_guard_mutation on public.direct_messages;
+create trigger direct_messages_guard_mutation before update on public.direct_messages
+for each row execute function private.guard_direct_message();
 
 -- Reports, restrictions and appeals.
 create policy "restrictions own read" on public.user_restrictions for select to authenticated
@@ -1093,6 +1121,24 @@ for each row execute function private.notify_new_comment();
 drop trigger if exists follows_notify_user on public.user_follows;
 create trigger follows_notify_user after insert on public.user_follows
 for each row execute function private.notify_new_follow();
+
+-- Explicit Data API grants: RLS remains the row-level boundary for every exposed table.
+grant select on public.user_follows, public.post_reactions, public.comment_reactions,
+  public.stories, public.cosmetic_catalog, public.ad_campaigns to anon;
+grant select, insert, update, delete on public.user_follows, public.user_blocks,
+  public.post_saves, public.post_reactions, public.comment_reactions, public.stories,
+  public.story_views, public.notifications, public.chat_room_members,
+  public.chat_message_reactions, public.conversations, public.conversation_members,
+  public.direct_messages, public.user_restrictions, public.moderation_actions,
+  public.content_reports, public.user_appeals, public.cosmetic_catalog,
+  public.user_cosmetics, public.advertiser_applications, public.ad_campaigns
+to authenticated;
+grant select on public.ad_events to authenticated;
+revoke insert, update, delete on public.ad_events from anon, authenticated;
+grant all on public.ad_events to service_role;
+grant usage, select on sequence public.ad_events_id_seq to service_role;
+revoke update on public.notifications from authenticated;
+grant update (read_at) on public.notifications to authenticated;
 
 -- Add new admin functions to the Realtime publication where available.
 do $$
