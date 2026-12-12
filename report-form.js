@@ -6,11 +6,11 @@
 
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
-// 🔧 این دو مقدار رو بعد از ساخت پروژه Supabase جایگزین کن
-const SUPABASE_URL = 'https://ukghbwqfgibsxcsundkt.supabase.co';
-const SUPABASE_ANON_KEY = 'sb_publishable_PLQ9EgZMX3XbuptfCp8Uow_ZyiV7KOT';
-
-const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const OWJ_CONFIG = window.OWJ_CONFIG ?? {};
+if (!OWJ_CONFIG.supabaseUrl || !OWJ_CONFIG.publishableKey) {
+  throw new Error("پیکربندی اوج بارگذاری نشده است؛ runtime-config.js را پیش از report-form.js قرار دهید.");
+}
+const supabase = createClient(OWJ_CONFIG.supabaseUrl, OWJ_CONFIG.publishableKey);
 
 async function submitReport(formEl) {
   const statusEl = formEl.querySelector('[data-status]');
