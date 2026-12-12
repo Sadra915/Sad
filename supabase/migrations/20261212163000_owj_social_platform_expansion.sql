@@ -22,58 +22,25 @@ as $$
   );
 $$;
 
-create or replace function private.has_admin_role(allowed_roles text[])
-returns boolean
-language sql stable security definer
-set search_path = ''
-as $$
-  select exists (
-    select 1 from public.admin_users a
-    where a.user_id = (select auth.uid())
-      and a.role = any (allowed_roles)
-  );
-$$;
-
-create or replace function private.is_blocked(user_a uuid, user_b uuid)
-returns boolean
-language sql stable security definer
-set search_path = ''
-as $$
-  select exists (
-    select 1 from public.user_blocks b
-    where (b.blocker_id = user_a and b.blocked_id = user_b)
-       or (b.blocker_id = user_b and b.blocked_id = user_a)
-  );
-$$;
-
-create or replace function private.is_restricted(target_user uuid, restriction_key text)
-returns boolean
-language sql stable security definer
-set search_path = ''
-as $$
-  select exists (
-    select 1 from public.user_restrictions r
-    where r.user_id = target_user
-      and r.scope in (restriction_key, 'account')
-      and r.revoked_at is null
-      and (r.expires_at is null or r.expires_at > now())
-  );
-$$;
-
-grant execute on function private.is_admin() to authenticated;
-grant execute on function private.has_admin_role(text[]) to authenticated;
-grant execute on function private.is_blocked(uuid, uuid) to authenticated;
-grant execute on function private.is_restricted(uuid, text) to authenticated;
-revoke all on function private.is_admin() from public, anon;
-revoke all on function private.has_admin_role(text[]) from public, anon;
-revoke all on function private.is_blocked(uuid, uuid) from public, anon;
-revoke all on function private.is_restricted(uuid, text) from public, anon;
-
 -- Expand admin structure for least-privilege team access.
 alter table public.admin_users
   add column if not exists role text not null default 'moderator',
   add column if not exists display_title text,
   add column if not exists permissions jsonb not null default '{}'::jsonb;
+
+create or replace function private.has_admin_role(allowed_roles text[])
+returns boolean
+language sql stable security definer
+set search_path = ''
+as $
+  select exists (
+    select 1 from public.admin_users a
+    where a.user_id = (select auth.uid())
+      and a.role = any (allowed_roles)
+  );
+$;
+grant execute on function private.has_admin_role(text[]) to authenticated;
+revoke all on function private.has_admin_role(text[]) from public, anon;
 
 alter table public.admin_users
   drop constraint if exists admin_users_role_check;
@@ -172,6 +139,27 @@ create table if not exists public.user_blocks (
   primary key (blocker_id, blocked_id),
   constraint user_blocks_not_self check (blocker_id <> blocked_id)
 );
+
+create or replace function private.is_blocked(user_a uuid, user_b uuid)
+returns boolean
+language plpgsql stable security definer
+set search_path = ''
+as $
+begin
+  if (select auth.uid()) is not null
+     and (select auth.uid()) not in (user_a, user_b)
+     and not private.is_admin() then
+    raise exception 'Cannot inspect another pair of users';
+  end if;
+  return exists (
+    select 1 from public.user_blocks b
+    where (b.blocker_id = user_a and b.blocked_id = user_b)
+       or (b.blocker_id = user_b and b.blocked_id = user_a)
+  );
+end;
+$;
+grant execute on function private.is_blocked(uuid, uuid) to authenticated;
+revoke all on function private.is_blocked(uuid, uuid) from public, anon;
 
 create table if not exists public.post_saves (
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -326,6 +314,29 @@ create table if not exists public.user_restrictions (
   revoke_reason text,
   check (expires_at is null or expires_at > created_at)
 );
+
+create or replace function private.is_restricted(target_user uuid, restriction_key text)
+returns boolean
+language plpgsql stable security definer
+set search_path = ''
+as $
+begin
+  if (select auth.uid()) is not null
+     and (select auth.uid()) <> target_user
+     and not private.is_admin() then
+    raise exception 'Cannot inspect another user restriction';
+  end if;
+  return exists (
+    select 1 from public.user_restrictions r
+    where r.user_id = target_user
+      and r.scope in (restriction_key, 'account')
+      and r.revoked_at is null
+      and (r.expires_at is null or r.expires_at > now())
+  );
+end;
+$;
+grant execute on function private.is_restricted(uuid, text) to authenticated;
+revoke all on function private.is_restricted(uuid, text) from public, anon;
 create index if not exists user_restrictions_active_idx
   on public.user_restrictions(user_id, scope, expires_at) where revoked_at is null;
 
