@@ -11,7 +11,7 @@
 
   /* ---------------- رندر کامل صفحه برای شهر انتخاب‌شده ---------------- */
   function renderSelectedCity() {
-    const city = OwjState.getCity(OwjState.state.selectedCity) || CITIES[0];
+    const city = OwjState.getCity(OwjState.state.selectedCity) || PROVINCE_CITIES[0];
     const data = OwjState.state.allCityData[city.id];
 
     OwjUI.renderCurrentPanel(city, data);
