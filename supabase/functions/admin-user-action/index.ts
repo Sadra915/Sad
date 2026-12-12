@@ -25,6 +25,7 @@ const restrictionScopes: Record<string, string> = {
 const moderatorActions = new Set([
   "warn", "restrict_post", "restrict_comment", "restrict_chat",
   "suspend", "ban", "restore", "hide_content", "remove_content", "resolve_report",
+  "verify_weather_post", "unverify_weather_post",
 ]);
 
 const administratorActions = new Set([
@@ -129,7 +130,7 @@ Deno.serve(async (req: Request) => {
 
     if ((targetUserId !== null && !validUuid(targetUserId)) ||
         (targetId !== null && !validUuid(targetId)) ||
-        (targetUserId === null && !["hide_content", "remove_content", "resolve_report"].includes(action)) ||
+        (targetUserId === null && !["hide_content", "remove_content", "resolve_report", "verify_weather_post", "unverify_weather_post"].includes(action)) ||
         targetUserId === callerData.user.id ||
         reason.length < 5 || reason.length > 1000) {
       return json(400, { error: "اطلاعات اقدام مدیریتی معتبر نیست." });
@@ -153,6 +154,10 @@ Deno.serve(async (req: Request) => {
     if (action === "resolve_report" && !validUuid(body.report_id)) {
       return json(400, { error: "شناسهٔ گزارش معتبر نیست." });
     }
+    if ((action === "verify_weather_post" || action === "unverify_weather_post") &&
+        (targetType !== "post" || !validUuid(targetId))) {
+      return json(400, { error: "برای تأیید هواشناسی باید یک پست معتبر انتخاب شود." });
+    }
     if ((action === "hide_content" || action === "remove_content") &&
         (!validUuid(targetId) || !["post", "comment", "story", "chat_message", "direct_message", "advertisement", "profile"].includes(targetType))) {
       return json(400, { error: "شناسه یا نوع محتوا معتبر نیست." });
@@ -175,7 +180,24 @@ Deno.serve(async (req: Request) => {
 
     let actionMetadata: Record<string, unknown> = {};
 
-    if (action === "hide_content" || action === "remove_content") {
+    if (action === "verify_weather_post" || action === "unverify_weather_post") {
+      const verified = action === "verify_weather_post";
+      const { data: post, error: postError } = await admin.from("posts")
+        .select("id,author_id,kind,weather_verified")
+        .eq("id", targetId)
+        .maybeSingle();
+      if (postError || !post) return json(404, { error: "گزارش موردنظر پیدا نشد." });
+      if (!["rain", "dust", "snow", "storm"].includes(post.kind)) {
+        return json(400, { error: "فقط گزارش‌های هواشناسی می‌توانند نشان اعتبار بگیرند." });
+      }
+      const { error } = await admin.from("posts").update({
+        weather_verified: verified,
+        weather_verified_by: verified ? callerData.user.id : null,
+        weather_verified_at: verified ? now : null,
+      }).eq("id", targetId);
+      if (error) throw error;
+      actionMetadata = { target_type: "post", target_id: targetId, weather_verified: verified, kind: post.kind };
+    } else if (action === "hide_content" || action === "remove_content") {
       await updateContent(admin, targetType, targetId!, action);
       actionMetadata = { target_type: targetType, target_id: targetId };
     } else if (action === "resolve_report") {
