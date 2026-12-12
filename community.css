@@ -67,3 +67,25 @@ body.dark .follow-user.following{background:#294a44;border-color:#385e53;color:#
 #exploreFilters{max-width:100%;margin:12px 0 15px}
 #exploreFilters button{font-size:8px}
 @media(prefers-reduced-motion:reduce){.post-card,.view{animation:none!important}}
+
+
+/* Refined Lucide-style navigation icons and complete dark-surface coverage */
+.nav-link{display:inline-flex;align-items:center;gap:7px}
+.nav-icon{width:18px;height:18px;flex:0 0 18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.rail-card>button{display:flex;align-items:center;gap:10px}
+.rail-card>button .nav-icon{width:17px;height:17px;flex:0 0 17px}
+body.dark .rail-card>button,body.dark .nav-link{color:#b4c9d4}
+body.dark .rail-card>button:hover,body.dark .nav-link:hover,body.dark .nav-link.active{background:#294b60;color:#e0f0f6}
+body.dark .filter-tabs button,body.dark .filter-tabs button.selected{background:#203e51;border-color:#36576a;color:#c1d5df}
+body.dark .search-bar{background:#203e51;border-color:#36576a}
+body.dark .search-bar input{background:transparent;color:#e5eef3}
+body.dark .search-bar button{background:#315c72;color:#e7f2f7}
+body.dark .composer-bottom button,body.dark .text-button{color:#b1c6d1}
+body.dark .chat-header,body.dark .rooms-list-panel h3{color:#e5eef3}
+body.dark .file-picker,body.dark .secondary-button{background:#29495c;border-color:#3a5b6d;color:#d4e5ec}
+body.dark .modal-form label{color:#d7e6ed}
+body.dark .modal-form input,body.dark .modal-form textarea,body.dark .modal-form select{background:#203e51;border-color:#36576a;color:#e5eef3}
+body.dark .modal-hint,body.dark .chat-hint{color:#a9bfcb}
+body.dark .post-poll{background:#203e51;border-color:#36576a}
+body.dark .poll-option{background:#1d394b;border-color:#36576a;color:#e5eef3}
+@media(max-width:900px){.nav-link{gap:5px}.nav-icon{width:16px;height:16px;flex-basis:16px}}
