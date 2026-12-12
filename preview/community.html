@@ -23,6 +23,7 @@
     <nav class="primary-nav">
       <button class="nav-link active" data-view="feed">خانه</button>
       <button class="nav-link" data-view="explore">اکسپلور</button>
+      <button class="nav-link" data-view="weather">گزارش هوا</button>
       <button class="nav-link" data-view="rooms">گفت‌وگو</button>
       <button class="nav-link" data-view="premium">پرمیوم</button>
     </nav>
@@ -49,6 +50,7 @@
       <section class="rail-card">
         <h3>دسترسی سریع</h3>
         <button data-view="feed">⌂ <span>فید اصلی</span></button>
+        <button data-view="weather">🌦 <span>مرکز هواشناسی مردمی</span></button>
         <button data-view="explore">▦ <span>اکسپلور</span></button>
         <button data-view="rooms">◌ <span>اتاق‌های گفتگو</span></button>
         <button data-view="saved">⌑ <span>ذخیره‌شده‌ها</span></button>
@@ -81,7 +83,7 @@
 
         <div class="composer-card">
           <div class="composer-top"><span class="avatar" id="composerAvatar">ا</span><button class="composer-trigger" id="composerTrigger">امروز در محلهٔ شما چه خبر است؟</button></div>
-          <div class="composer-bottom"><button id="quickPhoto">▧ عکس یا ویدئو</button><button id="quickWeather">☁ گزارش وضعیت هوا</button><button id="quickPoll" disabled title="در فاز بعدی فعال می‌شود">▤ نظرسنجی</button></div>
+          <div class="composer-bottom"><button id="quickPhoto">▧ عکس یا ویدئو</button><button id="quickWeather">☁ گزارش وضعیت هوا</button><button id="quickPoll">▤ نظرسنجی</button></div>
         </div>
 
         <div class="feed-toolbar">
@@ -98,6 +100,22 @@
           <div class="skeleton-post"></div><div class="skeleton-post"></div>
         </div>
         <button id="loadMorePosts" class="load-more" hidden>نمایش گزارش‌های بیشتر</button>
+      </section>
+
+      <section id="view-weather" class="view">
+        <div class="page-heading">
+          <div><p class="eyebrow">هواشناسی مشارکتی</p><h1>نبض آسمان بیرجند 🌦️</h1><p>گزارش‌های تأییدشدهٔ مردم و هشدارهای رسمی منتشرشده را یک‌جا ببین.</p></div>
+          <button class="primary-button" id="weatherReportButton">＋ ثبت مشاهدهٔ هوا</button>
+        </div>
+        <section class="weather-hub-panel">
+          <div class="section-heading"><div><p class="eyebrow">اطلاعیه‌های مدیریت</p><h2>هشدارهای هواشناسی</h2></div><span class="premium-chip">به‌روزرسانی زنده</span></div>
+          <div id="weatherAlertList" class="weather-alert-list"><div class="inline-empty">در حال دریافت هشدارها…</div></div>
+        </section>
+        <section class="weather-hub-panel">
+          <div class="section-heading"><div><p class="eyebrow">گزارش‌های جامعه</p><h2>مشاهدات تأییدشده</h2></div><span class="weather-verified-label">✓ اعتبارسنجی‌شده</span></div>
+          <div id="weatherObservationsList" class="weather-observations-list"><div class="inline-empty">در حال دریافت گزارش‌ها…</div></div>
+        </section>
+        <p class="modal-hint">گزارش مردمی تا زمان بررسی مدیر، تأییدشده محسوب نمی‌شود و جایگزین هشدار رسمی هواشناسی نیست.</p>
       </section>
 
       <section id="view-explore" class="view">
