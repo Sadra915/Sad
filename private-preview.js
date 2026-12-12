@@ -94,7 +94,13 @@ if (!config.supabaseUrl || !config.publishableKey) {
   });
 
   client.auth.onAuthStateChange((event, session) => {
-    if (event === "PASSWORD_RECOVERY") enterRecovery(session);
+    if (event === "PASSWORD_RECOVERY") {
+      enterRecovery(session);
+    } else if (event === "SIGNED_IN" && hasAuthCallback()) {
+      setTimeout(() => {
+        if (!recoveryMode) verifyOwnerSession(session, "تأیید ایمیل");
+      }, 250);
+    }
   });
 
   client.auth.getSession().then(({ data, error }) => {
