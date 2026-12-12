@@ -1,4 +1,4 @@
-const CACHE_VERSION = "owj-v22-public-launch";
+const CACHE_VERSION = "owj-v23-province-community-fix";
 const SHELL_CACHE = CACHE_VERSION + "-shell";
 const DATA_CACHE = CACHE_VERSION + "-weather";
 const SHELL_FILES = [
