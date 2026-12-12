@@ -411,7 +411,7 @@ begin
   if (select auth.uid()) is not null
      and (select auth.uid()) <> target_user
      and not private.is_admin() then
-    raise exception 'Cannot inspect another user's restriction';
+    raise exception 'Cannot inspect another user''s restriction';
   end if;
   return exists (
     select 1 from public.user_restrictions r
