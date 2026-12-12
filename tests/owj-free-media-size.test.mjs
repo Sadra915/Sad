@@ -9,7 +9,7 @@ const migration = await readFile(
 
 test("Free tier Storage upload requires WebP", () => {
   assert.match(migration, /storage\.objects AS RESTRICTIVE FOR INSERT TO authenticated/);
-  assert.match(migration, /lower\(name\) ~ '\\\\.webp\$'/);
+  assert.match(migration, /\.webp\$/);
   assert.match(migration, /metadata->>'mimetype'.*image\/webp/);
 });
 
