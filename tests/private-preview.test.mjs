@@ -7,7 +7,7 @@ const script = await readFile(new URL("../private-preview.js", import.meta.url),
 
 test("private login page exposes password recovery and confirmation resend", () => {
   assert.match(html, /id="forgotButton"/);
-  assert.match(html, /id="resendConfirmationButton"/);
+  assert.match(html, /id="resendConfirmationButton"[^>]*hidden/);
   assert.match(html, /id="recoveryPanel"/);
   assert.match(html, /id="savePasswordButton"/);
 });
@@ -28,4 +28,16 @@ test("password recovery event opens a dedicated reset screen", () => {
   assert.match(script, /event === "PASSWORD_RECOVERY"/);
   assert.match(script, /function enterRecovery\(session\)/);
   assert.match(script, /client\.auth\.updateUser\(\{ password \}\)/);
+});
+
+test("private login explains ambiguous credentials and protects confirmation resend from spam", () => {
+  assert.match(script, /رمز عبور نادرست است یا ایمیل هنوز تأیید نشده/);
+  assert.match(script, /function startConfirmationCooldown/);
+  assert.ok(script.includes("Date.now() < confirmationCooldownUntil"));
+});
+test("private login page bypasses stale service-worker cache", async () => {
+  const worker = await readFile(new URL("../service-worker.js", import.meta.url), "utf8");
+  assert.match(worker, /owj-v20-private-login/);
+  assert.match(worker, /private-preview/);
+  assert.ok(worker.includes('fetch(request, { cache: "no-store" })'));
 });
