@@ -1,4 +1,4 @@
-const CACHE_VERSION = "owj-v25-theme-sync";
+const CACHE_VERSION = "owj-v26-province-dashboard";
 const SHELL_CACHE = CACHE_VERSION + "-shell";
 const DATA_CACHE = CACHE_VERSION + "-weather";
 const SHELL_FILES = [
