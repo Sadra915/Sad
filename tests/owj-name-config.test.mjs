@@ -6,6 +6,7 @@ const runtime = await readFile(new URL("../runtime-config.js", import.meta.url),
 const featureFiles = ["site-features.js", "report-form.js"];
 const edgeFiles = [
   "../supabase/functions/username-login/index.ts",
+  "../supabase/functions/record-ad-event/index.ts",
   "../supabase/functions/admin-user-action/index.ts",
   "../supabase/functions/admin-user-search/index.ts",
   "../supabase/functions/owj-media-upload/index.ts",
