@@ -1410,6 +1410,23 @@ for delete to authenticated using (
   and (split_part(name, '/', 1) = (select auth.uid())::text or private.is_admin())
 );
 
+-- Explicit grants for the tables created by the original foundation migration.
+-- RLS below each table remains the actual authorization boundary.
+grant select on public.profiles, public.posts, public.comments,
+  public.post_likes, public.badges, public.user_badges,
+  public.chat_rooms, public.chat_messages to anon;
+
+grant select, update on public.profiles to authenticated;
+grant select, insert, update, delete on public.posts to authenticated;
+grant select, insert, update, delete on public.post_likes to authenticated;
+grant select, insert, update, delete on public.comments to authenticated;
+grant select, insert, update on public.account_requests to authenticated;
+grant select on public.admin_users to authenticated;
+grant select on public.badges, public.user_badges, public.chat_rooms to authenticated;
+grant insert, update, delete on public.chat_rooms to authenticated;
+grant select, insert, update, delete on public.chat_messages to authenticated;
+grant select, insert on public.moderation_audit to authenticated;
+
 -- Explicit Data API grants. RLS remains the row-level boundary.
 grant select on public.profiles, public.posts, public.comments,
   public.post_likes, public.badges, public.user_badges, public.chat_rooms,
