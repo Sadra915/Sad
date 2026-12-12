@@ -142,14 +142,20 @@ begin
       raise exception 'Observation time is outside the allowed reporting window';
     end if;
   elsif tg_op = 'UPDATE' then
-    if not private.is_admin() then
+    if not private.is_admin()
+       and coalesce(current_setting('request.jwt.claim.role', true), '') <> 'service_role' then
       raise exception 'Only moderators may review weather observations';
     end if;
     if new.reporter_id <> old.reporter_id then
       raise exception 'Observation ownership cannot be changed';
     end if;
     if new.status = 'verified' then
-      new.verified_by := (select auth.uid());
+      if new.verified_by is null then
+        new.verified_by := (select auth.uid());
+      end if;
+      if new.verified_by is null then
+        raise exception 'A moderator identity is required to verify an observation';
+      end if;
       new.verified_at := coalesce(new.verified_at, now());
     else
       new.verified_by := null;
@@ -590,17 +596,25 @@ grant insert, delete on public.post_poll_votes to authenticated;
 
 -- The existing private media bucket stays private; verified observation evidence
 -- becomes readable through Storage only after verification or by its owner/moderators.
-drop policy if exists "owj weather evidence read" on storage.objects;
-create policy "owj weather evidence read" on storage.objects
+drop policy if exists "owj weather evidence public verified" on storage.objects;
+create policy "owj weather evidence public verified" on storage.objects
 for select to anon, authenticated
 using (
   bucket_id = 'owj-media'
   and exists (
     select 1 from public.weather_observations w
+    where w.media_path = storage.objects.name and w.status = 'verified'
+  )
+);
+drop policy if exists "owj weather evidence owner moderator" on storage.objects;
+create policy "owj weather evidence owner moderator" on storage.objects
+for select to authenticated
+using (
+  bucket_id = 'owj-media'
+  and exists (
+    select 1 from public.weather_observations w
     where w.media_path = storage.objects.name
-      and (w.status = 'verified'
-        or w.reporter_id = (select auth.uid())
-        or private.is_admin())
+      and (w.reporter_id = (select auth.uid()) or private.is_admin())
   )
 );
 
