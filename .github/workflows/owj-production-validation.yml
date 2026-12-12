@@ -26,6 +26,8 @@ jobs:
             test -f "$file"
             node --input-type=module --check < "$file"
           done
+      - name: Test OWJ media entitlements
+        run: node --test tests/media-policy.test.mjs
       - name: Validate manifest
         run: node -e "JSON.parse(require('fs').readFileSync('manifest.json','utf8'))"
       - uses: denoland/setup-deno@v2
