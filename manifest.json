@@ -2,7 +2,7 @@
   "name": "اوج | هواشناسی و جامعهٔ بیرجند",
   "short_name": "اوج",
   "description": "هواشناسی هوشمند، هشدارهای محلی و جامعهٔ بیرجند",
-  "start_url": "./index.html",
+  "start_url": "./home.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
