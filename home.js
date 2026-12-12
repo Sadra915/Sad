@@ -125,12 +125,13 @@
     });
 
     const themeKey = "owj-theme";
-    const savedTheme = localStorage.getItem(themeKey) || localStorage.getItem("owj-social-theme") || "light";
+    const savedTheme = localStorage.getItem(themeKey) || localStorage.getItem("owj-social-theme") || localStorage.getItem("owj_theme") || "light";
     document.body.classList.toggle("dark", savedTheme === "dark");
     $("#themeToggle")?.addEventListener("click", () => {
       const dark = document.body.classList.toggle("dark");
       localStorage.setItem(themeKey, dark ? "dark" : "light");
       localStorage.setItem("owj-social-theme", dark ? "dark" : "light");
+      localStorage.setItem("owj_theme", dark ? "dark" : "light");
     });
     $("#openProfile")?.addEventListener("click", () => openModal("profile"));
   }
