@@ -3,7 +3,7 @@ const SHELL_CACHE = CACHE_VERSION + "-shell";
 const DATA_CACHE = CACHE_VERSION + "-weather";
 const SHELL_FILES = [
   "./","./index.html","./home.html","./launch.css","./launch.js",
-  "./home.css","./home.js","./community.html","./community.css","./social-app.js",
+  "./home.css","./home.js","./weather-alerts.js","./community.html","./community.css","./social-app.js",
   "./admin.html","./admin-app.js","./runtime-config.js","./manifest.json","./favicon.svg",
   "./private-preview.html","./private-preview.js","./launch-gate.js"
 ];
