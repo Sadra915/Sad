@@ -1,9 +1,9 @@
-const CACHE_VERSION = "owj-v23-province-community-fix";
+const CACHE_VERSION = "owj-v24-full-weather-dashboard";
 const SHELL_CACHE = CACHE_VERSION + "-shell";
 const DATA_CACHE = CACHE_VERSION + "-weather";
 const SHELL_FILES = [
   "./","./index.html","./home.html",
-  "./home.css","./config.js","./api.js","./home.js","./weather-alerts.js","./community.html","./community.css","./social-app.js","./media-policy.mjs",
+  "./home.css","./style-2.css","./config.js","./weathercodes.js","./state.js","./api.js","./dust.js","./advice.js","./alerts.js","./ui.js","./map.js","./charts.js","./effects.js","./app.js","./home.js","./weather-alerts.js","./community.html","./community.css","./social-app.js","./media-policy.mjs",
   "./admin.html","./admin-app.js","./runtime-config.js","./manifest.json","./favicon.svg",
   "./private-preview.html","./private-preview.js","./launch-gate.js"
 ];
