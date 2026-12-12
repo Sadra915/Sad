@@ -39,10 +39,10 @@
     const hourly = data.forecast.hourly;
     const code = current.weather_code ?? 0;
     put("weatherDescription", labels[code] || "وضعیت جوی متغیر");
-    put("currentTemp", Math.round(current.temperature_2m));
+    put("currentTemp", Math.round(current.temperature_2m) + "°");
     put("feelsLike", Math.round(current.apparent_temperature) + "°");
     put("humidity", Math.round(current.relative_humidity_2m) + "%");
-    put("wind", Math.round(current.wind_speed_10m));
+    put("wind", Math.round(current.wind_speed_10m) + " km/h");
     const chance = hourly.precipitation_probability?.[0] ?? 0;
     put("rainChance", Math.round(chance) + "%");
     setMeter("humidityBar", current.relative_humidity_2m);
