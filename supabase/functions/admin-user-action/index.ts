@@ -29,7 +29,7 @@ const moderatorActions = new Set([
 
 const administratorActions = new Set([
   "grant_premium", "revoke_premium", "grant_blue_tick", "revoke_blue_tick",
-  "grant_badge", "revoke_badge", "resolve_report",
+  "grant_badge", "revoke_badge",
 ]);
 
 function validUuid(value: unknown): value is string {
@@ -53,6 +53,19 @@ async function updateContent(
     chat_message: "chat_messages",
   };
 
+  if (targetType === "direct_message") {
+    const { error } = await admin.from("direct_messages")
+      .update({ deleted_at: new Date().toISOString() }).eq("id", targetId);
+    if (error) throw error;
+    return;
+  }
+  if (targetType === "advertisement") {
+    const { error } = await admin.from("ad_campaigns")
+      .update({ status: action === "hide_content" ? "paused" : "rejected" })
+      .eq("id", targetId);
+    if (error) throw error;
+    return;
+  }
   const table = tableByType[targetType];
   if (!table) throw new Error("Unsupported content type");
   const { error } = await admin.from(table).update(update).eq("id", targetId);
@@ -135,7 +148,7 @@ Deno.serve(async (req: Request) => {
       return json(400, { error: "شناسهٔ گزارش معتبر نیست." });
     }
     if ((action === "hide_content" || action === "remove_content") &&
-        (!validUuid(targetId) || !["post", "comment", "story", "chat_message"].includes(targetType))) {
+        (!validUuid(targetId) || !["post", "comment", "story", "chat_message", "direct_message", "advertisement"].includes(targetType))) {
       return json(400, { error: "شناسه یا نوع محتوا معتبر نیست." });
     }
     if (targetType === "advertisement" && !isAdsManager) {
@@ -249,6 +262,12 @@ Deno.serve(async (req: Request) => {
       actionMetadata = { premium_expires_at: premiumUntil, cosmetics_granted: isGrant };
     } else if (action === "grant_blue_tick" || action === "revoke_blue_tick" ||
                action === "grant_admin_tick" || action === "revoke_admin_tick") {
+      if (action.includes("admin_tick")) {
+        const { data: targetAdmin, error: targetAdminError } = await admin
+          .from("admin_users").select("user_id").eq("user_id", targetUserId).maybeSingle();
+        if (targetAdminError) throw targetAdminError;
+        if (!targetAdmin) return json(400, { error: "نشان مدیر فقط برای اعضای واقعی تیم قابل اعطا است." });
+      }
       const field = action.includes("blue_tick") ? "blue_tick" : "admin_tick";
       const enabled = action.startsWith("grant_");
       const { error } = await admin.from("profiles")
