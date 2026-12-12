@@ -291,12 +291,13 @@ function openWeatherObservationForm() {
 function wireNavigation() {
   $$("[data-view]").forEach(button => button.addEventListener("click", () => switchView(button.dataset.view)));
   const themeKey = "owj-theme";
-  const initialTheme = localStorage.getItem(themeKey) || localStorage.getItem("owj-social-theme") || "light";
+  const initialTheme = localStorage.getItem(themeKey) || localStorage.getItem("owj-social-theme") || localStorage.getItem("owj_theme") || "light";
   document.body.classList.toggle("dark", initialTheme === "dark");
   $("#themeToggle").addEventListener("click", () => {
     const dark = document.body.classList.toggle("dark");
     localStorage.setItem(themeKey, dark ? "dark" : "light");
     localStorage.setItem("owj-social-theme", dark ? "dark" : "light");
+    localStorage.setItem("owj_theme", dark ? "dark" : "light");
   });
   const cityFilter = $("#communityCityFilter");
   if (cityFilter) {
