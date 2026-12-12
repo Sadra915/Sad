@@ -22,12 +22,19 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for file in launch.js home.js weather-alerts.js social-app.js admin-app.js private-preview.js launch-gate.js; do
+          for file in launch.js home.js weather-alerts.js social-app.js admin-app.js private-preview.js launch-gate.js service-worker.js media-policy.mjs; do
             test -f "$file"
             node --input-type=module --check < "$file"
           done
       - name: Test private owner login recovery
         run: node --test tests/private-preview.test.mjs
+      - name: Check DOM collection selectors
+        run: |
+          node -e 'const fs = require("node:fs"); const source = fs.readFileSync("social-app.js", "utf8"); if (/(?<!\$)\$\([^()\n]*\)\.(?:forEach|find|map|filter|reduce)\(/.test(source)) throw new Error("Use $ (querySelectorAll) before iterating DOM collections");'
+      - name: Test OWJ media entitlements
+        run: node --test tests/media-policy.test.mjs
+      - name: Test OWJ database hardening migration
+        run: node --test tests/owj-db-hardening.test.mjs
       - name: Validate manifest
         run: node -e "JSON.parse(require('fs').readFileSync('manifest.json','utf8'))"
       - uses: denoland/setup-deno@v2

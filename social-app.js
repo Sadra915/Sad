@@ -1,4 +1,5 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm";
+import { getMediaDecision, hasValidMediaSignature } from "./media-policy.mjs";
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -13,6 +14,13 @@ let activeDirectConversationId = null;
 let activeDirectChannel = null;
 let currentKind = "all";
 let feedOffset = 0;
+let exploreOffset = 0;
+let exploreKind = "all";
+let exploreRequestVersion = 0;
+let exploreReloadPending = false;
+const loadingFeedViews = new Set();
+let activeView = "feed";
+const viewScrollPositions = new Map();
 const PAGE_SIZE = 12;
 let toastTimer = null;
 let pendingFile = null;
@@ -54,6 +62,40 @@ function dateLabel(value) {
   if (!value) return "";
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "" : date.toLocaleString("fa-IR", { dateStyle: "short", timeStyle: "short" });
+}
+function dateMetaMarkup(value, editedAt = null) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const exact = date.toLocaleString("fa-IR", {
+    year: "numeric", month: "short", day: "numeric",
+    hour: "2-digit", minute: "2-digit",
+  });
+  const seconds = Math.round((date.getTime() - Date.now()) / 1000);
+  const units = [
+    ["year", 31536000], ["month", 2592000], ["week", 604800],
+    ["day", 86400], ["hour", 3600], ["minute", 60],
+  ];
+  const [unit, divisor] = units.find(([, size]) => Math.abs(seconds) >= size) || ["second", 1];
+  const relative = new Intl.RelativeTimeFormat("fa-IR", { numeric: "auto" })
+    .format(Math.round(seconds / divisor), unit);
+  return `<time datetime="${esc(date.toISOString())}" title="${esc(exact)}">${esc(relative)} · ${esc(exact)}${editedAt ? " · ویرایش‌شده" : ""}</time>`;
+}
+function isPremiumAccount(user = profile) {
+  return !!user?.premium_tick &&
+    (!user.premium_expires_at || new Date(user.premium_expires_at).getTime() > Date.now());
+}
+function mediaAcceptForAccount() {
+  return isPremiumAccount()
+    ? "image/jpeg,image/png,image/webp,video/mp4,video/webm"
+    : "image/jpeg,image/png,image/webp";
+}
+function applyUploadAccepts() {
+  const accept = mediaAcceptForAccount();
+  ["#chatImage", "#directMessageFile"].forEach(selector => {
+    const input = $(selector);
+    if (input) input.setAttribute("accept", accept);
+  });
 }
 function toast(message, error = false) {
   const node = $("#toast");
@@ -109,6 +151,8 @@ function wireModal() {
 }
 
 function switchView(view) {
+  if (view !== activeView) viewScrollPositions.set(activeView, window.scrollY);
+  activeView = view;
   $$(".view").forEach(section => section.classList.toggle("active", section.id === "view-" + view));
   $$("[data-view]").forEach(button => button.classList.toggle("active", button.dataset.view === view));
   if (view === "weather") loadWeatherHub();
@@ -117,7 +161,8 @@ function switchView(view) {
   if (view === "profile") loadProfileView();
   if (view === "premium") loadCosmetics();
   if (view === "explore") loadExplore();
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  const savedPosition = viewScrollPositions.get(view) ?? 0;
+  requestAnimationFrame(() => window.scrollTo({ top: savedPosition, behavior: "auto" }));
 }
 async function castPollVote(button) {
   if (!requireAuth() || !requireBackend()) return;
@@ -232,7 +277,7 @@ function openWeatherObservationForm() {
 }
 
 function wireNavigation() {
-  $("[data-view]").forEach(button => button.addEventListener("click", () => switchView(button.dataset.view)));
+  $$("[data-view]").forEach(button => button.addEventListener("click", () => switchView(button.dataset.view)));
   $("#themeToggle").addEventListener("click", () => {
     document.body.classList.toggle("dark");
     localStorage.setItem("owj-social-theme", document.body.classList.contains("dark") ? "dark" : "light");
@@ -259,9 +304,26 @@ function wireNavigation() {
     loadFeed();
   });
   $("#loadMorePosts").addEventListener("click", () => loadFeed(true));
+  $("#loadMoreExplore").addEventListener("click", () => loadFeed(true, exploreKind, "exploreFeed"));
+  $("#exploreFilters").addEventListener("click", event => {
+    const button = event.target.closest("[data-explore-kind]");
+    if (!button) return;
+    exploreKind = button.dataset.exploreKind || "all";
+    $$("#exploreFilters button").forEach(item => item.classList.toggle("selected", item === button));
+    exploreOffset = 0;
+    loadExplore();
+  });
   $("#searchButton").addEventListener("click", loadExplore);
+  let exploreSearchTimer = null;
+  $("#exploreSearch").addEventListener("input", () => {
+    clearTimeout(exploreSearchTimer);
+    exploreSearchTimer = setTimeout(loadExplore, 280);
+  });
   $("#exploreSearch").addEventListener("keydown", event => {
-    if (event.key === "Enter") loadExplore();
+    if (event.key === "Enter") {
+      clearTimeout(exploreSearchTimer);
+      loadExplore();
+    }
   });
   $("#openReportHelp").addEventListener("click", () => openModal("قوانین و گزارش تخلف",
     '<p class="modal-hint">پست‌ها و پیام‌های عمومی بدون تأیید قبلی منتشر می‌شوند. هر کاربر می‌تواند محتوای نامناسب را گزارش کند. مدیران پس از بررسی می‌توانند محتوا را مخفی یا حذف کنند، اخطار بدهند یا محدودیت اعمال کنند. گزارش‌دهنده به‌طور عمومی نمایش داده نمی‌شود.</p>'));
@@ -390,6 +452,8 @@ async function logout() {
   session = null;
   currentUser = null;
   profile = null;
+  signedUrlCache.clear();
+  applyUploadAccepts();
   if (activeRoomChannel) await supabase.removeChannel(activeRoomChannel);
   if (activeDirectChannel) await supabase.removeChannel(activeDirectChannel);
   activeRoomChannel = null;
@@ -427,55 +491,71 @@ async function loadMyProfile() {
     return null;
   }
   profile = data;
+  applyUploadAccepts();
   return profile;
 }
 
 function signedUrl(path, seconds = 3600) {
   if (!path) return Promise.resolve("");
-  if (signedUrlCache.has(path)) return Promise.resolve(signedUrlCache.get(path));
+  const cached = signedUrlCache.get(path);
+  if (cached && cached.expiresAt > Date.now() + 60_000) return Promise.resolve(cached.url);
   return supabase.storage.from("owj-media").createSignedUrl(path, seconds)
     .then(({ data, error }) => {
       if (error || !data?.signedUrl) return "";
-      signedUrlCache.set(path, data.signedUrl);
+      signedUrlCache.set(path, { url: data.signedUrl, expiresAt: Date.now() + seconds * 1000 });
       return data.signedUrl;
+    })
+    .catch(error => {
+      console.warn("Media URL could not be refreshed:", error);
+      return "";
     });
 }
 async function compressImage(file) {
   if (!file || !file.type.startsWith("image/")) return file;
   if (file.type === "image/gif" || file.type === "image/svg+xml") return file;
-  const bitmap = await createImageBitmap(file);
-  const maxDimension = 1920;
-  const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-  const context = canvas.getContext("2d", { alpha: false });
-  if (!context) return file;
-  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close?.();
-  const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/webp", 0.82));
-  if (!blob) return file;
-  return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".webp", { type: "image/webp", lastModified: Date.now() });
+  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  try {
+    const maxDimension = 1920;
+    const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext("2d", { alpha: true });
+    if (!context) throw new Error("Canvas is unavailable.");
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/webp", 0.82));
+    if (!blob) throw new Error("Image encoding failed.");
+    return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".webp", { type: "image/webp", lastModified: Date.now() });
+  } finally {
+    bitmap.close?.();
+  }
 }
 function uploadPath(userId, folder, file) {
   const extension = file.type === "image/webp" ? "webp" :
     file.type === "image/png" ? "png" :
     file.type === "image/jpeg" ? "jpg" :
-    file.type === "video/mp4" ? "mp4" : "bin";
+    file.type === "video/mp4" ? "mp4" :
+    file.type === "video/webm" ? "webm" : "bin";
   return `${userId}/${folder}/${crypto.randomUUID()}.${extension}`;
 }
 async function uploadMedia(file, folder) {
   if (!requireAuth() || !requireBackend()) throw new Error("ورود و اتصال لازم است.");
   if (!file) return null;
-  const isImage = file.type.startsWith("image/");
-  const isVideo = file.type.startsWith("video/");
-  if (!isImage && !isVideo) throw new Error("فقط عکس یا ویدئو قابل ارسال است.");
-  if (isVideo && file.size > 25 * 1024 * 1024) throw new Error("حجم ویدئو باید کمتر از ۲۵ مگابایت باشد.");
-  let media = file;
-  if (isImage) {
-    if (file.size > 15 * 1024 * 1024) throw new Error("حجم عکس اولیه بیشتر از ۱۵ مگابایت است.");
-    media = await compressImage(file);
+  const decision = getMediaDecision(file, isPremiumAccount());
+  const header = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  if (!hasValidMediaSignature(file.type, header)) {
+    throw new Error("ساختار واقعی فایل با نوع اعلام‌شده سازگار نیست.");
   }
+  let media = file;
+  if (decision.compress) {
+    try {
+      media = await compressImage(file);
+    } catch (error) {
+      console.error("Image optimization failed:", error);
+      throw new Error("بهینه‌سازی عکس انجام نشد؛ فایل اصلی بدون فشرده‌سازی ارسال نشد.");
+    }
+  }
+  if (media.size > decision.maxBytes) throw new Error("حجم فایل پس از پردازش از حد مجاز بیشتر است.");
   const path = uploadPath(currentUser.id, folder, media);
   const { error } = await supabase.storage.from("owj-media").upload(path, media, {
     contentType: media.type,
@@ -483,7 +563,7 @@ async function uploadMedia(file, folder) {
     upsert: false,
   });
   if (error) throw error;
-  return { path, type: isImage ? "image" : "video", size: media.size };
+  return { path, type: decision.kind, size: media.size, originalSize: file.size, preservedOriginal: decision.preserveOriginal };
 }
 
 function showFormError(form, message) {
@@ -500,8 +580,9 @@ function openComposer(prefill = "") {
       <label>نوع گزارش<select name="kind">
         <option value="general">گزارش عمومی</option><option value="rain">بارش</option><option value="dust">گردوغبار</option><option value="snow">برف</option><option value="storm">طوفان یا باد شدید</option>
       </select></label>
-      <label class="file-picker">＋ افزودن عکس یا ویدئو<input name="media" type="file" accept="image/*,video/mp4,video/webm" hidden></label>
+      <label class="file-picker">＋ افزودن عکس یا ویدئو<input name="media" type="file" accept="${mediaAcceptForAccount()}" hidden></label>
       <div id="filePreview"></div>
+      <small class="modal-hint" id="mediaEntitlementHint">${isPremiumAccount() ? "پرمیوم: عکس و ویدئو با حفظ فایل اصلی و بدون فشرده‌سازی اجباری." : "حساب عادی: متن و عکس؛ عکس برای نمایش سریع‌تر فشرده می‌شود. انتشار ویدئو ویژهٔ پرمیوم است."}</small>
       <label>محدودهٔ تقریبی (اختیاری)<input name="location_label" maxlength="100" placeholder="مثلاً شمال شهر / محلهٔ معلم"></label>
       <label>مخاطب<select name="visibility"><option value="public">همهٔ کاربران</option><option value="followers">دنبال‌کنندگان</option><option value="private">فقط من</option></select></label>
       <label class="poll-toggle"><input type="checkbox" name="enable_poll" id="enablePoll"> افزودن نظرسنجی به این پست</label>
@@ -597,7 +678,7 @@ async function openStoryComposer() {
   if (!requireAuth() || !requireBackend()) return;
   openModal("افزودن استوری ۲۴ ساعته", `
     <form class="modal-form" id="storyForm">
-      <label class="file-picker">＋ انتخاب عکس یا ویدئو<input name="media" type="file" accept="image/*,video/mp4,video/webm" required hidden></label>
+      <label class="file-picker">＋ انتخاب عکس یا ویدئو<input name="media" type="file" accept="${mediaAcceptForAccount()}" required hidden></label>
       <label>توضیح کوتاه<input name="caption" maxlength="300" placeholder="یک جمله دربارهٔ وضعیت آسمان"></label>
       <div data-form-error class="form-error"></div>
       <button class="modal-submit">انتشار استوری</button>
@@ -641,7 +722,7 @@ async function loadProfiles(userIds) {
   const ids = [...new Set(userIds.filter(Boolean))];
   if (!ids.length) return new Map();
   const { data, error } = await supabase.from("profiles")
-    .select("id,username,display_name,bio,avatar_path,blue_tick,premium_tick,admin_tick,active_user,reputation,avatar_frame_slug")
+    .select("id,username,display_name,bio,avatar_path,blue_tick,premium_tick,premium_expires_at,admin_tick,active_user,reputation,avatar_frame_slug")
     .in("id", ids);
   if (error) {
     console.warn("Profile lookup:", error.message);
@@ -653,7 +734,7 @@ function ticksMarkup(user) {
   const ticks = [];
   if (user?.blue_tick) ticks.push('<span class="tick" title="تأییدشده">✓</span>');
   if (user?.admin_tick) ticks.push('<span class="tick admin" title="مدیر">◆</span>');
-  if (user?.premium_tick) ticks.push('<span class="tick premium" title="پرمیوم">✦</span>');
+  if (isPremiumAccount(user)) ticks.push('<span class="tick premium" title="پرمیوم">✦</span>');
   if (user?.active_user) ticks.push('<span class="active-tag">فعال</span>');
   return ticks.join("");
 }
@@ -664,39 +745,70 @@ async function avatarMarkup(user, sizeClass = "") {
   return `<span class="avatar ${sizeClass} ${frame ? "frame-" + frame : ""} ${preset ? "preset-" + preset : ""}">${url ? `<img src="${esc(safeUrl(url))}" alt="">` : esc(initials(user?.display_name))}</span>`;
 }
 
-async function loadFeed(append = false, overrideKind = null, containerId = "feedList") {
+async function loadFeedPage(append = false, overrideKind = null, containerId = "feedList") {
   if (!requireBackend()) {
     if (containerId === "feedList") {
       $("#feedList").innerHTML = '<div class="inline-empty">برای نمایش فید زنده، اتصال دیتابیس اوج را بررسی کن.</div>';
     }
     return;
   }
+  const isExplore = containerId === "exploreFeed";
   const kind = overrideKind ?? currentKind;
+  const offset = isExplore ? exploreOffset : feedOffset;
+  const requestVersion = isExplore ? exploreRequestVersion : 0;
+  const exploreTerm = isExplore ? $("#exploreSearch").value.trim() : "";
   const container = $("#" + containerId);
   if (!container) return;
   if (!append) container.innerHTML = '<div class="loading-line">در حال دریافت گزارش‌ها…</div>';
   let query = supabase.from("posts")
-    .select("id,author_id,title,body,kind,city,location_label,media_path,media_type,media_size_bytes,status,visibility,comments_enabled,view_count,created_at,published_at")
+    .select("id,author_id,title,body,kind,city,location_label,media_path,media_type,media_size_bytes,status,visibility,comments_enabled,view_count,created_at,published_at,edited_at")
     .eq("status", "approved").is("deleted_at", null).eq("city", "بیرجند")
-    .order("published_at", { ascending: false }).range(append ? feedOffset : 0, (append ? feedOffset : 0) + PAGE_SIZE - 1);
+    .order("published_at", { ascending: false })
+    .range(append ? offset : 0, (append ? offset : 0) + PAGE_SIZE - 1);
+  if (isExplore) {
+    query = query.eq("visibility", "public");
+    const safeTerm = exploreTerm.replace(/[%,()]/g, " ").trim();
+    const searchFilter = safeTerm
+      ? `or(title.ilike.%${safeTerm}%,body.ilike.%${safeTerm}%)`
+      : null;
+    const freeMediaFilter = !isPremiumAccount()
+      ? "or(media_type.is.null,media_type.neq.video)"
+      : null;
+    if (searchFilter && freeMediaFilter) {
+      query = query.or(`and(${freeMediaFilter},${searchFilter})`);
+    } else if (searchFilter || freeMediaFilter) {
+      const filter = searchFilter || freeMediaFilter;
+      query = query.or(filter.startsWith("or(") ? filter.slice(3, -1) : filter);
+    }
+  }
   if (kind && kind !== "all") query = query.eq("kind", kind);
   const { data, error } = await query;
+  if (isExplore && requestVersion !== exploreRequestVersion) {
+    exploreReloadPending = true;
+    return;
+  }
   if (error) {
     container.innerHTML = `<div class="inline-empty">دریافت گزارش‌ها ناموفق بود: ${esc(error.message)}</div>`;
     return;
   }
   const posts = data ?? [];
-  if (!append) feedOffset = 0;
   if (!posts.length && !append) {
     container.innerHTML = '<div class="inline-empty">هنوز گزارشی منتشر نشده است. اولین گزارش بیرجند را ثبت کن.</div>';
-    $("#loadMorePosts").hidden = true;
-    $("#postCount").textContent = "۰";
+    if (isExplore) $("#loadMoreExplore").hidden = true;
+    else {
+      $("#loadMorePosts").hidden = true;
+      $("#postCount").textContent = "۰";
+    }
     return;
+  }
+  if (!append) {
+    if (isExplore) exploreOffset = 0;
+    else feedOffset = 0;
   }
   const postIds = posts.map(post => post.id);
   const [likesResult, commentsResult, myLikesResult, pollResult] = await Promise.all([
     supabase.from("post_likes").select("post_id,user_id").in("post_id", postIds),
-    supabase.from("comments").select("id,post_id,author_id,body,created_at").in("post_id", postIds).eq("status", "approved").is("deleted_at", null).order("created_at", { ascending: false }),
+    supabase.from("comments").select("id,post_id,author_id,body,created_at,edited_at").in("post_id", postIds).eq("status", "approved").is("deleted_at", null).order("created_at", { ascending: false }).limit(PAGE_SIZE * 6),
     currentUser ? supabase.from("post_likes").select("post_id").eq("user_id", currentUser.id).in("post_id", postIds) : Promise.resolve({ data: [], error: null }),
     supabase.from("post_polls").select("id,post_id,question,allow_multiple,ends_at").in("post_id", postIds),
   ]);
@@ -752,11 +864,30 @@ async function loadFeed(append = false, overrideKind = null, containerId = "feed
   )));
   if (append) container.insertAdjacentHTML("beforeend", html.join(""));
   else container.innerHTML = html.join("");
-  feedOffset = (append ? feedOffset : 0) + posts.length;
-  $("#loadMorePosts").hidden = posts.length < PAGE_SIZE;
-  if (containerId === "feedList") $("#postCount").textContent = String(feedOffset);
+  const nextOffset = (append ? offset : 0) + posts.length;
+  if (isExplore) {
+    exploreOffset = nextOffset;
+    $("#loadMoreExplore").hidden = posts.length < PAGE_SIZE;
+  } else {
+    feedOffset = nextOffset;
+    $("#loadMorePosts").hidden = posts.length < PAGE_SIZE;
+    $("#postCount").textContent = String(feedOffset);
+    await maybeRenderAd(posts.length);
+  }
   wirePostActions(container);
-  if (containerId === "feedList") await maybeRenderAd(posts.length);
+}
+async function loadFeed(append = false, overrideKind = null, containerId = "feedList") {
+  if (loadingFeedViews.has(containerId)) return;
+  loadingFeedViews.add(containerId);
+  try {
+    return await loadFeedPage(append, overrideKind, containerId);
+  } finally {
+    loadingFeedViews.delete(containerId);
+    if (containerId === "exploreFeed" && exploreReloadPending) {
+      exploreReloadPending = false;
+      queueMicrotask(() => loadExplore());
+    }
+  }
 }
 function renderPoll(poll) {
   if (!poll?.options?.length) return "";
@@ -783,17 +914,17 @@ async function renderPost(post, author, likes, liked, comments, commentProfiles 
   const avatar = await avatarMarkup(author);
   const media = mediaUrl ? (post.media_type === "video"
     ? `<video class="post-video" src="${esc(safeUrl(mediaUrl))}" controls playsinline preload="metadata"></video>`
-    : `<img class="post-media" src="${esc(safeUrl(mediaUrl))}" alt="${esc(post.title)}" loading="lazy">`) : "";
+    : `<img class="post-media" src="${esc(safeUrl(mediaUrl))}" alt="${esc(post.title)}" loading="lazy" decoding="async">`) : "";
   const pollHtml = poll ? renderPoll(poll) : "";
   const commentsHtml = comments.map(comment => {
     const commentAuthor = commentProfiles.get(comment.author_id);
-    return `<div class="comment-line"><b>${esc(commentAuthor?.display_name || "کاربر اوج")} ${ticksMarkup(commentAuthor)}</b>${esc(comment.body)} <button class="post-report" data-report-type="comment" data-report-id="${esc(comment.id)}" data-reported-user-id="${esc(comment.author_id)}">گزارش</button></div>`;
+    return `<div class="comment-line"><b>${esc(commentAuthor?.display_name || "کاربر اوج")} ${ticksMarkup(commentAuthor)}</b>${esc(comment.body)}<small class="comment-meta">${dateMetaMarkup(comment.created_at, comment.edited_at)}</small> <button class="post-report" data-report-type="comment" data-report-id="${esc(comment.id)}" data-reported-user-id="${esc(comment.author_id)}">گزارش</button></div>`;
   }).join("");
   return `
     <article class="post-card" data-post-id="${esc(post.id)}" data-author-id="${esc(post.author_id)}">
       <header class="post-author">
         ${avatar}
-        <div class="post-author-meta"><b>${esc(author?.display_name || author?.username || "کاربر اوج")} ${ticksMarkup(author)}</b><small>@${esc(author?.username || "owj_user")} · ${esc(dateLabel(post.created_at))}</small></div>
+        <div class="post-author-meta"><b>${esc(author?.display_name || author?.username || "کاربر اوج")} ${ticksMarkup(author)}</b><small>@${esc(author?.username || "owj_user")} · ${dateMetaMarkup(post.published_at || post.created_at, post.edited_at)}</small></div>
         ${!isOwnPost ? `<button class="follow-user ${isFollowing ? "following" : ""}" data-user-id="${esc(post.author_id)}">${isFollowing ? "دنبال می‌کنی" : "دنبال‌کردن"}</button>` : ""}
         <button class="more-button" data-report-type="post" data-report-id="${esc(post.id)}" aria-label="گزارش پست">•••</button>
       </header>
@@ -834,8 +965,8 @@ function wirePostActions(container = document) {
     const form = `[data-post-id="${CSS.escape(button.dataset.postId)}"] .comment-form input`;
     $(form)?.focus();
   }));
-  $(".save-post", container).forEach(button => button.addEventListener("click", () => savePost(button.dataset.postId)));
-  $("[data-poll-vote]", container).forEach(button => {
+  $$(".save-post", container).forEach(button => button.addEventListener("click", () => savePost(button.dataset.postId)));
+  $$("[data-poll-vote]", container).forEach(button => {
     if (button.dataset.pollBound) return;
     button.dataset.pollBound = "1";
     button.addEventListener("click", () => castPollVote(button));
@@ -977,21 +1108,21 @@ async function loadStories() {
   const items = await Promise.all((data ?? []).map(async story => {
     const author = profiles.get(story.author_id);
     const media = await signedUrl(story.media_path);
-    return `<button class="story-item" data-story-id="${esc(story.id)}" data-story-author="${esc(story.author_id)}" data-story-type="${esc(story.media_type)}" data-story-url="${esc(media)}" data-story-caption="${esc(story.caption || "")}">
+    return `<button class="story-item" data-story-id="${esc(story.id)}" data-story-author="${esc(story.author_id)}" data-story-type="${esc(story.media_type)}" data-story-url="${esc(media)}" data-story-caption="${esc(story.caption || "")}" data-story-created="${esc(story.created_at)}">
       <span class="story-ring"><span>${media ? `<img src="${esc(safeUrl(media))}" alt="">` : esc(initials(author?.display_name))}</span></span>
       <span>${esc(author?.display_name || "کاربر اوج")}</span>
     </button>`;
   }));
   $("#storiesStrip").innerHTML = `<button class="story-item" id="createStoryQuick"><span class="story-ring add"><span>＋</span></span><span>استوری من</span></button>` + (items.join("") || '<div class="inline-empty">هنوز استوری فعالی ثبت نشده است.</div>');
   $("#createStoryQuick").addEventListener("click", openStoryComposer);
-  $(".story-item[data-story-url]").forEach(button => button.addEventListener("click", async () => {
+  $$(".story-item[data-story-url]").forEach(button => button.addEventListener("click", async () => {
     const url = button.dataset.storyUrl;
     const caption = button.dataset.storyCaption;
     const storyId = button.dataset.storyId;
     const mediaHtml = button.dataset.storyType === "video"
       ? `<video class="preview-file" src="${esc(safeUrl(url))}" controls autoplay playsinline></video>`
       : `<img class="preview-file" src="${esc(safeUrl(url))}" alt="">`;
-    openModal("استوری بیرجند", `${mediaHtml}<p class="modal-hint">${esc(caption)}</p>`);
+    openModal("استوری بیرجند", `${mediaHtml}<p class="modal-hint">${esc(caption)}</p><small class="chat-time">${dateMetaMarkup(button.dataset.storyCreated)}</small>`);
     if (currentUser && button.dataset.storyAuthor !== currentUser.id) {
       const { error } = await supabase.from("story_views").insert({ story_id: storyId, viewer_id: currentUser.id });
       if (error && error.code !== "23505") console.debug("Story view was not stored:", error.message);
@@ -1061,7 +1192,7 @@ async function loadRoomMessages() {
         <div class="chat-bubble-wrap">
           <div class="chat-bubble-author">${esc(author?.display_name || "کاربر اوج")} ${ticksMarkup(author)}</div>
           <div class="chat-bubble ${chatTheme} ${messageEffect}">${message.body ? esc(message.body) : ""}${mediaHtml}</div>
-          <small class="chat-time">${esc(dateLabel(message.created_at))} · <button class="post-report" data-chat-report="${esc(message.id)}" data-author="${esc(message.author_id)}">گزارش</button></small>
+          <small class="chat-time">${dateMetaMarkup(message.created_at)} · <button class="post-report" data-chat-report="${esc(message.id)}" data-author="${esc(message.author_id)}">گزارش</button></small>
         </div>
       </article>`;
   }));
@@ -1166,7 +1297,7 @@ async function loadDirectConversations() {
       <span><b>${esc(title)}</b><small>${esc(sub)}</small></span><span>›</span>
     </button>`;
   }).join("") || '<div class="inline-empty">گفتگویی یافت نشد.</div>';
-  $(".direct-conversation", panel).forEach(button => button.addEventListener("click", () =>
+  $$(".direct-conversation", panel).forEach(button => button.addEventListener("click", () =>
     selectDirectConversation(button.dataset.directId, button.dataset.directTitle)));
 }
 
@@ -1279,7 +1410,7 @@ async function selectDirectConversation(conversationId, title = "گفتگوی خ
   activeDirectConversationId = conversationId;
   $("#activeDirectTitle").textContent = title;
   $("#activeDirectDescription").textContent = "گفتگوی خصوصی · فقط اعضا";
-  $(".direct-conversation").forEach(button => button.classList.toggle("active", button.dataset.directId === conversationId));
+  $$(".direct-conversation").forEach(button => button.classList.toggle("active", button.dataset.directId === conversationId));
   if (activeDirectChannel) await supabase.removeChannel(activeDirectChannel);
   await loadDirectMessages();
   activeDirectChannel = supabase.channel("owj-dm-" + conversationId)
@@ -1318,7 +1449,7 @@ async function loadDirectMessages() {
       <div class="chat-bubble-wrap">
         <div class="chat-bubble-author">${esc(author?.display_name || "کاربر اوج")} ${ticksMarkup(author)}</div>
         <div class="chat-bubble ${theme} ${effect}">${esc(message.body || "")}${mediaHtml}</div>
-        <small class="chat-time">${esc(dateLabel(message.created_at))}${message.edited_at ? " · ویرایش‌شده" : ""}</small>
+        <small class="chat-time">${dateMetaMarkup(message.created_at, message.edited_at)}</small>
         <div class="message-tools">
           ${mine ? `<button data-edit-dm="${esc(message.id)}" data-body="${esc(message.body || "")}">ویرایش</button><button data-delete-dm="${esc(message.id)}">حذف برای همه</button>` : ""}
           <button data-report-dm="${esc(message.id)}" data-author="${esc(message.sender_id)}">گزارش</button>
@@ -1327,9 +1458,9 @@ async function loadDirectMessages() {
     </article>`;
   }));
   $("#directMessages").innerHTML = html.join("") || '<div class="inline-empty">هنوز پیامی در این گفتگو وجود ندارد.</div>';
-  $("[data-edit-dm]").forEach(button => button.addEventListener("click", () => editDirectMessage(button.dataset.editDm, button.dataset.body)));
-  $("[data-delete-dm]").forEach(button => button.addEventListener("click", () => deleteDirectMessage(button.dataset.deleteDm)));
-  $("[data-report-dm]").forEach(button => button.addEventListener("click", () =>
+  $$("[data-edit-dm]").forEach(button => button.addEventListener("click", () => editDirectMessage(button.dataset.editDm, button.dataset.body)));
+  $$("[data-delete-dm]").forEach(button => button.addEventListener("click", () => deleteDirectMessage(button.dataset.deleteDm)));
+  $$("[data-report-dm]").forEach(button => button.addEventListener("click", () =>
     openReport("direct_message", button.dataset.reportDm, button.dataset.author)));
   $("#directMessages").scrollTop = $("#directMessages").scrollHeight;
 }
@@ -1547,15 +1678,12 @@ function cosmeticIcon(type) {
 async function equipCosmetic(id, catalog) {
   const item = catalog.find(entry => entry.id === id);
   if (!item || !requireAuth()) return;
-  const column = ({
-    avatar: "avatar_preset_slug",
-    avatar_frame: "avatar_frame_slug",
-    profile_theme: "profile_theme_slug",
-    chat_theme: "chat_theme_slug",
-    message_effect: "message_effect_slug",
-  })[item.cosmetic_type];
-  if (!column) return toast("این بسته هنوز انتخاب مستقیم ندارد.");
-  const { error } = await supabase.from("profiles").update({ [column]: item.slug }).eq("id", currentUser.id);
+  if (!["avatar", "avatar_frame", "profile_theme", "chat_theme", "message_effect"].includes(item.cosmetic_type)) {
+    return toast("این بسته هنوز انتخاب مستقیم ندارد.");
+  }
+  const { error } = await supabase.rpc("equip_profile_cosmetic", {
+    p_cosmetic_id: id,
+  });
   if (error) return toast(error.message, true);
   await loadMyProfile();
   toast("ظاهر انتخاب‌شده ذخیره شد.");
@@ -1653,27 +1781,27 @@ function weatherLabel(code) {
 
 async function loadExplore() {
   if (!backendReady()) {
-    $("#exploreFeed").innerHTML = '<div class="inline-empty">برای جست‌وجوی واقعی، دیتابیس آزمایشی را وصل کن.</div>';
+    $("#exploreFeed").innerHTML = '<div class="inline-empty">برای جست‌وجوی واقعی، اتصال دیتابیس اوج را بررسی کن.</div>';
     return;
   }
-  const term = $("#exploreSearch").value.trim();
-  $("#exploreFeed").innerHTML = '<div class="loading-line">در حال جست‌وجو…</div>';
-  let query = supabase.from("posts").select("*")
-    .eq("status", "approved").eq("city", "بیرجند").is("deleted_at", null)
-    .order("published_at", { ascending: false }).limit(20);
-  if (term) {
-    const safeTerm = term.replace(/[%,()]/g, " ").trim();
-    if (safeTerm) query = query.or(`title.ilike.%${safeTerm}%,body.ilike.%${safeTerm}%`);
+  exploreRequestVersion += 1;
+  exploreOffset = 0;
+  await loadFeed(false, exploreKind, "exploreFeed");
+}
+function setupInfiniteScroll() {
+  const entries = [
+    ["#loadMorePosts", () => loadFeed(true)],
+    ["#loadMoreExplore", () => loadFeed(true, exploreKind, "exploreFeed")],
+  ];
+  if (!("IntersectionObserver" in window)) return;
+  for (const [selector, load] of entries) {
+    const target = $(selector);
+    if (!target) continue;
+    const observer = new IntersectionObserver(items => {
+      if (items.some(item => item.isIntersecting) && !target.hidden && !target.disabled) load();
+    }, { root: null, rootMargin: "480px 0px", threshold: 0.01 });
+    observer.observe(target);
   }
-  const { data, error } = await query;
-  if (error) {
-    $("#exploreFeed").innerHTML = '<div class="inline-empty">جست‌وجو ناموفق بود.</div>';
-    return;
-  }
-  const profiles = await loadProfiles((data ?? []).map(item => item.author_id));
-  const html = await Promise.all((data ?? []).map(post => renderPost(post, profiles.get(post.author_id), 0, false, [])));
-  $("#exploreFeed").innerHTML = html.join("") || '<div class="inline-empty">نتیجه‌ای یافت نشد.</div>';
-  wirePostActions($("#exploreFeed"));
 }
 function wireReportHelp() {
   $("#openReportHelp").addEventListener("click", () => openModal("گزارش و امنیت", '<p class="modal-hint">برای هر پست، دیدگاه، استوری، پیام یا پروفایل می‌توانی گزارش ثبت کنی. گزارش‌دهنده به دیگر کاربران نمایش داده نمی‌شود. گزارش‌های تکراری فعال برای یک کاربر و یک محتوا در دیتابیس محدود می‌شوند.</p>'));
@@ -1683,6 +1811,7 @@ async function init() {
   wireModal();
   wireNavigation();
   wireChatForm();
+  setupInfiniteScroll();
   initWeatherMini();
   if (backendReady()) {
     supabase = createClient(CFG.supabaseUrl, CFG.publishableKey, {
@@ -1695,13 +1824,18 @@ async function init() {
     if (currentUser) await afterLogin();
     else updateAuthHeader();
     supabase.auth.onAuthStateChange(async (_event, newSession) => {
+      if (_event === "INITIAL_SESSION") return;
       session = newSession;
       currentUser = newSession?.user ?? null;
       await loadMyProfile();
       updateAuthHeader();
-      if (currentUser) await Promise.all([loadFeed(), loadStories(), loadRooms()]);
-      else {
+      if (currentUser) {
+        applyUploadAccepts();
+        await Promise.all([loadFeed(), loadStories(), loadRooms()]);
+      } else {
         profile = null;
+        signedUrlCache.clear();
+        applyUploadAccepts();
         if (activeRoomChannel) await supabase.removeChannel(activeRoomChannel);
         if (activeDirectChannel) await supabase.removeChannel(activeDirectChannel);
         activeRoomChannel = null;
@@ -1712,7 +1846,7 @@ async function init() {
         await loadFeed();
       }
     });
-    await Promise.all([loadFeed(), loadStories(), loadRooms()]);
+    if (!currentUser) await Promise.all([loadFeed(), loadStories(), loadRooms()]);
   } else {
     setConnection(false, "تنظیم دیتابیس لازم است");
     updateAuthHeader();
