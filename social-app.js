@@ -484,7 +484,7 @@ async function afterLogin() {
 }
 async function loadMyProfile() {
   if (!currentUser) return null;
-  const { data, error } = await supabase.from("profiles").select("*").eq("id", currentUser.id).maybeSingle();
+  const { data, error } = await supabase.from("profiles").select("id,username,display_name,bio,avatar_path,blue_tick,premium_tick,admin_tick,active_user,reputation,created_at,updated_at,profile_cover_path,avatar_preset_slug,avatar_frame_slug,profile_theme_slug,chat_theme_slug,message_effect_slug,is_private,premium_expires_at").eq("id", currentUser.id).maybeSingle();
   if (error) {
     console.error(error);
     profile = null;
