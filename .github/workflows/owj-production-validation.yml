@@ -33,6 +33,8 @@ jobs:
           node -e 'const fs = require("node:fs"); const source = fs.readFileSync("social-app.js", "utf8"); if (/(?<!\$)\$\([^()\n]*\)\.(?:forEach|find|map|filter|reduce)\(/.test(source)) throw new Error("Use $ (querySelectorAll) before iterating DOM collections");'
       - name: Test OWJ media entitlements
         run: node --test tests/media-policy.test.mjs
+      - name: Test OWJ database hardening migration
+        run: node --test tests/owj-db-hardening.test.mjs
       - name: Validate manifest
         run: node -e "JSON.parse(require('fs').readFileSync('manifest.json','utf8'))"
       - uses: denoland/setup-deno@v2
