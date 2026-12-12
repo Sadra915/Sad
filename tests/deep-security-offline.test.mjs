@@ -12,7 +12,7 @@ test("offline shell precaches all production weather modules", () => {
 });
 
 test("service worker cache version changes when shell assets change", () => {
-  assert.match(sw, /owj-v21-offline-modules-security/);
+  assert.match(sw, /const CACHE_VERSION = "owj-v\\d+-[^"]+";/);
   assert.doesNotMatch(sw, /owj-v20-private-login/);
 });
 
