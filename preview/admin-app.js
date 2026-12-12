@@ -157,7 +157,7 @@ async function loadDashboard() {
   if (extra) extra.innerHTML = `
     <div class="ad-row"><span>پیام‌های ثبت‌شده</span><b>${messages == null ? "—" : messages.toLocaleString("fa-IR")}</b></div>
     <div class="ad-row"><span>کمپین‌های فعال</span><b>${ads == null ? "—" : ads.toLocaleString("fa-IR")}</b></div>`;
-  await Promise.all([loadReportQueue(), loadRequests(), loadCampaigns(), loadModerationHistory(), loadWeatherVerificationQueue()]);
+  await Promise.all([loadReportQueue(), loadRequests(), loadCampaigns(), loadModerationHistory(), loadWeatherVerificationQueue(), loadWeatherAlertsAdmin()]);
 }
 
 function injectUserManagement() {
@@ -543,18 +543,97 @@ function injectLivePanels() {
     panel.innerHTML = '<div class="section-title"><h2>اعتبارسنجی گزارش‌های هواشناسی</h2><small>پست‌ها عمومی‌اند؛ تأیید برای نشان‌ها و اعتبار علمی است</small></div><div id="weatherVerificationList"></div>';
     $("#content")?.insertAdjacentElement("afterend", panel);
   }
+  if (!$("#weatherAlertAdminPanel")) {
+    const panel = document.createElement("section");
+    panel.id = "weatherAlertAdminPanel";
+    panel.className = "section panel";
+    panel.style.marginTop = "12px";
+    panel.innerHTML = `
+      <div class="section-title"><h2>مدیریت هشدارهای هواشناسی</h2><small>اطلاعیه‌های منتشرشده برای بیرجند</small></div>
+      <form id="weatherAlertForm" style="display:grid;gap:9px;margin:12px 0">
+        <input name="title" required minlength="5" maxlength="140" placeholder="عنوان هشدار">
+        <textarea name="body" required minlength="10" maxlength="3000" placeholder="متن هشدار و توصیه‌های ایمنی"></textarea>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <select name="alert_type"><option value="general">عمومی</option><option value="rain">بارش</option><option value="snow">برف</option><option value="dust">گردوغبار</option><option value="wind">باد</option><option value="heat">گرما</option><option value="cold">سرما</option><option value="storm">توفان</option><option value="flood">سیلاب</option><option value="road">جاده</option></select>
+          <select name="severity"><option value="info">اطلاع‌رسانی</option><option value="watch">مراقبت</option><option value="warning">هشدار</option><option value="emergency">اضطراری</option></select>
+          <input name="neighborhood" maxlength="80" placeholder="محله (اختیاری)">
+          <input name="ends_at" type="datetime-local" aria-label="پایان هشدار (اختیاری)">
+        </div>
+        <button class="back" type="submit">انتشار هشدار</button>
+      </form>
+      <div id="weatherAlertAdminList"></div>`;
+    $("#weatherVerificationQueue")?.insertAdjacentElement("afterend", panel);
+    $("#weatherAlertForm").addEventListener("submit", createWeatherAlert);
+  }
   const reportPanel = $("#content .panel");
   if (reportPanel) {
     const title = $(".section-title", reportPanel);
     if (title) title.querySelector("small")?.replaceChildren(document.createTextNode("گزارش‌های واقعی پس از اتصال"));
   }
 }
+async function createWeatherAlert(event) {
+  event.preventDefault();
+  if (!requireRole(["owner","admin","moderator"])) return;
+  const form = event.currentTarget;
+  const values = Object.fromEntries(new FormData(form));
+  const button = $('button[type="submit"]', form);
+  button.disabled = true;
+  button.textContent = "در حال انتشار…";
+  const endsAt = values.ends_at ? new Date(values.ends_at).toISOString() : null;
+  const { error } = await supabase.from("weather_alerts").insert({
+    created_by: adminUser.id,
+    title: String(values.title).trim(),
+    body: String(values.body).trim(),
+    alert_type: values.alert_type,
+    severity: values.severity,
+    city: "بیرجند",
+    neighborhood: String(values.neighborhood || "").trim() || null,
+    starts_at: new Date().toISOString(),
+    ends_at: endsAt,
+    status: "published",
+  });
+  button.disabled = false;
+  button.textContent = "انتشار هشدار";
+  if (error) return notice(error.message || "انتشار هشدار انجام نشد.", true);
+  form.reset();
+  notice("هشدار هواشناسی منتشر شد.");
+  await loadWeatherAlertsAdmin();
+}
+async function loadWeatherAlertsAdmin() {
+  const panel = $("#weatherAlertAdminList");
+  if (!panel || !adminUser) return;
+  if (!requireRole(["owner","admin","moderator"])) {
+    panel.innerHTML = '<p class="footnote">دسترسی مدیریت هشدارها برای این نقش فعال نیست.</p>';
+    return;
+  }
+  const { data, error } = await supabase.from("weather_alerts")
+    .select("id,title,severity,status,starts_at,ends_at,neighborhood")
+    .eq("city", "بیرجند").order("created_at", { ascending: false }).limit(15);
+  if (error) {
+    panel.innerHTML = '<p class="footnote">فهرست هشدارها بارگذاری نشد.</p>';
+    return;
+  }
+  panel.innerHTML = (data ?? []).map(alert => `
+    <div class="ad-row" style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+      <span><b>${escapeHtml(alert.title)}</b><small style="display:block">${escapeHtml(alert.severity)} · ${escapeHtml(alert.status)} · ${escapeHtml(alert.neighborhood || "بیرجند")}</small></span>
+      ${alert.status === "published" ? `<button class="back" data-cancel-weather-alert="${escapeHtml(alert.id)}">لغو انتشار</button>` : ""}
+    </div>`).join("") || '<p class="footnote">هنوز هشداری ثبت نشده است.</p>';
+  $("[data-cancel-weather-alert]", panel).forEach(button => button.addEventListener("click", async () => {
+    if (!confirm("این هشدار از دسترس عمومی خارج شود؟")) return;
+    const { error: updateError } = await supabase.from("weather_alerts")
+      .update({ status: "cancelled" }).eq("id", button.dataset.cancelWeatherAlert);
+    if (updateError) return notice(updateError.message, true);
+    notice("هشدار لغو شد.");
+    await loadWeatherAlertsAdmin();
+  }));
+}
+
 async function initAdminApp() {
   installAdminControls();
   injectLivePanels();
   if (!CFG.supabaseUrl || !CFG.publishableKey) {
     const warning = $(".warning");
-    if (warning) warning.textContent = "این صفحه فعلاً پیش‌نمایش است. برای اتصال عملیات واقعی باید URL و Publishable Key محیط آزمایشی در runtime-config.js تنظیم شود؛ سایت اصلی و دیتابیس تولیدی تغییر نمی‌کنند.";
+    if (warning) warning.textContent = "اتصال به پایگاه اصلی اوج برقرار نیست. URL و Publishable Key عمومی را در runtime-config.js بررسی کن؛ کلید محرمانه نباید در مرورگر قرار بگیرد.";
     return;
   }
   supabase = createClient(CFG.supabaseUrl, CFG.publishableKey, {
