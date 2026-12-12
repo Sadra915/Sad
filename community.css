@@ -79,3 +79,24 @@ body.dark .follow-user.following{background:#294a44;border-color:#385e53;color:#
 .city-filter-label select:focus{border-color:#75afc3;box-shadow:0 0 0 3px rgba(104,164,188,.15)}
 body.dark .city-filter-label select{background:#203e51;border-color:#36576a;color:#e5eef3}
 @media(max-width:720px){.feed-toolbar{gap:10px}.city-filter-label{width:100%;justify-content:space-between}.city-filter-label select{max-width:70%;flex:1}.mobile-nav .nav-icon{width:20px;height:20px}}
+
+
+/* Fill missing dark-mode surfaces and text states throughout the social app. */
+body.dark .app-grid,body.dark .main-content{color:#e5eef3}
+body.dark .right-rail .rail-note,body.dark .rail-note,body.dark .rail-card,body.dark .stories-panel,body.dark .composer-card,body.dark .feed-toolbar,body.dark .weather-hub-panel,body.dark .rooms-list-panel,body.dark .chat-panel,body.dark .profile-panel,body.dark .post-card,body.dark .premium-hero{background-color:#1d394b;border-color:#2d4d60;color:#e5eef3}
+body.dark .stories-panel h2,body.dark .feed-toolbar h2,body.dark .section-heading h2,body.dark .page-heading h1,body.dark .rail-card h2,body.dark .rail-card h3,body.dark .weather-alert b,body.dark .weather-observation b{color:#e5eef3}
+body.dark .rail-card p,body.dark .rail-note p,body.dark .page-heading p:not(.eyebrow),body.dark .post-body,body.dark .weather-alert p,body.dark .weather-observation p{color:#aec1cb}
+body.dark .composer-bottom,body.dark .feed-toolbar,body.dark .post-actions,body.dark .profile-stats,body.dark .chat-form,body.dark .chat-header{border-color:#345469}
+body.dark .composer-bottom button,body.dark .text-button,body.dark .filter-tabs button{color:#b7cbd5}
+body.dark .filter-tabs button.selected,body.dark .nav-link.active{background:#294b60;color:#e1f0f5}
+body.dark .search-bar,body.dark .search-bar input,body.dark .composer-trigger,body.dark .chat-form input,body.dark .modal-form input,body.dark .modal-form textarea,body.dark .modal-form select{background:#203e51;border-color:#36576a;color:#e5eef3}
+body.dark .chat-messages{background:#183243}
+body.dark .chat-bubble{background:#24475a;border-color:#33586e;color:#e0ebf1}
+body.dark .chat-message.mine .chat-bubble{background:#2b5266}
+body.dark .weather-alert{background:#203e51;border-color:#36576a}
+body.dark .weather-alert.severity-warning,body.dark .weather-alert.severity-emergency{background:#46382f;border-color:#6b5144}
+body.dark .weather-observation{border-color:#345469}
+body.dark .weather-verified-label{background:#234c43;color:#b9e2cd}
+body.dark .premium-chip{background:#403955;color:#d9c9f0}
+body.dark .cosmetic-card button,body.dark .room-option.active,body.dark .direct-conversation.active{background:#294b60;color:#d9ebf2}
+body.dark .app-footer{border-color:#2c4a5c;color:#9fb3be}
