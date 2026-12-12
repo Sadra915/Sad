@@ -59,6 +59,12 @@ async function updateContent(
     if (error) throw error;
     return;
   }
+  if (targetType === "profile") {
+    const { error } = await admin.from("profiles")
+      .update({ is_private: true }).eq("id", targetId);
+    if (error) throw error;
+    return;
+  }
   if (targetType === "advertisement") {
     const { error } = await admin.from("ad_campaigns")
       .update({ status: action === "hide_content" ? "paused" : "rejected" })
@@ -299,7 +305,7 @@ Deno.serve(async (req: Request) => {
     const { error: auditError } = await admin.from("moderation_actions").insert({
       actor_id: callerData.user.id,
       target_user_id: targetUserId,
-      target_type: targetType,
+      target_type: targetType === "chat_message" ? "room_message" : targetType,
       target_id: targetId ?? targetUserId,
       action,
       reason,
