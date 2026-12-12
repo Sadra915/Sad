@@ -53,3 +53,12 @@ test("profile contact verification flag is not selectable by browser roles", () 
   assert.match(socialApp, /from\("profiles"\)\.select\("id,username,display_name/);
   assert.doesNotMatch(socialApp, /from\("profiles"\)\.select\("\*"/);
 });
+
+const foreignKeyIndexMigration = await readFile(new URL("../supabase/migrations/20261212181452_index_uncovered_public_foreign_keys.sql", import.meta.url), "utf8");
+
+test("foreign-key index migration adds only missing public FK indexes", () => {
+  assert.match(foreignKeyIndexMigration, /c\.contype = 'f'/);
+  assert.match(foreignKeyIndexMigration, /CREATE INDEX IF NOT EXISTS/);
+  assert.match(foreignKeyIndexMigration, /indisvalid/);
+  assert.doesNotMatch(foreignKeyIndexMigration, /DROP INDEX/i);
+});
