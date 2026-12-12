@@ -1,4 +1,4 @@
-const CACHE_VERSION = "owj-v16-recovery";
+const CACHE_VERSION = "owj-v17-private-auth";
 const SHELL_CACHE = CACHE_VERSION + "-shell";
 const DATA_CACHE = CACHE_VERSION + "-weather";
 const SHELL_FILES = [
