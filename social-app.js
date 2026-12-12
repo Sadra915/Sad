@@ -1229,6 +1229,52 @@ function openNewDirectConversation() {
   });
 }
 
+function openNewGroupConversation() {
+  if (!requireAuth() || !requireBackend()) return;
+  openModal("ساخت گروه جدید", `
+    <form class="modal-form" id="newGroupForm">
+      <label>نام گروه<input name="title" required minlength="3" maxlength="60" placeholder="مثلاً گزارشگران آب‌وهوای بیرجند"></label>
+      <label>نام کاربری اعضا<input name="usernames" required placeholder="user_one, user_two"></label>
+      <div data-form-error class="form-error"></div>
+      <button class="modal-submit">ساخت گروه</button>
+      <small class="modal-hint">حداقل دو عضو دیگر وارد کن. اعضا با نام کاربری عمومی دعوت می‌شوند و فقط اعضای گروه می‌توانند پیام‌ها را ببینند.</small>
+    </form>`);
+  $("#newGroupForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = Object.fromEntries(new FormData(form));
+    const title = String(values.title || "").trim();
+    const usernames = [...new Set(String(values.usernames || "")
+      .split(/[،,\s]+/).map(value => value.trim().toLowerCase())
+      .filter(value => value && value !== profile?.username))];
+    if (title.length < 3 || title.length > 60) return showFormError(form, "نام گروه باید بین ۳ تا ۶۰ نویسه باشد.");
+    if (usernames.length < 2 || usernames.length > 20) return showFormError(form, "برای ساخت گروه، نام کاربری حداقل دو و حداکثر ۲۰ عضو را وارد کن.");
+    if (usernames.some(value => !/^[a-zA-Z0-9_]{3,24}$/.test(value))) return showFormError(form, "یکی از نام‌های کاربری معتبر نیست.");
+    const { data: members, error: membersError } = await supabase.from("profiles")
+      .select("id,username").in("username", usernames);
+    if (membersError || (members ?? []).length !== usernames.length) {
+      return showFormError(form, "همهٔ اعضا پیدا نشدند یا دسترسی به بعضی پروفایل‌ها خصوصی است.");
+    }
+    const { data: conversation, error: createError } = await supabase.from("conversations")
+      .insert({ conversation_type: "group", title, created_by: currentUser.id })
+      .select("id").single();
+    if (createError) return showFormError(form, createError.message);
+    const rows = [
+      { conversation_id: conversation.id, user_id: currentUser.id, role: "admin" },
+      ...(members ?? []).map(member => ({ conversation_id: conversation.id, user_id: member.id, role: "member" }))
+    ];
+    const { error: insertError } = await supabase.from("conversation_members").insert(rows);
+    if (insertError) {
+      await supabase.from("conversations").delete().eq("id", conversation.id);
+      return showFormError(form, insertError.message);
+    }
+    closeModal();
+    await loadDirectConversations();
+    await selectDirectConversation(conversation.id, title);
+    toast("گروه ساخته شد و اعضا اضافه شدند.");
+  });
+}
+
 async function selectDirectConversation(conversationId, title = "گفتگوی خصوصی") {
   activeDirectConversationId = conversationId;
   $("#activeDirectTitle").textContent = title;
@@ -1575,6 +1621,7 @@ function wireChatForm() {
   $("#roomsModeButton").addEventListener("click", () => switchChatMode("rooms"));
   $("#directModeButton").addEventListener("click", () => switchChatMode("direct"));
   $("#newDirectConversation").addEventListener("click", openNewDirectConversation);
+  $("#newGroupConversation").addEventListener("click", openNewGroupConversation);
   $("#directConversationInfo").addEventListener("click", () => {
     if (activeDirectConversationId) openModal("حریم خصوصی گفتگو", '<p class="modal-hint">این گفتگو فقط برای اعضای آن قابل دسترسی است. می‌توانی پیام را گزارش کنی یا گفتگو را ترک کنی.</p>');
   });
