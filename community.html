@@ -124,8 +124,17 @@
       <section id="view-explore" class="view">
         <div class="page-heading"><div><p class="eyebrow">پیشنهادهای محلی</p><h1>اکسپلور بیرجند</h1><p>گزارش‌ها، عکس‌ها و موضوعات پرگفتگو در شهر.</p></div></div>
         <div class="search-bar"><span>⌕</span><input id="exploreSearch" placeholder="جست‌وجوی گزارش، موضوع یا کاربر…"><button id="searchButton">جست‌وجو</button></div>
+        <div class="filter-tabs" id="exploreFilters" aria-label="فیلتر اکسپلور">
+          <button class="selected" data-explore-kind="all">همه</button>
+          <button data-explore-kind="general">عمومی</button>
+          <button data-explore-kind="rain">بارش</button>
+          <button data-explore-kind="dust">گردوغبار</button>
+          <button data-explore-kind="snow">برف</button>
+          <button data-explore-kind="storm">طوفان</button>
+        </div>
         <div class="explore-highlights" id="exploreHighlights"></div>
         <div id="exploreFeed" class="feed-list"></div>
+        <button id="loadMoreExplore" class="load-more" hidden>نمایش مطالب بیشتر</button>
       </section>
 
       <section id="view-rooms" class="view">
