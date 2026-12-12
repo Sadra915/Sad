@@ -157,7 +157,7 @@ async function loadDashboard() {
   if (extra) extra.innerHTML = `
     <div class="ad-row"><span>پیام‌های ثبت‌شده</span><b>${messages == null ? "—" : messages.toLocaleString("fa-IR")}</b></div>
     <div class="ad-row"><span>کمپین‌های فعال</span><b>${ads == null ? "—" : ads.toLocaleString("fa-IR")}</b></div>`;
-  await Promise.all([loadReportQueue(), loadRequests(), loadCampaigns(), loadModerationHistory(), loadWeatherVerificationQueue()]);
+  await Promise.all([loadReportQueue(), loadRequests(), loadCampaigns(), loadModerationHistory(), loadWeatherVerificationQueue(), loadWeatherAlertsAdmin()]);
 }
 
 function injectUserManagement() {
@@ -519,6 +519,75 @@ async function loadModerationHistory() {
     <div class="activity-row"><span class="activity-dot">✓</span><p>${escapeHtml(item.action)} · ${escapeHtml(item.reason)}<small>${escapeHtml(new Date(item.created_at).toLocaleString("fa-IR"))}</small></p></div>`).join("") || '<p class="footnote">هنوز اقدامی ثبت نشده است.</p>';
 }
 
+async function loadWeatherAlertsAdmin() {
+  const panel = $("#weatherAlertsAdminList");
+  if (!panel || !adminUser) return;
+  if (!requireRole(["owner","admin","moderator"])) {
+    panel.innerHTML = '<p class="footnote">برای مدیریت هشدارها دسترسی ناظر یا مدیر لازم است.</p>';
+    return;
+  }
+  const { data, error } = await supabase.from("weather_alerts")
+    .select("id,title,severity,alert_type,neighborhood,starts_at,ends_at,status")
+    .order("created_at", { ascending: false }).limit(25);
+  if (error) {
+    panel.innerHTML = '<p class="footnote">هشدارهای هواشناسی بارگذاری نشدند.</p>';
+    return;
+  }
+  const labels = {info:"اطلاعیه",watch:"پایش",warning:"هشدار",emergency:"اضطراری"};
+  panel.innerHTML = (data ?? []).map(item => `
+    <article class="queue-item">
+      <div class="thumb text">☁</div>
+      <div class="queue-info"><b>${escapeHtml(item.title)}</b><p>${escapeHtml(labels[item.severity] || item.severity)} · ${escapeHtml(item.alert_type)} · ${escapeHtml(item.neighborhood || "بیرجند")}</p><small>${escapeHtml(item.status)} · ${escapeHtml(new Date(item.starts_at).toLocaleString("fa-IR"))}</small></div>
+      <div class="actions">${item.status === "published" ? `<button class="reject" data-cancel-weather-alert="${escapeHtml(item.id)}">لغو هشدار</button>` : '<span class="footnote">بسته شده</span>'}</div>
+    </article>`).join("") || '<p class="footnote">هنوز هشداری ثبت نشده است.</p>';
+  $$("[data-cancel-weather-alert]", panel).forEach(button => button.addEventListener("click", () => cancelWeatherAlert(button.dataset.cancelWeatherAlert)));
+}
+async function cancelWeatherAlert(alertId) {
+  if (!requireRole(["owner","admin","moderator"])) return;
+  if (!confirm("این هشدار از دید عموم خارج شود؟")) return;
+  const { error } = await supabase.from("weather_alerts")
+    .update({ status: "cancelled", updated_at: new Date().toISOString() }).eq("id", alertId);
+  if (error) return notice(error.message, true);
+  notice("هشدار لغو شد.");
+  await loadWeatherAlertsAdmin();
+}
+function openNewWeatherAlert() {
+  if (!requireRole(["owner","admin","moderator"])) return;
+  showModal("انتشار هشدار هواشناسی", `
+    <form id="newWeatherAlertForm" style="display:grid;gap:9px;font:10px Vazirmatn">
+      <label>عنوان هشدار<input name="title" required minlength="5" maxlength="140" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"></label>
+      <label>متن هشدار<textarea name="body" required minlength="10" maxlength="3000" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"></textarea></label>
+      <label>نوع هشدار<select name="alert_type" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"><option value="rain">بارش</option><option value="snow">برف</option><option value="dust">گردوغبار</option><option value="wind">باد شدید</option><option value="heat">گرما</option><option value="cold">سرما</option><option value="storm">طوفان</option><option value="flood">سیلاب</option><option value="road">وضعیت جاده</option><option value="general">عمومی</option></select></label>
+      <label>شدت<select name="severity" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"><option value="info">اطلاعیه</option><option value="watch">پایش</option><option value="warning">هشدار</option><option value="emergency">اضطراری</option></select></label>
+      <label>محله (اختیاری)<input name="neighborhood" maxlength="80" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"></label>
+      <label>پایان اعتبار (اختیاری)<input name="ends_at" type="datetime-local" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"></label>
+      <button class="modal-submit">انتشار هشدار</button>
+    </form>`);
+  $("#newWeatherAlertForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const values = Object.fromEntries(new FormData(event.currentTarget));
+    const endsAt = values.ends_at ? new Date(values.ends_at).toISOString() : null;
+    if (endsAt && new Date(endsAt) <= new Date()) return notice("زمان پایان باید در آینده باشد.", true);
+    const { error } = await supabase.from("weather_alerts").insert({
+      created_by: adminUser.id,
+      title: String(values.title).trim(),
+      body: String(values.body).trim(),
+      alert_type: values.alert_type,
+      severity: values.severity,
+      city: "بیرجند",
+      neighborhood: String(values.neighborhood || "").trim() || null,
+      starts_at: new Date().toISOString(),
+      ends_at: endsAt,
+      status: "published",
+      source_label: "مدیریت اوج"
+    });
+    if (error) return notice(error.message, true);
+    closeModal();
+    notice("هشدار هواشناسی منتشر شد.");
+    await loadWeatherAlertsAdmin();
+  });
+}
+
 function injectLivePanels() {
   if (!$("#requestQueue")) $("#requests .panel")?.insertAdjacentHTML("beforeend", '<div id="requestQueue"></div>');
   if (!$("#campaignQueue")) {
@@ -542,6 +611,14 @@ function injectLivePanels() {
     panel.className = "section panel";
     panel.innerHTML = '<div class="section-title"><h2>اعتبارسنجی گزارش‌های هواشناسی</h2><small>پست‌ها عمومی‌اند؛ تأیید برای نشان‌ها و اعتبار علمی است</small></div><div id="weatherVerificationList"></div>';
     $("#content")?.insertAdjacentElement("afterend", panel);
+  }
+  if (!$("#weatherAlertsAdmin")) {
+    const panel = document.createElement("section");
+    panel.id = "weatherAlertsAdmin";
+    panel.className = "section panel";
+    panel.innerHTML = '<div class="section-title"><h2>مدیریت هشدارهای هواشناسی</h2><button class="back" id="newWeatherAlert">انتشار هشدار جدید</button></div><div id="weatherAlertsAdminList"></div>';
+    $("#weatherVerificationQueue")?.insertAdjacentElement("afterend", panel);
+    $("#newWeatherAlert")?.addEventListener("click", openNewWeatherAlert);
   }
   const reportPanel = $("#content .panel");
   if (reportPanel) {
