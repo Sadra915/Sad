@@ -36,12 +36,12 @@ test("username login treats underscores literally instead of ILIKE wildcards", (
   assert.doesNotMatch(usernameLogin, /\.ilike\("username", username\)/);
 });
 
-const adminFunctionMigration = await readFile(new URL("../supabase/migrations/20261212181156_secure_admin_check_function_execution.sql", import.meta.url), "utf8");
+const privateAdminMigration = await readFile(new URL("../supabase/migrations/20261212181352_use_private_admin_predicate_in_rls.sql", import.meta.url), "utf8");
 
-test("admin predicate function is executable only by authenticated users", () => {
-  assert.match(adminFunctionMigration, /SET search_path = ''/i);
-  assert.match(adminFunctionMigration, /REVOKE EXECUTE ON FUNCTION public\.is_owj_admin\(\) FROM PUBLIC, anon/i);
-  assert.match(adminFunctionMigration, /GRANT EXECUTE ON FUNCTION public\.is_owj_admin\(\) TO authenticated/i);
+test("RLS uses the hardened private admin predicate, not a public SECURITY DEFINER RPC", () => {
+  assert.match(privateAdminMigration, /USING \(private\.is_admin\(\)\)/);
+  assert.match(privateAdminMigration, /WITH CHECK \(private\.is_admin\(\)\)/);
+  assert.match(privateAdminMigration, /DROP FUNCTION public\.is_owj_admin\(\)/);
 });
 
 const profileMigration = await readFile(new URL("../supabase/migrations/20261212181301_hide_profile_contact_verification_flag.sql", import.meta.url), "utf8");
