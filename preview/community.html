@@ -106,13 +106,29 @@
 
       <section id="view-rooms" class="view">
         <div class="page-heading"><div><p class="eyebrow">ارتباط زنده</p><h1>اتاق‌های گفتگو</h1><p>گفتگوهای عمومی بدون تأیید پیش از انتشار؛ گزارش و رسیدگی پس از مشاهده.</p></div></div>
-        <div class="rooms-layout">
+        <div class="chat-mode-switch">
+          <button id="roomsModeButton" class="selected">اتاق‌های عمومی</button>
+          <button id="directModeButton">پیام‌های خصوصی</button>
+        </div>
+        <div id="publicRoomsView" class="rooms-layout">
           <aside class="rooms-list-panel"><h3>اتاق‌های بیرجند</h3><div id="roomsList" class="rooms-list"><div class="inline-empty">در حال بارگذاری اتاق‌ها…</div></div></aside>
           <section class="chat-panel">
             <header class="chat-header"><span class="room-icon">ب</span><div><b id="activeRoomTitle">یک اتاق را انتخاب کن</b><small id="activeRoomDescription">گفتگوی عمومی جامعهٔ اوج</small></div><button class="icon-button" id="roomInfo" title="اطلاعات اتاق">ⓘ</button></header>
             <div id="chatMessages" class="chat-messages"><div class="inline-empty">برای شروع، یکی از اتاق‌ها را انتخاب کن.</div></div>
             <form id="chatForm" class="chat-form"><label class="file-button" title="ارسال تصویر"><input id="chatImage" type="file" accept="image/*,video/*" hidden>＋</label><input id="chatText" maxlength="1200" placeholder="پیامت را بنویس…" autocomplete="off"><button type="submit" id="sendChatButton">ارسال</button></form>
             <small class="chat-hint">پیام عمومی فوری نمایش داده می‌شود. از دکمهٔ گزارش برای اطلاع‌دادن تخلف استفاده کن.</small>
+          </section>
+        </div>
+        <div id="directMessagesView" class="rooms-layout direct-messages-layout" hidden>
+          <aside class="rooms-list-panel">
+            <div class="dm-list-heading"><h3>گفتگوهای خصوصی</h3><button id="newDirectConversation" class="text-button">＋ گفتگوی جدید</button></div>
+            <div id="directConversationsList" class="rooms-list"><div class="inline-empty">برای دیدن پیام‌های خصوصی وارد حساب شو.</div></div>
+          </aside>
+          <section class="chat-panel">
+            <header class="chat-header"><span class="room-icon">✉</span><div><b id="activeDirectTitle">پیام خصوصی</b><small id="activeDirectDescription">گفتگوی یک‌به‌یک</small></div><button id="directConversationInfo" class="icon-button" title="اطلاعات">ⓘ</button></header>
+            <div id="directMessages" class="chat-messages"><div class="inline-empty">یک گفتگو انتخاب کن یا گفتگوی جدید بساز.</div></div>
+            <form id="directMessageForm" class="chat-form"><label class="file-button" title="ارسال تصویر"><input id="directMessageFile" type="file" accept="image/*,video/*" hidden>＋</label><input id="directMessageText" maxlength="4000" placeholder="پیام خصوصی بنویس…" autocomplete="off"><button type="submit" id="sendDirectMessageButton">ارسال</button></form>
+            <small class="chat-hint">پیام‌ها فقط برای اعضای گفتگو قابل دسترسی‌اند. برای محتوای نامناسب گزارش ثبت کن.</small>
           </section>
         </div>
       </section>
