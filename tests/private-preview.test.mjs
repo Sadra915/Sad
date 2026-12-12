@@ -37,7 +37,7 @@ test("private login explains ambiguous credentials and protects confirmation res
 });
 test("private login page bypasses stale service-worker cache", async () => {
   const worker = await readFile(new URL("../service-worker.js", import.meta.url), "utf8");
-  assert.match(worker, /owj-v20-private-login/);
+  assert.match(worker, /owj-v21-offline-modules-security/);
   assert.match(worker, /private-preview/);
   assert.ok(worker.includes('fetch(request, { cache: "no-store" })'));
 });

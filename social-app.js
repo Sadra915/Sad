@@ -351,7 +351,7 @@ function renderAuthForm(mode) {
       <label>ایمیل<input name="email" type="email" required autocomplete="email" placeholder="name@example.com"></label>
       <label>رمز عبور<input name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="حداقل ۸ نویسه"></label>
       <button class="modal-submit" type="submit">ساخت حساب و ورود</button>
-      <small class="modal-hint">تأیید ایمیل برای ورود عادی اجباری نیست. لطفاً ایمیلی وارد کن که به آن دسترسی داری؛ بازیابی رمز به ایمیل وابسته است.</small>
+      <small class="modal-hint">اگر تأیید ایمیل در تنظیمات پروژه فعال باشد، لینک تأیید برایت ارسال می‌شود. از ایمیلی استفاده کن که به آن دسترسی داری.</small>
     </form>` : `
     <form class="modal-form" id="authForm">
       <div class="auth-method"><label><input type="radio" name="login_method" value="email" checked> ایمیل</label><label><input type="radio" name="login_method" value="username"> نام کاربری</label></div>
@@ -359,7 +359,7 @@ function renderAuthForm(mode) {
       <label>رمز عبور<input name="password" type="password" required autocomplete="current-password"></label>
       <button class="modal-submit" type="submit">ورود به اوج</button>
       <button type="button" class="text-button" id="forgotPassword">بازیابی رمز عبور</button>
-      <small class="modal-hint">ورود معمولی بدون نیاز به تأیید ایمیل طراحی شده است.</small>
+      <small class="modal-hint">اگر تأیید ایمیل در تنظیمات پروژه فعال باشد، ابتدا ایمیلت را تأیید کن.</small>
     </form>`;
   if (mode === "login") {
     $$('input[name="login_method"]', host).forEach(radio => radio.addEventListener("change", () => {
@@ -484,7 +484,7 @@ async function afterLogin() {
 }
 async function loadMyProfile() {
   if (!currentUser) return null;
-  const { data, error } = await supabase.from("profiles").select("*").eq("id", currentUser.id).maybeSingle();
+  const { data, error } = await supabase.from("profiles").select("id,username,display_name,bio,avatar_path,blue_tick,premium_tick,admin_tick,active_user,reputation,created_at,updated_at,profile_cover_path,avatar_preset_slug,avatar_frame_slug,profile_theme_slug,chat_theme_slug,message_effect_slug,is_private,premium_expires_at").eq("id", currentUser.id).maybeSingle();
   if (error) {
     console.error(error);
     profile = null;
