@@ -154,7 +154,7 @@ Deno.serve(async (req: Request) => {
       return json(400, { error: "شناسهٔ گزارش معتبر نیست." });
     }
     if ((action === "hide_content" || action === "remove_content") &&
-        (!validUuid(targetId) || !["post", "comment", "story", "chat_message", "direct_message", "advertisement"].includes(targetType))) {
+        (!validUuid(targetId) || !["post", "comment", "story", "chat_message", "direct_message", "advertisement", "profile"].includes(targetType))) {
       return json(400, { error: "شناسه یا نوع محتوا معتبر نیست." });
     }
     if (targetType === "advertisement" && !isAdsManager) {
@@ -305,7 +305,7 @@ Deno.serve(async (req: Request) => {
     const { error: auditError } = await admin.from("moderation_actions").insert({
       actor_id: callerData.user.id,
       target_user_id: targetUserId,
-      target_type: targetType === "chat_message" ? "room_message" : targetType,
+      target_type: targetType === "chat_message" ? "room_message" : targetType === "advertisement" ? "ad" : targetType,
       target_id: targetId ?? targetUserId,
       action,
       reason,
