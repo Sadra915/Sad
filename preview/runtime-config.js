@@ -1,9 +1,7 @@
-// Runtime configuration for the isolated Owj preview.
-// Fill these values ONLY with the dedicated Supabase staging project's URL and publishable key.
-// Never place a Supabase secret/service-role key in this file.
+// Public browser configuration. Never put service-role/secret keys in this file.
 window.OWJ_CONFIG = Object.freeze({
-  supabaseUrl: "",
-  publishableKey: "",
+  supabaseUrl: "https://cjukubapascypcwplknx.supabase.co",
+  publishableKey: "sb_publishable_LDDCxsFKUgqP6qgTTf4Npw_FjgKCgmB",
   city: "بیرجند",
-  allowDemoFallback: true
+  allowDemoFallback: false
 });
