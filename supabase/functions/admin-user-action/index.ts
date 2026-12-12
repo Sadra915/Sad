@@ -126,7 +126,7 @@ Deno.serve(async (req: Request) => {
         expires_at: expiresAt,
       });
       if (error) throw error;
-      actionMetadata = { scope: restrictionScopes[action], expires_at: expiresAt };
+      actionMetadata = { ...actionMetadata, scope: restrictionScopes[action], expires_at: expiresAt };
     } else if (action === "restore") {
       const { error } = await admin.from("user_restrictions")
         .update({ revoked_at: now, revoked_by: callerData.user.id, revoke_reason: reason })
