@@ -16,6 +16,8 @@ let currentKind = "all";
 let feedOffset = 0;
 let exploreOffset = 0;
 let exploreKind = "all";
+let exploreRequestVersion = 0;
+let exploreReloadPending = false;
 const loadingFeedViews = new Set();
 let activeView = "feed";
 const viewScrollPositions = new Map();
@@ -753,6 +755,8 @@ async function loadFeedPage(append = false, overrideKind = null, containerId = "
   const isExplore = containerId === "exploreFeed";
   const kind = overrideKind ?? currentKind;
   const offset = isExplore ? exploreOffset : feedOffset;
+  const requestVersion = isExplore ? exploreRequestVersion : 0;
+  const exploreTerm = isExplore ? $("#exploreSearch").value.trim() : "";
   const container = $("#" + containerId);
   if (!container) return;
   if (!append) container.innerHTML = '<div class="loading-line">در حال دریافت گزارش‌ها…</div>';
@@ -763,12 +767,15 @@ async function loadFeedPage(append = false, overrideKind = null, containerId = "
     .range(append ? offset : 0, (append ? offset : 0) + PAGE_SIZE - 1);
   if (isExplore) {
     query = query.eq("visibility", "public");
-    const term = $("#exploreSearch").value.trim();
-    const safeTerm = term.replace(/[%,()]/g, " ").trim();
+    const safeTerm = exploreTerm.replace(/[%,()]/g, " ").trim();
     if (safeTerm) query = query.or(`title.ilike.%${safeTerm}%,body.ilike.%${safeTerm}%`);
   }
   if (kind && kind !== "all") query = query.eq("kind", kind);
   const { data, error } = await query;
+  if (isExplore && requestVersion !== exploreRequestVersion) {
+    exploreReloadPending = true;
+    return;
+  }
   if (error) {
     container.innerHTML = `<div class="inline-empty">دریافت گزارش‌ها ناموفق بود: ${esc(error.message)}</div>`;
     return;
@@ -865,6 +872,10 @@ async function loadFeed(append = false, overrideKind = null, containerId = "feed
     return await loadFeedPage(append, overrideKind, containerId);
   } finally {
     loadingFeedViews.delete(containerId);
+    if (containerId === "exploreFeed" && exploreReloadPending) {
+      exploreReloadPending = false;
+      queueMicrotask(() => loadExplore());
+    }
   }
 }
 function renderPoll(poll) {
@@ -1765,6 +1776,7 @@ async function loadExplore() {
     $("#exploreFeed").innerHTML = '<div class="inline-empty">برای جست‌وجوی واقعی، اتصال دیتابیس اوج را بررسی کن.</div>';
     return;
   }
+  exploreRequestVersion += 1;
   exploreOffset = 0;
   await loadFeed(false, exploreKind, "exploreFeed");
 }
