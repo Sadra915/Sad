@@ -19,16 +19,14 @@ create table if not exists public.admin_users (
  granted_at timestamptz not null default now(),
  granted_by uuid references auth.users(id)
 );
-create or replace function public.is_owj_admin() returns boolean language sql stable security definer set search_path=public as $$
- select exists(select 1 from public.admin_users where user_id=auth.uid());
-$$;
+create or replace function public.is_owj_admin() returns boolean language sql stable security definer set search_path=public as 'select exists(select 1 from public.admin_users where user_id=auth.uid())';
 revoke all on function public.is_owj_admin() from public;
 grant execute on function public.is_owj_admin() to authenticated;
-create or replace function public.handle_new_owj_user() returns trigger language plpgsql security definer set search_path=public as $$
+create or replace function public.handle_new_owj_user() returns trigger language plpgsql security definer set search_path=public as '
 begin
- insert into public.profiles(id,display_name) values(new.id,coalesce(nullif(new.raw_user_meta_data->>'display_name',''),'کاربر اوج')) on conflict(id) do nothing;
+ insert into public.profiles(id,display_name) values(new.id,coalesce(nullif(new.raw_user_meta_data->>''display_name'',''''),''کاربر اوج'')) on conflict(id) do nothing;
  return new;
-end;$$;
+end;';
 drop trigger if exists on_owj_auth_user_created on auth.users;
 create trigger on_owj_auth_user_created after insert on auth.users for each row execute procedure public.handle_new_owj_user();
 create table if not exists public.posts (
@@ -132,7 +130,7 @@ alter table public.moderation_audit enable row level security;
 create policy "profiles public read" on public.profiles for select to anon,authenticated using(true);
 create policy "profile owner update safe fields" on public.profiles for update to authenticated using(id=auth.uid()) with check(id=auth.uid());
 create policy "profiles admin update" on public.profiles for update to authenticated using(public.is_owj_admin()) with check(public.is_owj_admin());
-create or replace function public.guard_profile_privileges() returns trigger language plpgsql security definer set search_path=public as $
+create or replace function public.guard_profile_privileges() returns trigger language plpgsql security definer set search_path=public as '
 begin
  if not public.is_owj_admin() and (
    new.blue_tick is distinct from old.blue_tick or
@@ -140,9 +138,9 @@ begin
    new.admin_tick is distinct from old.admin_tick or
    new.active_user is distinct from old.active_user or
    new.reputation is distinct from old.reputation
- ) then raise exception 'Privileged profile fields can only be changed by an administrator'; end if;
+ ) then raise exception ''Privileged profile fields can only be changed by an administrator''; end if;
  return new;
-end;$owj$;
+end;';
 drop trigger if exists guard_profile_privileges_trigger on public.profiles;
 create trigger guard_profile_privileges_trigger before update on public.profiles for each row execute function public.guard_profile_privileges();
 create policy "admins read admin list" on public.admin_users for select to authenticated using(public.is_owj_admin());
