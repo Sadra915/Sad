@@ -23,10 +23,12 @@ Deno.serve(async (req: Request) => {
     if (!authorization?.startsWith("Bearer ")) return json(401, { error: "ورود مدیر لازم است." });
 
     const url = Deno.env.get("SUPABASE_URL");
-    const keys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}");
-    const publishableKeys = JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") ?? "{}");
-    const secretKey = keys.default;
-    const publishableKey = publishableKeys.default;
+    const secretKey = Deno.env.get("SUPABASE_SECRET_KEYS")
+      ? JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}").default
+      : Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const publishableKey = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS")
+      ? JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") ?? "{}").default
+      : Deno.env.get("SUPABASE_ANON_KEY");
     if (!url || !secretKey || !publishableKey) return json(500, { error: "Server is not configured" });
 
     const callerClient = createClient(url, publishableKey, {
