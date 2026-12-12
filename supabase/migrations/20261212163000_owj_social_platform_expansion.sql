@@ -137,7 +137,10 @@ alter table public.posts
   add column if not exists edited_at timestamptz,
   add column if not exists deleted_at timestamptz,
   add column if not exists published_at timestamptz not null default now(),
-  add column if not exists location_label text;
+  add column if not exists location_label text,
+  add column if not exists weather_verified boolean not null default false,
+  add column if not exists weather_verified_by uuid references auth.users(id),
+  add column if not exists weather_verified_at timestamptz;
 
 alter table public.posts drop constraint if exists posts_title_check;
 alter table public.posts add constraint posts_title_check
@@ -433,7 +436,7 @@ create table if not exists public.moderation_actions (
     'restore','hide_content','remove_content','remove_badge','revoke_tick',
     'grant_premium','revoke_premium','grant_blue_tick','revoke_blue_tick',
     'grant_admin_tick','revoke_admin_tick','grant_active_user','revoke_active_user',
-    'grant_badge','revoke_badge','resolve_report'
+    'grant_badge','revoke_badge','resolve_report','verify_weather_post','unverify_weather_post'
   )),
   reason text not null check (char_length(reason) between 5 and 1000),
   expires_at timestamptz,
@@ -690,6 +693,9 @@ begin
         new.moderated_by := null;
         new.moderated_at := null;
         new.view_count := 0;
+        new.weather_verified := false;
+        new.weather_verified_by := null;
+        new.weather_verified_at := null;
         new.created_at := now();
         new.published_at := now();
       elsif tg_table_name = 'comments' then
@@ -718,7 +724,10 @@ begin
         or new.moderated_at is distinct from old.moderated_at
         or new.created_at is distinct from old.created_at
         or new.published_at is distinct from old.published_at
-        or new.view_count is distinct from old.view_count then
+        or new.view_count is distinct from old.view_count
+        or new.weather_verified is distinct from old.weather_verified
+        or new.weather_verified_by is distinct from old.weather_verified_by
+        or new.weather_verified_at is distinct from old.weather_verified_at then
         raise exception 'Only moderators may change post ownership or moderation fields';
       end if;
     elsif tg_table_name = 'comments' then
@@ -760,6 +769,71 @@ drop trigger if exists chat_messages_guard_social_content on public.chat_message
 create trigger chat_messages_guard_social_content
 before insert or update on public.chat_messages
 for each row execute function private.guard_social_content();
+
+-- Weather badges reward moderator-verified reports; content remains public immediately.
+create or replace function private.award_weather_report_badges()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  total_verified integer;
+  rain_verified integer;
+  dust_verified integer;
+  snow_verified integer;
+begin
+  if new.weather_verified is distinct from true or new.deleted_at is not null then
+    return new;
+  end if;
+  if tg_op = 'UPDATE' and old.weather_verified is true then
+    return new;
+  end if;
+
+  select
+    count(*) filter (where weather_verified = true and deleted_at is null),
+    count(*) filter (where weather_verified = true and deleted_at is null and kind = 'rain'),
+    count(*) filter (where weather_verified = true and deleted_at is null and kind = 'dust'),
+    count(*) filter (where weather_verified = true and deleted_at is null and kind = 'snow')
+  into total_verified, rain_verified, dust_verified, snow_verified
+  from public.posts
+  where author_id = new.author_id;
+
+  if total_verified >= 10 then
+    insert into public.user_badges(user_id, badge_id, awarded_by)
+    values(new.author_id, 'sky_eye', new.weather_verified_by)
+    on conflict (user_id, badge_id) do nothing;
+  end if;
+  if total_verified >= 50 then
+    insert into public.user_badges(user_id, badge_id, awarded_by)
+    values(new.author_id, 'gold_reporter', new.weather_verified_by)
+    on conflict (user_id, badge_id) do nothing;
+  end if;
+  if rain_verified >= 5 then
+    insert into public.user_badges(user_id, badge_id, awarded_by)
+    values(new.author_id, 'rain_watcher', new.weather_verified_by)
+    on conflict (user_id, badge_id) do nothing;
+  end if;
+  if dust_verified >= 10 then
+    insert into public.user_badges(user_id, badge_id, awarded_by)
+    values(new.author_id, 'desert_guard', new.weather_verified_by)
+    on conflict (user_id, badge_id) do nothing;
+  end if;
+  if snow_verified >= 5 then
+    insert into public.user_badges(user_id, badge_id, awarded_by)
+    values(new.author_id, 'snow_hunter', new.weather_verified_by)
+    on conflict (user_id, badge_id) do nothing;
+  end if;
+
+  return new;
+end;
+$$;
+revoke all on function private.award_weather_report_badges() from public, anon, authenticated;
+
+drop trigger if exists award_weather_report_badges on public.posts;
+create trigger award_weather_report_badges
+after insert or update of weather_verified on public.posts
+for each row execute function private.award_weather_report_badges();
 
 create or replace function private.guard_direct_message()
 returns trigger
