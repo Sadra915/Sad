@@ -1,0 +1,60 @@
+/* OWJ Platform v2 — social layer. Requires Supabase project URL + anon key in config. */
+(()=>{'use strict';
+const cfg=window.OWJ_SUPABASE||{};
+const supabaseUrl=cfg.url||'';
+const anonKey=cfg.anonKey||'';
+let client=null,user=null,activeTab='latest';
+const $=s=>document.querySelector(s);
+const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast=m=>{let n=document.querySelector('.owj-toast');if(!n){n=document.createElement('div');n.className='owj-toast';document.body.append(n)}n.textContent=m;clearTimeout(toast.t);toast.t=setTimeout(()=>n.remove(),3400)};
+const icons={cloud:'☁️',sun:'☀️',rain:'🌧️',snow:'❄️',dust:'🌫️',storm:'⛈️'};
+function mount(){
+ if($('#owjPlatform'))return;
+ const root=document.createElement('section');root.id='owjPlatform';root.className='owj-platform';
+ root.innerHTML=`
+ <div class="owj-section-head"><div><h2>🌐 جامعهٔ هواشناسی اوج</h2><p>گزارش‌های مردمی، تجربهٔ محلی و گفت‌وگوی شهروندان خراسان جنوبی</p></div><span class="owj-pill">نسخه اجتماعی ۲.۰</span></div>
+ <div class="owj-social-grid">
+  <div class="owj-panel">
+   <div class="owj-section-head"><div><h2>اکسپلور اوج</h2><p>محتوای تأییدشدهٔ جامعه</p></div><button id="owjNewPost" class="owj-btn-primary">＋ گزارش جدید</button></div>
+   <div class="owj-tabs"><button class="owj-tab active" data-tab="latest">تازه‌ترین</button><button class="owj-tab" data-tab="rain">بارش</button><button class="owj-tab" data-tab="dust">گردوغبار</button><button class="owj-tab" data-tab="snow">برف</button></div>
+   <div id="owjFeed" class="owj-feed"><div class="owj-empty">برای نمایش محتوای جامعه، اتصال امن Supabase را در تنظیمات پروژه وارد کنید.</div></div>
+  </div>
+  <aside class="owj-panel">
+   <div class="owj-section-head"><div><h2>حساب کاربری</h2><p>پروفایل، اعتبار و درخواست‌ها</p></div></div>
+   <div id="owjAccount"><p class="owj-muted">برای ثبت گزارش، لایک و گفتگو وارد حساب خود شوید.</p><div class="owj-form"><input id="owjEmail" class="owj-input" type="email" placeholder="ایمیل"><input id="owjPassword" class="owj-input" type="password" placeholder="رمز عبور"><button id="owjSignIn" class="owj-btn-primary">ورود</button><button id="owjSignUp" class="owj-action">ساخت حساب جدید</button></div></div>
+   <hr style="border-color:#8ccfff18;margin:18px 0">
+   <h3 style="margin-bottom:10px">🏅 نشان‌های اوج</h3><div class="owj-badge-grid"><div class="owj-achievement"><b>🌦️</b><span>چشم آسمان</span></div><div class="owj-achievement"><b>🌧️</b><span>دیده‌بان باران</span></div><div class="owj-achievement"><b>🏜️</b><span>نگهبان کویر</span></div></div>
+   <hr style="border-color:#8ccfff18;margin:18px 0">
+   <h3 style="margin-bottom:10px">درخواست نشان و عضویت</h3><p class="owj-muted">درخواست تیک آبی، پرمیوم یا ارتقای سطح کاربری پس از بررسی مدیر اعمال می‌شود.</p><button id="owjRequest" class="owj-action" style="margin-top:10px">ثبت درخواست</button>
+  </aside>
+ </div>
+ <div class="owj-section-head"><div><h2>💬 گفت‌وگوی شهرها</h2><p>اتاق‌های گفتگو؛ پیام‌ها تا تأیید مدیر عمومی نمی‌شوند.</p></div></div>
+ <div class="owj-panel"><div class="owj-chat-list" id="owjChat"><div class="owj-empty">اتاق‌های شهرها پس از اتصال حساب و تأیید عضویت نمایش داده می‌شوند.</div></div><p class="owj-muted" style="margin-top:10px">برای حفظ امنیت و جلوگیری از انتشار محتوای نامناسب، پیام‌ها در صف بررسی قرار می‌گیرند.</p></div>
+ <dialog id="owjPostDialog" style="width:min(560px,calc(100% - 24px));border:1px solid #4dbfff55;border-radius:18px;background:#081a30;color:#eaf7ff;padding:20px">
+ <form id="owjPostForm" class="owj-form"><h2>ارسال گزارش به اوج</h2><input class="owj-input" name="title" maxlength="100" placeholder="عنوان گزارش" required><select name="kind" class="owj-input"><option value="general">گزارش عمومی</option><option value="rain">بارش</option><option value="dust">گردوغبار</option><option value="snow">برف</option><option value="storm">طوفان</option></select><select name="city" class="owj-input"><option>بیرجند</option><option>قائن</option><option>فردوس</option><option>طبس</option><option>نهبندان</option><option>سربیشه</option><option>بشرویه</option><option>خوسف</option><option>سرایان</option><option>زیرکوه</option></select><textarea name="body" class="owj-input" rows="4" maxlength="1500" placeholder="شرح وضعیت محل..." required></textarea><input name="media" class="owj-input" type="file" accept="image/jpeg,image/png,image/webp" aria-label="تصویر گزارش (اختیاری)"><p class="owj-muted">فقط تصویر مجاز است؛ حداکثر 8MB. تصویر و متن پس از ثبت تا تأیید مدیر خصوصی می‌مانند.</p><div style="display:flex;gap:8px"><button class="owj-btn-primary" type="submit">ارسال برای بررسی</button><button class="owj-action" type="button" id="owjCancelPost">انصراف</button></div></form></dialog>
+ <dialog id="owjRequestDialog" style="width:min(500px,calc(100% - 24px));border:1px solid #4dbfff55;border-radius:18px;background:#081a30;color:#eaf7ff;padding:20px"><form id="owjRequestForm" class="owj-form"><h2>درخواست بررسی حساب</h2><select name="request_type" class="owj-input"><option value="blue_tick">درخواست تیک آبی</option><option value="premium">درخواست پرمیوم</option><option value="active_user">درخواست کاربر فعال</option><option value="admin_review">درخواست بررسی ویژه</option></select><textarea name="reason" class="owj-input" rows="4" maxlength="1000" placeholder="دلیل درخواست و توضیحات..." required></textarea><div style="display:flex;gap:8px"><button class="owj-btn-primary">ارسال درخواست</button><button type="button" id="owjCancelRequest" class="owj-action">انصراف</button></div></form></dialog>`;
+ const main=$('#mainScrollArea')||document.querySelector('main')||document.body;main.append(root);
+ $('#owjNewPost').onclick=()=>openDialog('owjPostDialog');
+ $('#owjCancelPost').onclick=()=>$('#owjPostDialog').close();
+ $('#owjRequest').onclick=()=>openDialog('owjRequestDialog');
+ $('#owjCancelRequest').onclick=()=>$('#owjRequestDialog').close();
+ $('#owjSignIn').onclick=()=>auth('signIn');$('#owjSignUp').onclick=()=>auth('signUp');
+ $('#owjPostForm').onsubmit=submitPost;$('#owjRequestForm').onsubmit=submitRequest;
+ document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{activeTab=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));loadFeed()});
+}
+function openDialog(id){if(!client){toast('اتصال Supabase هنوز پیکربندی نشده است.');return}if(!user){toast('ابتدا وارد حساب کاربری شوید.');return}$('#'+id).showModal()}
+async function init(){
+ mount();
+ if(!supabaseUrl||!anonKey||!window.supabase?.createClient){if(window.supabase?.createClient===undefined)loadSdk();return}
+ client=window.supabase.createClient(supabaseUrl,anonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+ const {data}=await client.auth.getSession();user=data.session?.user||null;renderAccount();client.auth.onAuthStateChange((_e,s)=>{user=s?.user||null;renderAccount();loadFeed()});loadFeed();
+}
+function loadSdk(){const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';s.onload=()=>{if(supabaseUrl&&anonKey)init()};document.head.append(s)}
+async function auth(mode){if(!client){toast('مدیر سایت باید URL و کلید عمومی Supabase را تنظیم کند.');return}const email=$('#owjEmail').value.trim(),password=$('#owjPassword').value;if(!email||password.length<8){toast('ایمیل معتبر و رمز حداقل ۸ کاراکتری وارد کنید.');return}const r=mode==='signIn'?await client.auth.signInWithPassword({email,password}):await client.auth.signUp({email,password});if(r.error)toast(r.error.message);else toast(mode==='signUp'?'حساب ساخته شد؛ در صورت فعال بودن تأیید ایمیل، صندوق ورودی را بررسی کنید.':'ورود موفق بود')}
+function renderAccount(){const el=$('#owjAccount');if(!el)return;if(!user){el.innerHTML='<p class="owj-muted">برای ثبت گزارش، لایک و گفتگو وارد حساب خود شوید.</p><div class="owj-form"><input id="owjEmail" class="owj-input" type="email" placeholder="ایمیل"><input id="owjPassword" class="owj-input" type="password" placeholder="رمز عبور"><button id="owjSignIn" class="owj-btn-primary">ورود</button><button id="owjSignUp" class="owj-action">ساخت حساب جدید</button></div>';$('#owjSignIn').onclick=()=>auth('signIn');$('#owjSignUp').onclick=()=>auth('signUp');return}el.innerHTML='<div class="owj-post-meta"><div class="owj-avatar">'+safe((user.email||'U')[0].toUpperCase())+'</div><div><b>'+safe(user.email)+'</b><div class="owj-muted">عضو جامعهٔ اوج</div></div></div><button id="owjSignOut" class="owj-action" style="margin-top:12px">خروج از حساب</button>';$('#owjSignOut').onclick=async()=>{await client.auth.signOut();toast('از حساب خارج شدید')}}
+async function loadFeed(){const feed=$('#owjFeed');if(!feed)return;if(!client){feed.innerHTML='<div class="owj-empty">اتصال پایگاه داده برای نمایش پست‌های تأییدشده تنظیم نشده است.</div>';return}let q=client.from('posts').select('id,title,body,kind,city,created_at,profiles(display_name,username,blue_tick,premium_tick,admin_tick)').eq('status','approved').order('created_at',{ascending:false}).limit(30);if(activeTab!=='latest')q=q.eq('kind',activeTab);const {data,error}=await q;if(error){feed.innerHTML='<div class="owj-empty">دریافت پست‌ها ممکن نشد. تنظیمات دیتابیس را بررسی کنید.</div>';return}if(!data?.length){feed.innerHTML='<div class="owj-empty">هنوز گزارشی منتشر نشده است. اولین گزارش معتبر را ثبت کنید.</div>';return}feed.innerHTML=data.map(p=>'<article class="owj-post"><div class="owj-post-body"><div class="owj-post-meta"><div class="owj-avatar">'+safe((p.profiles?.display_name||p.profiles?.username||'ا')[0])+'</div><span>'+safe(p.profiles?.display_name||p.profiles?.username||'کاربر اوج')+'</span>'+(p.profiles?.blue_tick?'<span class="owj-badge">✓ آبی</span>':'')+(p.profiles?.admin_tick?'<span class="owj-badge">★ مدیر</span>':'')+(p.profiles?.premium_tick?'<span class="owj-badge">✦ پرمیوم</span>':'')+'</div><h3>'+safe(p.title)+'</h3><p>'+safe(p.body)+'</p><div class="owj-post-meta" style="margin-top:10px">'+safe(p.city)+' · '+new Date(p.created_at).toLocaleDateString('fa-IR')+'</div><div class="owj-actions"><button class="owj-action" data-like="'+p.id+'">♡ پسندیدن</button><span class="owj-muted">✓ تأیید مدیریت</span></div></div></article>').join('');feed.querySelectorAll('[data-like]').forEach(b=>b.onclick=()=>like(b.dataset.like,b))}
+async function like(id,btn){if(!user){toast('برای پسندیدن وارد شوید.');return}const {error}=await client.from('post_likes').upsert({post_id:id,user_id:user.id},{onConflict:'post_id,user_id',ignoreDuplicates:true});if(error)toast('ثبت پسندیدن انجام نشد.');else{btn.classList.add('liked');btn.textContent='♥ پسندیدید'}}
+async function submitPost(e){e.preventDefault();if(!user){toast('ابتدا وارد شوید.');return}const f=e.currentTarget,d=new FormData(f),file=d.get('media');let mediaPath=null;if(file?.size){if(file.size>8*1024*1024){toast('حجم تصویر باید کمتر از ۸ مگابایت باشد.');return}if(!['image/jpeg','image/png','image/webp'].includes(file.type)){toast('فقط JPG، PNG یا WebP مجاز است.');return}const name=user.id+'/'+crypto.randomUUID()+'.'+({ 'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[file.type]);const up=await client.storage.from('owj-media').upload(name,file,{contentType:file.type,upsert:false});if(up.error){toast('بارگذاری تصویر ناموفق بود.');return}mediaPath=name}const r=await client.from('posts').insert({author_id:user.id,title:d.get('title'),kind:d.get('kind'),city:d.get('city'),body:d.get('body'),media_path:mediaPath,status:'pending'});if(r.error)toast('ثبت گزارش ناموفق بود: '+r.error.message);else{f.reset();$('#owjPostDialog').close();toast('گزارش برای بررسی مدیر ارسال شد.')} }
+async function submitRequest(e){e.preventDefault();if(!user){toast('ابتدا وارد شوید.');return}const d=new FormData(e.currentTarget);const r=await client.from('account_requests').insert({user_id:user.id,request_type:d.get('request_type'),reason:d.get('reason')});if(r.error)toast('ثبت درخواست ناموفق بود.');else{e.currentTarget.reset();$('#owjRequestDialog').close();toast('درخواست برای بررسی مدیر ثبت شد.')}}
+document.addEventListener('DOMContentLoaded',init);
+})();

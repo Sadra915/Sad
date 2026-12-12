@@ -12,7 +12,7 @@
  * برای همیشه نشان می‌دهند.
  */
 
-const CACHE_VERSION = "owj-v13";
+const CACHE_VERSION = "owj-v14";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const DATA_CACHE = `${CACHE_VERSION}-data`;
 
@@ -21,6 +21,11 @@ const SHELL_FILES = [
   "./index.html",
   "./manifest.json",
   "./style-2.css",
+  "./platform.css",
+  "./platform.js",
+  "./owj-config.js",
+  "./admin/",
+  "./admin/index.html",
   "./config.js",
   "./weathercodes.js",
   "./state.js",
