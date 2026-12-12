@@ -1122,6 +1122,27 @@ drop trigger if exists follows_notify_user on public.user_follows;
 create trigger follows_notify_user after insert on public.user_follows
 for each row execute function private.notify_new_follow();
 
+-- Account bans also gate authenticated reads/writes while outstanding JWTs expire.
+-- Appeals, report status and restriction explanations remain accessible.
+do $
+declare
+  target_table text;
+  gated_tables text[] := array[
+    'profiles','posts','post_likes','comments','account_requests','badges','user_badges',
+    'chat_rooms','chat_messages','user_follows','user_blocks','post_saves','post_reactions',
+    'comment_reactions','stories','story_views','notifications','chat_room_members',
+    'chat_message_reactions','conversations','conversation_members','direct_messages',
+    'cosmetic_catalog','user_cosmetics','advertiser_applications','ad_campaigns','ad_events'
+  ];
+begin
+  foreach target_table in array gated_tables loop
+    execute format(
+      'create policy %I on public.%I as restrictive for all to authenticated using (not private.is_restricted((select auth.uid()), %L) or private.is_admin()) with check (not private.is_restricted((select auth.uid()), %L) or private.is_admin())',
+      'account restriction gate', target_table, 'account', 'account'
+    );
+  end loop;
+end $;
+
 -- Explicit Data API grants: RLS remains the row-level boundary for every exposed table.
 grant select on public.user_follows, public.post_reactions, public.comment_reactions,
   public.stories, public.cosmetic_catalog, public.ad_campaigns to anon;
