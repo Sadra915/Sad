@@ -24,7 +24,7 @@ const restrictionScopes: Record<string, string> = {
 
 const moderatorActions = new Set([
   "warn", "restrict_post", "restrict_comment", "restrict_chat",
-  "suspend", "ban", "restore", "hide_content", "remove_content",
+  "suspend", "ban", "restore", "hide_content", "remove_content", "resolve_report",
 ]);
 
 const administratorActions = new Set([
