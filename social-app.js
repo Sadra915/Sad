@@ -542,10 +542,6 @@ async function uploadMedia(file, folder) {
   if (!requireAuth() || !requireBackend()) throw new Error("ورود و اتصال لازم است.");
   if (!file) return null;
   const decision = getMediaDecision(file, isPremiumAccount());
-  const header = new Uint8Array(await file.slice(0, 16).arrayBuffer());
-  if (!hasValidMediaSignature(file.type, header)) {
-    throw new Error("ساختار واقعی فایل با نوع اعلام‌شده سازگار نیست.");
-  }
   let media = file;
   if (decision.compress) {
     try {
@@ -556,14 +552,29 @@ async function uploadMedia(file, folder) {
     }
   }
   if (media.size > decision.maxBytes) throw new Error("حجم فایل پس از پردازش از حد مجاز بیشتر است.");
-  const path = uploadPath(currentUser.id, folder, media);
-  const { error } = await supabase.storage.from("owj-media").upload(path, media, {
-    contentType: media.type,
-    cacheControl: "3600",
-    upsert: false,
-  });
-  if (error) throw error;
-  return { path, type: decision.kind, size: media.size, originalSize: file.size, preservedOriginal: decision.preserveOriginal };
+
+  const formData = new FormData();
+  formData.set("folder", folder);
+  formData.set("file", media, media.name || "upload");
+
+  const { data, error } = await supabase.functions.invoke("owj-media-upload", { body: formData });
+  if (error) {
+    let message = error.message || "آپلود امن رسانه انجام نشد.";
+    try {
+      const response = error.context;
+      if (response instanceof Response) {
+        const payload = await response.clone().json();
+        if (payload?.error) message = String(payload.error);
+      }
+    } catch {
+      // Keep the SDK error when the response body is not JSON.
+    }
+    throw new Error(message);
+  }
+  if (!data?.path || !["image", "video"].includes(data.type)) {
+    throw new Error("پاسخ سرور آپلود رسانه معتبر نیست.");
+  }
+  return { ...data, originalSize: file.size, preservedOriginal: decision.preserveOriginal };
 }
 
 function showFormError(form, message) {
