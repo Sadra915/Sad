@@ -1,6 +1,6 @@
 (() => {
   const $ = (selector, root = document) => root.querySelector(selector);
-  const city = { id: "birjand", name: "بیرجند", lat: 32.8663, lon: 59.2211 };
+  const city = { id: "qayen", name: "قائن", lat: 33.7267, lon: 59.1804 };
   const labels = {
     0: "آسمان صاف", 1: "عمدتاً صاف", 2: "نیمه‌ابری", 3: "ابری",
     45: "مه‌آلود", 48: "مه یخ‌زن", 51: "نم‌نم باران", 53: "بارش ریز",
