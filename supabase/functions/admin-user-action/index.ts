@@ -29,7 +29,7 @@ const moderatorActions = new Set([
 
 const administratorActions = new Set([
   "grant_premium", "revoke_premium", "grant_blue_tick", "revoke_blue_tick",
-  "grant_badge", "revoke_badge",
+  "grant_active_user", "revoke_active_user", "grant_badge", "revoke_badge",
 ]);
 
 function validUuid(value: unknown): value is string {
@@ -261,14 +261,16 @@ Deno.serve(async (req: Request) => {
       }
       actionMetadata = { premium_expires_at: premiumUntil, cosmetics_granted: isGrant };
     } else if (action === "grant_blue_tick" || action === "revoke_blue_tick" ||
-               action === "grant_admin_tick" || action === "revoke_admin_tick") {
+               action === "grant_admin_tick" || action === "revoke_admin_tick" ||
+               action === "grant_active_user" || action === "revoke_active_user") {
       if (action.includes("admin_tick")) {
         const { data: targetAdmin, error: targetAdminError } = await admin
           .from("admin_users").select("user_id").eq("user_id", targetUserId).maybeSingle();
         if (targetAdminError) throw targetAdminError;
         if (!targetAdmin) return json(400, { error: "نشان مدیر فقط برای اعضای واقعی تیم قابل اعطا است." });
       }
-      const field = action.includes("blue_tick") ? "blue_tick" : "admin_tick";
+      const field = action.includes("blue_tick") ? "blue_tick" :
+        action.includes("admin_tick") ? "admin_tick" : "active_user";
       const enabled = action.startsWith("grant_");
       const { error } = await admin.from("profiles")
         .update({ [field]: enabled }).eq("id", targetUserId);
