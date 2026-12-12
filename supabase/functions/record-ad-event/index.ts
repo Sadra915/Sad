@@ -96,7 +96,11 @@ Deno.serve(async (req: Request) => {
       idempotency_key: idempotencyKey,
     });
 
-    // A duplicate idempotency key is a successful no-op.
+    // A duplicate idempotency key and a concurrent daily-cap rejection are safe no-ops.
+    if (insertError?.code === "P0001" &&
+        String(insertError.message ?? "").includes("daily_impression_cap_reached")) {
+      return json(200, { recorded: false, reason: "daily_cap" });
+    }
     if (insertError && insertError.code !== "23505") {
       console.error("ad event insert failed", insertError);
       return json(500, { error: "Could not record event" });
