@@ -416,24 +416,22 @@ async function loadWeatherVerificationQueue() {
     panel.innerHTML = '<p class="footnote">برای اعتبارسنجی گزارش‌ها دسترسی ناظر یا مدیر لازم است.</p>';
     return;
   }
-  const { data, error } = await supabase.from("posts")
-    .select("id,author_id,title,body,kind,city,location_label,media_path,media_type,created_at")
-    .eq("status", "approved")
-    .eq("city", "بیرجند")
-    .eq("weather_verified", false)
-    .in("kind", ["rain","dust","snow","storm"])
-    .is("deleted_at", null)
-    .order("created_at", { ascending: false })
-    .limit(30);
-  if (error) {
+  const [postsResult, observationsResult] = await Promise.all([
+    supabase.from("posts")
+      .select("id,author_id,title,body,kind,city,location_label,media_path,media_type,created_at")
+      .eq("status", "approved").eq("city", "بیرجند").eq("weather_verified", false)
+      .in("kind", ["rain","dust","snow","storm"]).is("deleted_at", null)
+      .order("created_at", { ascending: false }).limit(25),
+    supabase.from("weather_observations")
+      .select("id,reporter_id,observation_type,description,city,neighborhood,observed_at,media_path,created_at")
+      .eq("status", "pending").eq("city", "بیرجند")
+      .order("created_at", { ascending: false }).limit(25),
+  ]);
+  if (postsResult.error || observationsResult.error) {
     panel.innerHTML = '<p class="footnote">صف اعتبارسنجی بارگذاری نشد.</p>';
     return;
   }
-  if (!data?.length) {
-    panel.innerHTML = '<p class="footnote">گزارش هواشناسیِ جدیدی برای اعتبارسنجی وجود ندارد.</p>';
-    return;
-  }
-  const rows = await Promise.all(data.map(async post => {
+  const postRows = await Promise.all((postsResult.data ?? []).map(async post => {
     let media = "";
     if (post.media_path) {
       const { data: signed } = await supabase.storage.from("owj-media").createSignedUrl(post.media_path, 900);
@@ -441,15 +439,52 @@ async function loadWeatherVerificationQueue() {
     }
     const label = ({rain:"بارش",dust:"گردوغبار",snow:"برف",storm:"باد و طوفان"})[post.kind] || post.kind;
     return `
-      <article class="queue-item" data-weather-post="${escapeHtml(post.id)}">
+      <article class="queue-item">
         <div class="thumb">${media ? `<img src="${escapeHtml(media)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:12px">` : "☁"}</div>
-        <div class="queue-info"><b>${escapeHtml(label)} · ${escapeHtml(post.title)}</b><p>${escapeHtml(post.body || "بدون توضیحات")} </p><small>${escapeHtml(post.location_label || "بیرجند")} · ${escapeHtml(new Date(post.created_at).toLocaleString("fa-IR"))}</small></div>
-        <div class="actions"><button class="approve" data-verify-weather="${escapeHtml(post.id)}" data-author-id="${escapeHtml(post.author_id)}">معتبر است</button></div>
+        <div class="queue-info"><b>${escapeHtml(label)} · ${escapeHtml(post.title)}</b><p>${escapeHtml(post.body || "بدون توضیحات")}</p><small>${escapeHtml(post.location_label || "بیرجند")} · ${escapeHtml(new Date(post.created_at).toLocaleString("fa-IR"))}</small></div>
+        <div class="actions"><button class="approve" data-verify-weather="${escapeHtml(post.id)}" data-author-id="${escapeHtml(post.author_id)}">تأیید پست</button></div>
       </article>`;
   }));
-  panel.innerHTML = rows.join("");
+  const observationRows = await Promise.all((observationsResult.data ?? []).map(async item => {
+    let media = "";
+    if (item.media_path) {
+      const { data: signed } = await supabase.storage.from("owj-media").createSignedUrl(item.media_path, 900);
+      media = signed?.signedUrl || "";
+    }
+    const label = ({rain:"بارش",snow:"برف",dust:"گردوغبار",wind:"باد",fog:"مه",heat:"گرما",cold:"سرما",storm:"توفان",hail:"تگرگ",other:"سایر"})[item.observation_type] || item.observation_type;
+    return `
+      <article class="queue-item">
+        <div class="thumb">${media ? `<img src="${escapeHtml(media)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:12px">` : "🌦️"}</div>
+        <div class="queue-info"><b>گزارش مردمی · ${escapeHtml(label)}</b><p>${escapeHtml(item.description)}</p><small>${escapeHtml(item.neighborhood || item.city)} · ${escapeHtml(new Date(item.observed_at).toLocaleString("fa-IR"))}</small></div>
+        <div class="actions"><button class="approve" data-review-observation="${escapeHtml(item.id)}" data-review-action="verify_weather_observation">تأیید</button><button class="back" data-review-observation="${escapeHtml(item.id)}" data-review-action="reject_weather_observation">رد گزارش</button></div>
+      </article>`;
+  }));
+  const rows = [...observationRows, ...postRows];
+  panel.innerHTML = rows.join("") || '<p class="footnote">گزارش هواشناسیِ جدیدی برای اعتبارسنجی وجود ندارد.</p>';
   $("[data-verify-weather]", panel).forEach(button => button.addEventListener("click", () =>
     verifyWeatherPost(button.dataset.verifyWeather, button.dataset.authorId)));
+  $("[data-review-observation]", panel).forEach(button => button.addEventListener("click", () =>
+    reviewWeatherObservation(button.dataset.reviewObservation, button.dataset.reviewAction)));
+}
+async function reviewWeatherObservation(observationId, action) {
+  if (!requireRole(["owner","admin","moderator"])) return;
+  const approved = action === "verify_weather_observation";
+  const reason = prompt(approved ? "دلیل تأیید گزارش:" : "دلیل رد گزارش:", approved
+    ? "گزارش از نظر محتوای هواشناسی بررسی شد." : "گزارش شواهد کافی برای تأیید ندارد.");
+  if (!reason || reason.trim().length < 5) return;
+  const { data, error } = await supabase.functions.invoke("admin-user-action", {
+    body: {
+      target_user_id: null,
+      target_type: "weather_observation",
+      target_id: observationId,
+      action,
+      reason: reason.trim(),
+    },
+  });
+  if (error || !data?.success) return notice(data?.error || "بررسی گزارش انجام نشد.", true);
+  notice(approved ? "گزارش مردمی تأیید شد." : "گزارش مردمی رد شد.");
+  await loadWeatherVerificationQueue();
+  await loadModerationHistory();
 }
 async function verifyWeatherPost(postId, authorId) {
   if (!requireRole(["owner","admin","moderator"])) return;
