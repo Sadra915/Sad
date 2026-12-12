@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const source=await readFile(new URL("../supabase/functions/owj-media-upload/index.ts",import.meta.url),"utf8");
-const migration=await readFile(new URL("../supabase/migrations/20261212174200_owj_secure_upload_pipeline.sql",import.meta.url),"utf8");
+const migration=await readFile(new URL("../supabase/migrations/20261212173810_owj_secure_upload_pipeline.sql",import.meta.url),"utf8");
 const frontend=await readFile(new URL("../social-app.js",import.meta.url),"utf8");
 
 test("browser media uploads call the secure Edge Function",()=>{
