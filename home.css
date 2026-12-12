@@ -50,3 +50,31 @@ body.dark .province-city-condition,body.dark .live-entry-card small,body.dark .c
 body.dark .live-entry-icon,body.dark .community-entry-symbol{background:#294b60;color:#b9dbe8}
 @media(max-width:1100px){.province-city-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:760px){.province-city-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.province-city-card{padding:10px}.live-entry-grid{grid-template-columns:1fr}.live-entry-card{flex-direction:row;align-items:center}.live-entry-card small{margin-right:auto}.community-entry-panel{align-items:flex-start;flex-wrap:wrap}.community-entry-button{margin-right:54px}.desktop-nav .nav-icon{width:16px;height:16px}}
+
+
+/* Dark theme completion: cards, weather panels, overlays and typography. */
+body.dark{--card:#1d394b;--card-soft:#203e51;--line:#2b4a5d;--ink:#e5eef4;--muted:#a6bbc7}
+body.dark .weather-hero{background:linear-gradient(135deg,#203f52,#1b3445 62%,#263d52);border-color:#315468;color:#e5eef4}
+body.dark .weather-hero h1,body.dark .weather-hero h2,body.dark .hero-copy h2,body.dark .temperature-line strong,body.dark .welcome-row h1{color:#eaf3f7}
+body.dark .hero-kicker,body.dark .hero-feels,body.dark .hero-bottom,body.dark .source-label{color:#acc0cb}
+body.dark .section-block,body.dark .forecast-block,body.dark .province-cities-section,body.dark .alert-section,body.dark .content-grid .side-card,body.dark .map-card,body.dark .badges-card{background:#1d394b;border-color:#2b4a5d;color:#e5eef4}
+body.dark .section-block h2,body.dark .section-heading h2,body.dark .side-card-heading h3,body.dark .section-subtitle{color:#e1edf3}
+body.dark .section-subtitle,body.dark .quick-action small,body.dark .map-caption,body.dark .badge-row small{color:#a6bbc7}
+body.dark .map-illustration{background:#183243;border-color:#36566a}
+body.dark .map-grid{opacity:.2}
+body.dark .map-road{stroke:#55748a}
+body.dark .map-river{stroke:#4d9bb5}
+body.dark .meter{background:#304e60}
+body.dark .alert-card,body.dark .weather-alert-card{background:#203e51;border-color:#35576a;color:#e5eef4}
+body.dark .alert-card p,body.dark .weather-alert-card p{color:#b4c6cf}
+body.dark .quick-icon{filter:brightness(.85) saturate(.8)}
+body.dark .subline,body.dark .date-chip,body.dark .hero-feels span{color:#a9bec9}
+body.dark .premium-section{background:#1d394b;border-color:#2b4a5d}
+body.dark .premium-section h2,body.dark .premium-section b{color:#e5eef4}
+body.dark .premium-section small,body.dark .premium-section p{color:#a9bec9}
+body.dark .modal{background:#1d394b;border-color:#34556a;color:#e5eef4}
+body.dark .modal-form input,body.dark .modal-form textarea,body.dark .modal-form select{background:#203e51;border-color:#36576a;color:#e5eef4}
+body.dark .modal-close{background:#294b60;color:#d4e4eb}
+body.dark .mobile-nav{background:rgba(22,48,64,.96);border-color:#2d4a5c}
+body.dark .mobile-nav a,body.dark .mobile-nav button{color:#aec2cd}
+body.dark .mobile-nav .nav-icon{stroke:currentColor}
