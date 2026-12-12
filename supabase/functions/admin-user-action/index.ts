@@ -37,7 +37,7 @@ function validUuid(value: unknown): value is string {
 }
 
 async function updateContent(
-  admin: ReturnType<typeof createClient>,
+  admin: any,
   targetType: string,
   targetId: string,
   action: string,
