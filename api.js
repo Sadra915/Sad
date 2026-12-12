@@ -172,6 +172,33 @@ const OwjApi = (() => {
     }
   }
 
+  /** دریافت وضعیت فعلی همهٔ شهرها با یک درخواست چندمکانهٔ Open-Meteo */
+  async function fetchCitiesOverview(cities) {
+    if (!Array.isArray(cities) || cities.length === 0) return {};
+    const latitude = cities.map(city => city.lat).join(",");
+    const longitude = cities.map(city => city.lon).join(",");
+    const url = `${CONFIG.OPEN_METEO_FORECAST}?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,weather_code&timezone=${encodeURIComponent(CONFIG.TIMEZONE)}`;
+    try {
+      const payload = await fetchJson(url);
+      const locations = Array.isArray(payload) ? payload : [payload];
+      if (locations.length !== cities.length) throw new Error("پاسخ چندمکانه با تعداد شهرها همخوانی ندارد.");
+      return Object.fromEntries(cities.map((city, index) => {
+        const current = locations[index]?.current;
+        return [city.id, current
+          ? { forecast: { current }, isStale: false }
+          : { error: true, message: "دادهٔ فعلی موجود نیست." }];
+      }));
+    } catch (error) {
+      return Object.fromEntries(cities.map(city => {
+        const cached = loadCache(city.id);
+        const current = cached?.data?.forecast?.current;
+        return [city.id, current
+          ? { forecast: { current }, isStale: true }
+          : { error: true, message: error.message }];
+      }));
+    }
+  }
+
   /** دریافت هم‌زمان داده تمام شهرها → نقشه cityId -> data */
   async function fetchAll(cities) {
     const entries = await Promise.all(
@@ -180,5 +207,5 @@ const OwjApi = (() => {
     return Object.fromEntries(entries);
   }
 
-  return { fetchCity, fetchAll, loadCache };
+  return { fetchCity, fetchAll, fetchCitiesOverview, loadCache };
 })();
