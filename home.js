@@ -118,35 +118,25 @@
   }
 
   function wireInteractions() {
-    document.querySelectorAll("[data-open]").forEach(button => button.addEventListener("click", () => openModal(button.dataset.open)));
-    $("#closeModal").addEventListener("click", () => $("#modalBackdrop").hidden = true);
-    $("#modalBackdrop").addEventListener("click", event => { if (event.target.id === "modalBackdrop") event.currentTarget.hidden = true; });
+    document.querySelectorAll("[data-open]").forEach(button =>
+      button.addEventListener("click", () => openModal(button.dataset.open))
+    );
+    $("#closeModal")?.addEventListener("click", () => $("#modalBackdrop").hidden = true);
+    $("#modalBackdrop")?.addEventListener("click", event => {
+      if (event.target.id === "modalBackdrop") event.currentTarget.hidden = true;
+    });
+
     const themeKey = "owj-theme";
     const savedTheme = localStorage.getItem(themeKey) || localStorage.getItem("owj-social-theme") || "light";
     document.body.classList.toggle("dark", savedTheme === "dark");
-    $("#themeToggle").addEventListener("click", () => {
+    $("#themeToggle")?.addEventListener("click", () => {
       const dark = document.body.classList.toggle("dark");
       localStorage.setItem(themeKey, dark ? "dark" : "light");
       localStorage.setItem("owj-social-theme", dark ? "dark" : "light");
     });
-    document.querySelectorAll(".like-action").forEach(button => button.addEventListener("click", () => {
-      const active = button.classList.toggle("is-liked");
-      button.innerHTML = (active ? "♥" : "♡") + " <span>" + (active ? "پسندیده شد" : "پسندیدن") + "</span>";
-    }));
-    document.querySelectorAll(".filter-chip").forEach(button => button.addEventListener("click", () => {
-      document.querySelectorAll(".filter-chip").forEach(other => other.classList.remove("selected"));
-      button.classList.add("selected");
-    }));
-    $("#feedRefresh").addEventListener("click", () => {
-      const button = $("#feedRefresh");
-      button.classList.add("rotating");
-      setTimeout(() => button.classList.remove("rotating"), 650);
-    });
-    const demoChat = $("#demoChat");
-    demoChat?.addEventListener("submit", event => {
-      event.preventDefault();
-      window.location.assign("./community.html?view=rooms");
-    });  }
+    $("#openProfile")?.addEventListener("click", () => openModal("profile"));
+  }
+
   updateClock();
   setInterval(updateClock, 30000);
   wireInteractions();
