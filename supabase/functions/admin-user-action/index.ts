@@ -24,12 +24,40 @@ const restrictionScopes: Record<string, string> = {
 
 const moderatorActions = new Set([
   "warn", "restrict_post", "restrict_comment", "restrict_chat",
-  "suspend", "ban", "restore",
+  "suspend", "ban", "restore", "hide_content", "remove_content",
 ]);
-const adminActions = new Set([
+
+const administratorActions = new Set([
   "grant_premium", "revoke_premium", "grant_blue_tick", "revoke_blue_tick",
-  "grant_badge", "revoke_badge",
+  "grant_badge", "revoke_badge", "resolve_report",
 ]);
+
+function validUuid(value: unknown): value is string {
+  return typeof value === "string" && /^[0-9a-f-]{36}$/i.test(value);
+}
+
+async function updateContent(
+  admin: ReturnType<typeof createClient>,
+  targetType: string,
+  targetId: string,
+  action: string,
+) {
+  const update = action === "hide_content"
+    ? { status: "hidden" }
+    : { status: "hidden", deleted_at: new Date().toISOString() };
+
+  const tableByType: Record<string, string> = {
+    post: "posts",
+    comment: "comments",
+    story: "stories",
+    chat_message: "chat_messages",
+  };
+
+  const table = tableByType[targetType];
+  if (!table) throw new Error("Unsupported content type");
+  const { error } = await admin.from(table).update(update).eq("id", targetId);
+  if (error) throw error;
+}
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -37,21 +65,27 @@ Deno.serve(async (req: Request) => {
 
   try {
     const authorization = req.headers.get("Authorization");
-    if (!authorization?.startsWith("Bearer ")) return json(401, { error: "ورود مدیر لازم است." });
+    if (!authorization?.startsWith("Bearer ")) {
+      return json(401, { error: "ورود مدیر لازم است." });
+    }
 
     const url = Deno.env.get("SUPABASE_URL");
     const keys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}");
     const publishableKeys = JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") ?? "{}");
     const secretKey = keys.default;
     const publishableKey = publishableKeys.default;
-    if (!url || !secretKey || !publishableKey) return json(500, { error: "Server is not configured" });
+    if (!url || !secretKey || !publishableKey) {
+      return json(500, { error: "Server is not configured" });
+    }
 
     const callerClient = createClient(url, publishableKey, {
       global: { headers: { Authorization: authorization } },
       auth: { autoRefreshToken: false, persistSession: false },
     });
     const { data: callerData, error: callerError } = await callerClient.auth.getUser();
-    if (callerError || !callerData.user) return json(401, { error: "نشست مدیر معتبر نیست." });
+    if (callerError || !callerData.user) {
+      return json(401, { error: "نشست مدیر معتبر نیست." });
+    }
 
     const admin = createClient(url, secretKey, {
       auth: { autoRefreshToken: false, persistSession: false },
@@ -62,31 +96,50 @@ Deno.serve(async (req: Request) => {
       .eq("user_id", callerData.user.id)
       .maybeSingle();
 
-    if (roleError || !callerRole?.role) return json(403, { error: "دسترسی مدیریتی ندارید." });
+    if (roleError || !callerRole?.role) {
+      return json(403, { error: "دسترسی مدیریتی ندارید." });
+    }
 
     const body = await req.json();
-    const targetUserId = String(body.target_user_id ?? "");
+    const targetUserId = body.target_user_id == null ? null : String(body.target_user_id);
+    const targetId = body.target_id == null ? null : String(body.target_id);
+    const targetType = String(body.target_type ?? "user");
     const action = String(body.action ?? "");
     const reason = String(body.reason ?? "").trim();
     const durationHours = Number(body.duration_hours ?? 0);
 
-    if (!/^[0-9a-f-]{36}$/i.test(targetUserId) ||
+    if ((targetUserId !== null && !validUuid(targetUserId)) ||
+        (targetId !== null && !validUuid(targetId)) ||
+        (targetUserId === null && !["hide_content", "remove_content", "resolve_report"].includes(action)) ||
         targetUserId === callerData.user.id ||
         reason.length < 5 || reason.length > 1000) {
       return json(400, { error: "اطلاعات اقدام مدیریتی معتبر نیست." });
     }
 
-    const isOwner = callerRole.role === "owner";
-    const isAdmin = isOwner || callerRole.role === "admin";
-    const isModerator = ["owner", "admin", "moderator"].includes(callerRole.role);
+    const role = String(callerRole.role);
+    const isOwner = role === "owner";
+    const isAdmin = isOwner || role === "admin";
+    const isModerator = ["owner", "admin", "moderator"].includes(role);
+    const isAdsManager = ["owner", "admin", "ads_manager"].includes(role);
+
     if ((moderatorActions.has(action) && !isModerator) ||
-        (adminActions.has(action) && !isAdmin) ||
-        (action === "grant_admin_tick" && !isOwner) ||
-        (!moderatorActions.has(action) && !adminActions.has(action) && action !== "grant_admin_tick" && action !== "revoke_admin_tick")) {
+        (administratorActions.has(action) && !isAdmin) ||
+        (action === "resolve_report" && !isModerator) ||
+        (action === "grant_admin_tick" || action === "revoke_admin_tick") && !isOwner ||
+        (!moderatorActions.has(action) && !administratorActions.has(action) &&
+          action !== "grant_admin_tick" && action !== "revoke_admin_tick")) {
       return json(403, { error: "این سطح دسترسی برای اقدام انتخاب‌شده کافی نیست." });
     }
-    if ((action === "grant_admin_tick" || action === "revoke_admin_tick") && !isOwner) {
-      return json(403, { error: "فقط مالک اصلی می‌تواند نشان مدیر را تغییر دهد." });
+
+    if (action === "resolve_report" && !validUuid(body.report_id)) {
+      return json(400, { error: "شناسهٔ گزارش معتبر نیست." });
+    }
+    if ((action === "hide_content" || action === "remove_content") &&
+        (!validUuid(targetId) || !["post", "comment", "story", "chat_message"].includes(targetType))) {
+      return json(400, { error: "شناسه یا نوع محتوا معتبر نیست." });
+    }
+    if (targetType === "advertisement" && !isAdsManager) {
+      return json(403, { error: "برای مدیریت تبلیغ دسترسی لازم را ندارید." });
     }
 
     const now = new Date().toISOString();
@@ -102,22 +155,42 @@ Deno.serve(async (req: Request) => {
     }
 
     let actionMetadata: Record<string, unknown> = {};
-    if (action === "suspend" || action === "ban") {
-      const banDuration = durationHours > 0 ? `${durationHours}h` : "876000h";
-      const { error: authBanError } = await admin.auth.admin.updateUserById(targetUserId, {
+
+    if (action === "hide_content" || action === "remove_content") {
+      await updateContent(admin, targetType, targetId!, action);
+      actionMetadata = { target_type: targetType, target_id: targetId };
+    } else if (action === "resolve_report") {
+      const reportStatus = String(body.report_status ?? "");
+      if (!["resolved", "dismissed"].includes(reportStatus)) {
+        return json(400, { error: "وضعیت نهایی گزارش معتبر نیست." });
+      }
+      const { error } = await admin.from("content_reports").update({
+        status: reportStatus,
+        resolution_note: reason,
+        resolved_at: now,
+        assigned_to: callerData.user.id,
+      }).eq("id", String(body.report_id));
+      if (error) throw error;
+      actionMetadata = { report_id: body.report_id, report_status: reportStatus };
+    } else if (action === "suspend" || action === "ban") {
+      const banDuration = action === "suspend"
+        ? `${durationHours}h`
+        : (durationHours > 0 ? `${durationHours}h` : "876000h");
+      const { error: authBanError } = await admin.auth.admin.updateUserById(targetUserId!, {
         ban_duration: banDuration,
       });
       if (authBanError) throw authBanError;
-      actionMetadata = { auth_ban_duration: banDuration };
-    } else if (action === "restore") {
-      const { error: unbanError } = await admin.auth.admin.updateUserById(targetUserId, {
-        ban_duration: "none",
-      });
-      if (unbanError) throw unbanError;
-      actionMetadata = { auth_ban_duration: "none" };
-    }
 
-    if (restrictionScopes[action]) {
+      const { error } = await admin.from("user_restrictions").insert({
+        user_id: targetUserId,
+        scope: "account",
+        reason,
+        created_by: callerData.user.id,
+        expires_at: action === "suspend" ? expiresAt : null,
+      });
+      if (error) throw error;
+      actionMetadata = { auth_ban_duration: banDuration, expires_at: expiresAt };
+    } else if (restrictionScopes[action]) {
       const { error } = await admin.from("user_restrictions").insert({
         user_id: targetUserId,
         scope: restrictionScopes[action],
@@ -126,32 +199,67 @@ Deno.serve(async (req: Request) => {
         expires_at: expiresAt,
       });
       if (error) throw error;
-      actionMetadata = { ...actionMetadata, scope: restrictionScopes[action], expires_at: expiresAt };
+      actionMetadata = { scope: restrictionScopes[action], expires_at: expiresAt };
     } else if (action === "restore") {
+      const { error: unbanError } = await admin.auth.admin.updateUserById(targetUserId!, {
+        ban_duration: "none",
+      });
+      if (unbanError) throw unbanError;
       const { error } = await admin.from("user_restrictions")
         .update({ revoked_at: now, revoked_by: callerData.user.id, revoke_reason: reason })
         .eq("user_id", targetUserId)
         .is("revoked_at", null);
       if (error) throw error;
+      actionMetadata = { auth_ban_duration: "none" };
     } else if (action === "grant_premium" || action === "revoke_premium") {
-      const premiumUntil = action === "grant_premium" && expiresAt ? expiresAt : null;
+      const isGrant = action === "grant_premium";
+      const premiumUntil = isGrant ? expiresAt : null;
       const { error } = await admin.from("profiles").update({
-        premium_tick: action === "grant_premium",
+        premium_tick: isGrant,
         premium_expires_at: premiumUntil,
       }).eq("id", targetUserId);
       if (error) throw error;
-      actionMetadata = { premium_expires_at: premiumUntil };
+
+      const { data: premiumItems, error: itemsError } = await admin
+        .from("cosmetic_catalog").select("id").eq("tier", "premium");
+      if (itemsError) throw itemsError;
+      if (isGrant && premiumItems?.length) {
+        const { error: grantError } = await admin.from("user_cosmetics").upsert(
+          premiumItems.map((item) => ({
+            user_id: targetUserId,
+            cosmetic_id: item.id,
+            granted_by: callerData.user.id,
+          })),
+          { onConflict: "user_id,cosmetic_id" },
+        );
+        if (grantError) throw grantError;
+      } else if (!isGrant && premiumItems?.length) {
+        const premiumIds = premiumItems.map((item) => item.id);
+        const { error: revokeError } = await admin.from("user_cosmetics")
+          .delete().eq("user_id", targetUserId).in("cosmetic_id", premiumIds);
+        if (revokeError) throw revokeError;
+        const { error: resetError } = await admin.from("profiles").update({
+          avatar_frame_slug: "frame-default",
+          profile_theme_slug: "theme-sky",
+          chat_theme_slug: "chat-cloud",
+          message_effect_slug: null,
+        }).eq("id", targetUserId);
+        if (resetError) throw resetError;
+      }
+      actionMetadata = { premium_expires_at: premiumUntil, cosmetics_granted: isGrant };
     } else if (action === "grant_blue_tick" || action === "revoke_blue_tick" ||
                action === "grant_admin_tick" || action === "revoke_admin_tick") {
       const field = action.includes("blue_tick") ? "blue_tick" : "admin_tick";
-      const { error } = await admin.from("profiles").update({
-        [field]: action.startsWith("grant_"),
-      }).eq("id", targetUserId);
+      const enabled = action.startsWith("grant_");
+      const { error } = await admin.from("profiles")
+        .update({ [field]: enabled }).eq("id", targetUserId);
       if (error) throw error;
-      actionMetadata = { field, enabled: action.startsWith("grant_") };
+      actionMetadata = { field, enabled };
     } else if (action === "grant_badge" || action === "revoke_badge") {
       const badgeId = String(body.badge_id ?? "");
-      if (!badgeId || badgeId.length > 80) return json(400, { error: "شناسهٔ نشان معتبر نیست." });
+      if (!badgeId || badgeId.length > 80) {
+        return json(400, { error: "شناسهٔ نشان معتبر نیست." });
+      }
       if (action === "grant_badge") {
         const { error } = await admin.from("user_badges").upsert({
           user_id: targetUserId, badge_id: badgeId, awarded_by: callerData.user.id,
@@ -163,13 +271,15 @@ Deno.serve(async (req: Request) => {
         if (error) throw error;
       }
       actionMetadata = { badge_id: badgeId };
+    } else if (action === "warn") {
+      actionMetadata = { warning: true };
     }
 
     const { error: auditError } = await admin.from("moderation_actions").insert({
       actor_id: callerData.user.id,
       target_user_id: targetUserId,
-      target_type: "user",
-      target_id: targetUserId,
+      target_type: targetType,
+      target_id: targetId ?? targetUserId,
       action,
       reason,
       expires_at: expiresAt,
@@ -177,7 +287,12 @@ Deno.serve(async (req: Request) => {
     });
     if (auditError) throw auditError;
 
-    return json(200, { success: true, action, target_user_id: targetUserId });
+    return json(200, {
+      success: true,
+      action,
+      target_user_id: targetUserId,
+      target_id: targetId,
+    });
   } catch (error) {
     console.error("admin-user-action failure", error);
     return json(400, { error: "اقدام مدیریتی انجام نشد. دسترسی و اطلاعات را بررسی کنید." });
