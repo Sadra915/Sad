@@ -9,6 +9,8 @@ let currentUser = null;
 let profile = null;
 let activeRoomId = null;
 let activeRoomChannel = null;
+let activeDirectConversationId = null;
+let activeDirectChannel = null;
 let currentKind = "all";
 let feedOffset = 0;
 const PAGE_SIZE = 12;
@@ -866,6 +868,241 @@ async function sendChat(event) {
   }
 }
 
+
+function switchChatMode(mode) {
+  const direct = mode === "direct";
+  $("#publicRoomsView").hidden = direct;
+  $("#directMessagesView").hidden = !direct;
+  $("#roomsModeButton").classList.toggle("selected", !direct);
+  $("#directModeButton").classList.toggle("selected", direct);
+  if (direct) {
+    if (!requireAuth()) {
+      $("#publicRoomsView").hidden = false;
+      $("#directMessagesView").hidden = true;
+      $("#roomsModeButton").classList.add("selected");
+      $("#directModeButton").classList.remove("selected");
+      return;
+    }
+    loadDirectConversations();
+  }
+}
+
+async function loadDirectConversations() {
+  if (!requireAuth() || !requireBackend()) return;
+  const panel = $("#directConversationsList");
+  panel.innerHTML = '<div class="loading-line">در حال دریافت گفتگوها…</div>';
+  const { data: memberships, error } = await supabase.from("conversation_members")
+    .select("conversation_id,role,joined_at")
+    .eq("user_id", currentUser.id)
+    .order("joined_at", { ascending: false })
+    .limit(100);
+  if (error) {
+    panel.innerHTML = '<div class="inline-empty">دریافت گفتگوها ناموفق بود.</div>';
+    return;
+  }
+  const ids = (memberships ?? []).map(item => item.conversation_id);
+  if (!ids.length) {
+    panel.innerHTML = '<div class="inline-empty">هنوز گفتگوی خصوصی نداری. از «گفتگوی جدید» استفاده کن.</div>';
+    return;
+  }
+  const [{ data: conversations, error: conversationsError }, { data: members, error: membersError }] = await Promise.all([
+    supabase.from("conversations").select("id,conversation_type,title,created_by,updated_at").in("id", ids).order("updated_at", { ascending: false }),
+    supabase.from("conversation_members").select("conversation_id,user_id,role").in("conversation_id", ids),
+  ]);
+  if (conversationsError || membersError) {
+    panel.innerHTML = '<div class="inline-empty">فهرست گفتگوها بارگذاری نشد.</div>';
+    return;
+  }
+  const others = (members ?? []).filter(member => member.user_id !== currentUser.id);
+  const profiles = await loadProfiles(others.map(member => member.user_id));
+  const otherByConversation = new Map(others.map(member => [member.conversation_id, profiles.get(member.user_id)]));
+  panel.innerHTML = (conversations ?? []).map(conversation => {
+    const other = otherByConversation.get(conversation.id);
+    const title = conversation.conversation_type === "group"
+      ? conversation.title || "گروه اوج"
+      : other?.display_name || "گفتگوی خصوصی";
+    const sub = conversation.conversation_type === "group"
+      ? "گفتگوی گروهی"
+      : other?.username ? "@" + other.username : "پیام خصوصی";
+    return `<button class="direct-conversation ${conversation.id === activeDirectConversationId ? "active" : ""}" data-direct-id="${esc(conversation.id)}" data-direct-title="${esc(title)}">
+      <span class="avatar">${esc(initials(title))}</span>
+      <span><b>${esc(title)}</b><small>${esc(sub)}</small></span><span>›</span>
+    </button>`;
+  }).join("") || '<div class="inline-empty">گفتگویی یافت نشد.</div>';
+  $(".direct-conversation", panel).forEach(button => button.addEventListener("click", () =>
+    selectDirectConversation(button.dataset.directId, button.dataset.directTitle)));
+}
+
+function openNewDirectConversation() {
+  if (!requireAuth() || !requireBackend()) return;
+  openModal("شروع گفتگوی خصوصی", `
+    <form class="modal-form" id="newDirectForm">
+      <label>نام کاربری مخاطب<input name="username" required pattern="[A-Za-z0-9_]{3,24}" maxlength="24" placeholder="username"></label>
+      <div data-form-error class="form-error"></div>
+      <button class="modal-submit">شروع گفتگو</button>
+      <small class="modal-hint">فقط نام کاربری عمومی را وارد کن. اگر مخاطب تو را مسدود کرده باشد، ایجاد گفتگو امکان‌پذیر نیست.</small>
+    </form>`);
+  $("#newDirectForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const username = String(new FormData(form).get("username") || "").trim().toLowerCase();
+    const { data: target, error: targetError } = await supabase.from("profiles")
+      .select("id,username,display_name").eq("username", username).maybeSingle();
+    if (targetError || !target) return showFormError(form, "کاربری با این نام پیدا نشد یا پروفایل خصوصی است.");
+    if (target.id === currentUser.id) return showFormError(form, "نمی‌توانی با خودت گفتگو شروع کنی.");
+
+    const { data: mine, error: mineError } = await supabase.from("conversation_members")
+      .select("conversation_id").eq("user_id", currentUser.id).limit(100);
+    if (mineError) return showFormError(form, mineError.message);
+    const myIds = (mine ?? []).map(item => item.conversation_id);
+    let existing = null;
+    if (myIds.length) {
+      const { data: counterpart, error: counterpartError } = await supabase.from("conversation_members")
+        .select("conversation_id").in("conversation_id", myIds).eq("user_id", target.id);
+      if (counterpartError) return showFormError(form, counterpartError.message);
+      const counterpartSet = new Set((counterpart ?? []).map(item => item.conversation_id));
+      const { data: candidates } = await supabase.from("conversations")
+        .select("id,conversation_type").in("id", myIds).eq("conversation_type", "direct");
+      existing = (candidates ?? []).find(item => counterpartSet.has(item.id)) ?? null;
+    }
+    if (existing) {
+      closeModal();
+      await loadDirectConversations();
+      await selectDirectConversation(existing.id, target.display_name);
+      return;
+    }
+
+    const { data: conversation, error: createError } = await supabase.from("conversations")
+      .insert({ conversation_type: "direct", created_by: currentUser.id, title: null })
+      .select("id").single();
+    if (createError) return showFormError(form, createError.message);
+
+    const { error: membersError } = await supabase.from("conversation_members").insert([
+      { conversation_id: conversation.id, user_id: currentUser.id, role: "admin" },
+      { conversation_id: conversation.id, user_id: target.id, role: "member" },
+    ]);
+    if (membersError) {
+      await supabase.from("conversations").delete().eq("id", conversation.id);
+      return showFormError(form, membersError.message);
+    }
+    closeModal();
+    await loadDirectConversations();
+    await selectDirectConversation(conversation.id, target.display_name);
+    toast("گفتگوی خصوصی ساخته شد.");
+  });
+}
+
+async function selectDirectConversation(conversationId, title = "گفتگوی خصوصی") {
+  activeDirectConversationId = conversationId;
+  $("#activeDirectTitle").textContent = title;
+  $("#activeDirectDescription").textContent = "گفتگوی خصوصی · فقط اعضا";
+  $(".direct-conversation").forEach(button => button.classList.toggle("active", button.dataset.directId === conversationId));
+  if (activeDirectChannel) await supabase.removeChannel(activeDirectChannel);
+  await loadDirectMessages();
+  activeDirectChannel = supabase.channel("owj-dm-" + conversationId)
+    .on("postgres_changes", {
+      event: "*", schema: "public", table: "direct_messages",
+      filter: "conversation_id=eq." + conversationId,
+    }, () => loadDirectMessages())
+    .subscribe();
+}
+
+async function loadDirectMessages() {
+  if (!activeDirectConversationId || !backendReady()) return;
+  const { data, error } = await supabase.from("direct_messages")
+    .select("id,conversation_id,sender_id,body,media_path,media_type,created_at,edited_at,deleted_at")
+    .eq("conversation_id", activeDirectConversationId)
+    .is("deleted_at", null)
+    .order("created_at", { ascending: true })
+    .limit(100);
+  if (error) {
+    $("#directMessages").innerHTML = '<div class="inline-empty">دریافت پیام خصوصی ناموفق بود.</div>';
+    return;
+  }
+  const profiles = await loadProfiles((data ?? []).map(message => message.sender_id));
+  const html = await Promise.all((data ?? []).map(async message => {
+    const author = profiles.get(message.sender_id);
+    const mine = message.sender_id === currentUser.id;
+    const avatar = await avatarMarkup(author);
+    const media = message.media_path ? await signedUrl(message.media_path) : "";
+    const mediaHtml = media ? (message.media_type === "video"
+      ? `<video src="${esc(safeUrl(media))}" controls playsinline></video>`
+      : `<img src="${esc(safeUrl(media))}" alt="پیوست پیام" loading="lazy">`) : "";
+    const theme = author?.chat_theme_slug ? "theme-" + esc(author.chat_theme_slug) : "";
+    const effect = author?.message_effect_slug ? "effect-" + esc(author.message_effect_slug) : "";
+    return `<article class="chat-message ${mine ? "mine" : ""}" data-dm-id="${esc(message.id)}" data-dm-author="${esc(message.sender_id)}">
+      ${avatar}
+      <div class="chat-bubble-wrap">
+        <div class="chat-bubble-author">${esc(author?.display_name || "کاربر اوج")} ${ticksMarkup(author)}</div>
+        <div class="chat-bubble ${theme} ${effect}">${esc(message.body || "")}${mediaHtml}</div>
+        <small class="chat-time">${esc(dateLabel(message.created_at))}${message.edited_at ? " · ویرایش‌شده" : ""}</small>
+        <div class="message-tools">
+          ${mine ? `<button data-edit-dm="${esc(message.id)}" data-body="${esc(message.body || "")}">ویرایش</button><button data-delete-dm="${esc(message.id)}">حذف برای همه</button>` : ""}
+          <button data-report-dm="${esc(message.id)}" data-author="${esc(message.sender_id)}">گزارش</button>
+        </div>
+      </div>
+    </article>`;
+  }));
+  $("#directMessages").innerHTML = html.join("") || '<div class="inline-empty">هنوز پیامی در این گفتگو وجود ندارد.</div>';
+  $("[data-edit-dm]").forEach(button => button.addEventListener("click", () => editDirectMessage(button.dataset.editDm, button.dataset.body)));
+  $("[data-delete-dm]").forEach(button => button.addEventListener("click", () => deleteDirectMessage(button.dataset.deleteDm)));
+  $("[data-report-dm]").forEach(button => button.addEventListener("click", () =>
+    openReport("direct_message", button.dataset.reportDm, button.dataset.author)));
+  $("#directMessages").scrollTop = $("#directMessages").scrollHeight;
+}
+
+async function sendDirectMessage(event) {
+  event.preventDefault();
+  if (!requireAuth() || !requireBackend()) return;
+  if (!activeDirectConversationId) return toast("ابتدا گفتگوی خصوصی را انتخاب کن.", true);
+  const text = $("#directMessageText").value.trim();
+  const file = $("#directMessageFile").files?.[0] ?? null;
+  if (!text && !file) return;
+  const button = $("#sendDirectMessageButton");
+  button.disabled = true;
+  let media = null;
+  try {
+    if (file) media = await uploadMedia(file, "chat");
+    const { error } = await supabase.from("direct_messages").insert({
+      conversation_id: activeDirectConversationId,
+      sender_id: currentUser.id,
+      body: text,
+      media_path: media?.path ?? null,
+      media_type: media?.type ?? null,
+    });
+    if (error) {
+      if (media?.path) await supabase.storage.from("owj-media").remove([media.path]);
+      throw error;
+    }
+    $("#directMessageText").value = "";
+    $("#directMessageFile").value = "";
+    await loadDirectMessages();
+  } catch (error) {
+    toast(error.message || "ارسال پیام خصوصی ناموفق بود.", true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function editDirectMessage(messageId, currentBody) {
+  const updated = prompt("متن ویرایش‌شدهٔ پیام:", currentBody || "");
+  if (updated === null) return;
+  if (!updated.trim()) return toast("پیام نمی‌تواند خالی باشد.", true);
+  const { error } = await supabase.from("direct_messages")
+    .update({ body: updated.trim(), edited_at: new Date().toISOString() })
+    .eq("id", messageId).eq("sender_id", currentUser.id);
+  if (error) return toast(error.message, true);
+  await loadDirectMessages();
+}
+async function deleteDirectMessage(messageId) {
+  if (!confirm("این پیام برای همهٔ اعضای گفتگو حذف شود؟")) return;
+  const { error } = await supabase.from("direct_messages")
+    .update({ deleted_at: new Date().toISOString(), body: "این پیام حذف شد." })
+    .eq("id", messageId).eq("sender_id", currentUser.id);
+  if (error) return toast(error.message, true);
+  await loadDirectMessages();
+}
+
 async function loadSaved() {
   if (!requireAuth() || !requireBackend()) return;
   const { data, error } = await supabase.from("post_saves")
@@ -1093,6 +1330,17 @@ async function loadNotifications() {
 }
 function wireChatForm() {
   $("#chatForm").addEventListener("submit", sendChat);
+  $("#directMessageForm").addEventListener("submit", sendDirectMessage);
+  $("#directMessageFile").addEventListener("change", () => {
+    const file = $("#directMessageFile").files?.[0];
+    if (file) toast("فایل انتخاب شد: " + file.name);
+  });
+  $("#roomsModeButton").addEventListener("click", () => switchChatMode("rooms"));
+  $("#directModeButton").addEventListener("click", () => switchChatMode("direct"));
+  $("#newDirectConversation").addEventListener("click", openNewDirectConversation);
+  $("#directConversationInfo").addEventListener("click", () => {
+    if (activeDirectConversationId) openModal("حریم خصوصی گفتگو", '<p class="modal-hint">این گفتگو فقط برای اعضای آن قابل دسترسی است. می‌توانی پیام را گزارش کنی یا گفتگو را ترک کنی.</p>');
+  });
   $("#chatImage").addEventListener("change", () => {
     const file = $("#chatImage").files?.[0];
     if (file) toast("فایل انتخاب شد: " + file.name);
