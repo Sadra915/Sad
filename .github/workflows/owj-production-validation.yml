@@ -42,6 +42,8 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
+      - name: Test secure upload pipeline
+        run: node --test tests/owj-secure-upload.test.mjs
       - name: Check Edge Functions
         shell: bash
         run: |
