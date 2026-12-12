@@ -4,8 +4,10 @@
  */
 
 const OwjState = (() => {
+  const storedCity = localStorage.getItem(CONFIG.LS_LAST_CITY);
+  const initialCity = PROVINCE_CITIES.some(city => city.id === storedCity) ? storedCity : CONFIG.DEFAULT_CITY;
   const state = {
-    selectedCity: localStorage.getItem(CONFIG.LS_LAST_CITY) || CONFIG.DEFAULT_CITY,
+    selectedCity: initialCity,
     theme: localStorage.getItem(CONFIG.LS_THEME) || "dark",
     unit: localStorage.getItem(CONFIG.LS_UNIT) || "metric",
     allCityData: {},
@@ -36,7 +38,7 @@ const OwjState = (() => {
   }
 
   function getCity(id) {
-    return CITIES.find(c => c.id === id);
+    return PROVINCE_CITIES.find(c => c.id === id);
   }
 
   return {
