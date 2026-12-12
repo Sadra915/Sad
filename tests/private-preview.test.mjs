@@ -33,11 +33,11 @@ test("password recovery event opens a dedicated reset screen", () => {
 test("private login explains ambiguous credentials and protects confirmation resend from spam", () => {
   assert.match(script, /رمز عبور نادرست است یا ایمیل هنوز تأیید نشده/);
   assert.match(script, /function startConfirmationCooldown/);
-  assert.match(script, /Date\\.now\\(\\) < confirmationCooldownUntil/);
+  assert.ok(script.includes("Date.now() < confirmationCooldownUntil"));
 });
 test("private login page bypasses stale service-worker cache", async () => {
   const worker = await readFile(new URL("../service-worker.js", import.meta.url), "utf8");
   assert.match(worker, /owj-v20-private-login/);
   assert.match(worker, /private-preview/);
-  assert.match(worker, /fetch\\(request, \\{ cache: "no-store" \\}\\)/);
+  assert.ok(worker.includes('fetch(request, { cache: "no-store" })'));
 });
