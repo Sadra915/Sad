@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#eff7fb">
+  <title>اوج | هواشناسی و جامعهٔ بیرجند</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/vazirmatn@33.0.3/Vazirmatn-font-face.css">
+  <link rel="stylesheet" href="./preview.css">
+<style>html.private-pending body{visibility:hidden!important}</style>
+<script>document.documentElement.classList.add("private-pending");</script>
+<script type="module" src="./private-gate.js"></script>
+</head>
+<body>
+  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+  <header class="topbar">
+    <a class="brand" href="#home" aria-label="اوج">
+      <span class="brand-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 30.5a9.5 9.5 0 0 1 1.8-18.8A12 12 0 0 1 39 17.4a7.5 7.5 0 0 1-1.6 14.9H12Z"/><path class="cloud-line" d="M15 37h18"/></svg></span>
+      <span><b>اوج</b><small>نبض هوای بیرجند</small></span>
+    </a>
+    <nav class="desktop-nav" aria-label="ناوبری اصلی">
+      <a class="active" href="#home">خانه</a><a href="#weather">هواشناسی</a><a href="#explore">اکسپلور</a><a href="./community.html">جامعه</a><a href="#premium">پرمیوم</a>
+    </nav>
+    <div class="top-actions">
+      <span class="preview-pill"><i></i> اوج · زنده</span>
+      <button class="icon-button" id="themeToggle" aria-label="تغییر پوسته" title="تغییر پوسته">☼</button><a class="profile-button admin-link" href="./admin.html">پنل مدیریت</a>
+      <button class="profile-button" id="openProfile"><span class="avatar avatar-small">س</span><span>حساب کاربری</span></button>
+    </div>
+  </header>
+
+  <main id="home" class="page-shell">
+    <section class="welcome-row">
+      <div><p class="eyebrow">شنبه، حال‌وهوای شهر شما</p><h1>سلام بیرجند <span class="wave">☀️</span></h1><p class="subline">همه‌چیز از آسمان شهر شروع می‌شود.</p></div>
+      <div class="date-chip"><span class="date-dot"></span><span id="localClock">در حال دریافت زمان…</span></div>
+    </section>
+
+    <section id="weather" class="weather-layout">
+      <article class="weather-hero">
+        <div class="hero-orb orb-a"></div><div class="hero-orb orb-b"></div>
+        <div class="hero-top"><span class="live-label"><i></i> وضعیت فعلی بیرجند</span><span class="source-label">دادهٔ هواشناسی زنده</span></div>
+        <div class="hero-main">
+          <div class="hero-copy"><p class="hero-kicker">امروز در بیرجند</p><h2 id="weatherDescription">در حال دریافت وضعیت هوا…</h2><p class="hero-feels">دمای محسوس <b id="feelsLike">—</b></p></div>
+          <div class="weather-art" aria-hidden="true"><div class="sun-halo"></div><div class="sun-core"></div><div class="cloud-shape"><i></i><b></b></div></div>
+        </div>
+        <div class="temperature-line"><strong id="currentTemp">—°</strong><span>درجهٔ سانتی‌گراد</span></div>
+        <div class="hero-bottom"><span>بیرجند، خراسان جنوبی</span><span id="lastWeatherUpdate">در انتظار به‌روزرسانی</span></div>
+      </article>
+      <div class="weather-side">
+        <article class="mini-weather-card"><div class="mini-card-head"><span>رطوبت</span><span class="metric-icon blue">◌</span></div><strong id="humidity">—%</strong><small>رطوبت نسبی هوا</small><div class="meter"><i id="humidityBar"></i></div></article>
+        <article class="mini-weather-card"><div class="mini-card-head"><span>سرعت باد</span><span class="metric-icon teal">↗</span></div><strong id="wind">— <small>km/h</small></strong><small>سرعت باد در ارتفاع ۱۰ متر</small><div class="meter"><i id="windBar"></i></div></article>
+        <article class="mini-weather-card"><div class="mini-card-head"><span>احتمال بارش</span><span class="metric-icon violet">☂</span></div><strong id="rainChance">—%</strong><small>در نزدیک‌ترین ساعت</small><div class="meter"><i id="rainBar"></i></div></article>
+        <article class="mini-weather-card"><div class="mini-card-head"><span>کیفیت هوا</span><span class="metric-icon green">✳</span></div><strong id="airQuality">—</strong><small id="airQualityNote">شاخص کیفیت هوای منطقه</small><div class="meter"><i id="airBar"></i></div></article>
+      </div>
+    </section>
+
+    <section class="quick-actions" aria-label="دسترسی سریع">
+      <button class="quick-action" data-open="report"><span class="quick-icon peach">＋</span><span><b>ثبت گزارش هوا</b><small>از محلهٔ خودت بگو</small></span><span class="arrow">←</span></button>
+      <a class="quick-action" href="#explore"><span class="quick-icon blue">▧</span><span><b>اکسپلور بیرجند</b><small>گزارش‌ها و عکس‌های شهر</small></span><span class="arrow">←</span></a>
+      <a class="quick-action" href="./community.html"><span class="quick-icon mint">◌</span><span><b>گفت‌وگوی شهر</b><small>هم‌صحبت با همشهری‌ها</small></span><span class="arrow">←</span></a>
+      <a class="quick-action" href="#premium"><span class="quick-icon lilac">✦</span><span><b>امکانات پرمیوم</b><small>ظاهرهای اختصاصی اوج</small></span><span class="arrow">←</span></a>
+    </section>
+
+    <section class="section-block forecast-block">
+      <div class="section-heading"><div><p class="eyebrow">پیش‌بینی کوتاه‌مدت</p><h2>آسمان در ساعات آینده</h2></div><span class="subtle-tag">بیرجند · ۲۴ ساعت آینده</span></div>
+      <div class="hourly-strip" id="hourlyForecast"><div class="forecast-loading">در حال دریافت پیش‌بینی…</div></div>
+    </section>
+
+    <section class="content-grid">
+      <div class="main-column">
+        <section id="explore" class="section-block feed-section">
+          <div class="section-heading"><div><p class="eyebrow">صدای شهر</p><h2>اکسپلور بیرجند</h2></div><button class="text-button" id="feedRefresh">تازه‌سازی <span>↻</span></button></div>
+          <div class="feed-filter"><button class="filter-chip selected">همه</button><button class="filter-chip">بارش</button><button class="filter-chip">گردوغبار</button><button class="filter-chip">آسمان</button><button class="filter-chip">جاده</button></div>
+          <article class="post-card">
+            <div class="demo-ribbon">نمونهٔ نمایشی رابط</div>
+            <div class="post-author"><span class="avatar avatar-sky">م</span><div class="author-meta"><b>مریم · گزارشگر محلی</b><small>نمونه پست · بیرجند</small></div><button class="more-button" aria-label="بیشتر">•••</button></div>
+            <div class="post-art sky-photo"><div class="photo-sun"></div><div class="photo-cloud cloud-one"></div><div class="photo-cloud cloud-two"></div><span class="photo-caption">آسمان بیرجند</span></div>
+            <p class="post-text">یک قاب از آسمان شهر؛ گزارش‌های محلی کمک می‌کنند تصویر دقیق‌تری از شرایط هر محله داشته باشیم.</p>
+            <div class="post-actions"><button class="like-action" aria-label="پسندیدن">♡ <span>پسندیدن</span></button><button class="comment-action">▢ <span>دیدگاه</span></button><button class="share-action">↗ <span>اشتراک</span></button><button class="save-action" aria-label="ذخیره">⌑</button></div>
+            <div class="post-foot"><span>در نسخهٔ نهایی، شمارنده‌ها از تعاملات واقعی کاربران می‌آیند.</span><span class="post-status">پیش‌نمایش</span></div>
+          </article>
+          <div class="empty-feed"><span class="empty-icon">☁</span><b>گزارش‌های واقعی به‌زودی اینجا دیده می‌شوند</b><small>این صفحه فقط پیش‌نمایش ظاهر جدید است؛ پست نمونه به دیتابیس ارسال نمی‌شود.</small></div>
+        </section>
+
+        <section id="community" class="section-block chat-preview">
+          <div class="section-heading"><div><p class="eyebrow">کنار هم، نزدیک‌تر</p><h2>اتاق گفت‌وگوی بیرجند</h2></div><span class="online-count"><i></i> پیش‌نمایش چت</span></div>
+          <div class="chat-window">
+            <div class="chat-room-head"><span class="room-avatar">ب</span><div><b>گپِ بیرجند</b><small>اتاق عمومی شهر</small></div><button class="more-button">•••</button></div>
+            <div class="chat-messages">
+              <div class="chat-line"><span class="avatar avatar-sky">آ</span><div class="bubble-wrap"><b>آرمان <span class="user-badge blue-badge">✓</span></b><div class="chat-bubble">به نظرتون امشب هوا خنک‌تر می‌شه؟</div><small>نمونهٔ نمایشی</small></div></div>
+              <div class="chat-line mine"><span class="avatar avatar-peach">ن</span><div class="bubble-wrap"><b>نگار <span class="user-badge premium-badge">✦</span></b><div class="chat-bubble">پیش‌بینی ساعتی رو دیدم، افت دما داریم 🌙</div><small>نمونهٔ نمایشی</small></div></div>
+            </div>
+            <form class="chat-compose" id="demoChat"><input id="chatInput" placeholder="پیامت را بنویس…" maxlength="300" aria-label="پیام آزمایشی"><button type="submit" aria-label="ارسال">➤</button></form>
+            <small class="preview-note">پیام‌های این کادر فقط در مرورگر نمایش داده می‌شوند و ذخیره یا منتشر نمی‌شوند.</small>
+          </div>
+        </section>
+      </div>
+
+      <aside class="side-column">
+        <section class="side-card map-card">
+          <div class="side-card-heading"><div><p class="eyebrow">محدودهٔ محلی</p><h3>بیرجند روی نقشه</h3></div><span class="map-pin">⌖</span></div>
+          <div class="map-illustration"><div class="map-grid"></div><svg viewBox="0 0 320 180" role="img" aria-label="تصویر تزئینی نقشه بیرجند"><path class="map-road road-main" d="M-20 142 C55 118 68 55 142 78 S235 140 345 45"/><path class="map-road road-secondary" d="M20 -10 C65 45 100 90 125 205 M235 -10 C205 44 185 85 170 190 M-5 60 C80 75 205 35 330 90"/><path class="map-river" d="M-10 165 Q80 118 130 140 T330 120"/><circle cx="158" cy="87" r="15" class="map-pulse"/><circle cx="158" cy="87" r="6" class="map-dot"/><text x="176" y="82">بیرجند</text></svg><span class="map-caption">نقشهٔ تعاملی در نسخهٔ بعدی</span></div>
+          <div class="map-summary"><span><i class="legend-dot weather-dot"></i> هواشناسی</span><span><i class="legend-dot report-dot"></i> گزارش مردمی</span></div>
+        </section>
+
+        <section class="side-card badges-card">
+          <div class="side-card-heading"><div><p class="eyebrow">انگیزهٔ مشارکت</p><h3>نشان‌های اوج</h3></div><span class="medal-icon">🏅</span></div>
+          <div class="badge-row"><span class="badge-emblem rain-emblem">☂</span><span><b>دیده‌بان باران</b><small>گزارش‌های بارش معتبر</small></span><span class="locked">قفل</span></div>
+          <div class="badge-row"><span class="badge-emblem sky-emblem">☼</span><span><b>چشم آسمان</b><small>گزارش‌های منظم محلی</small></span><span class="locked">قفل</span></div>
+          <div class="badge-row"><span class="badge-emblem dust-emblem">〰</span><span><b>نگهبان کویر</b><small>گزارش گردوغبار</small></span><span class="locked">قفل</span></div>
+          <button class="wide-soft-button" data-open="badges">دیدن همهٔ نشان‌ها</button>
+        </section>
+
+        <section class="premium-side-card">
+          <div class="premium-sparkle">✦</div><p class="eyebrow">تجربه‌ای شخصی‌تر</p><h3>اوج پرمیوم</h3><p>آواتارهای ویژه، قاب‌های متحرک و ظاهر اختصاصی در چت و پروفایل.</p><a href="#premium">آشنایی با امکانات <b>←</b></a>
+        </section>
+      </aside>
+    </section>
+
+    <section id="premium" class="section-block premium-section">
+      <div class="section-heading"><div><p class="eyebrow">هویت بصری مخصوص تو</p><h2>ظاهرهای ویژهٔ اوج</h2><p class="section-subtitle">نمونه‌ای از شخصی‌سازی‌هایی که برای کاربران پرمیوم در نظر گرفته‌ایم.</p></div><span class="premium-label">✦ PREMIUM</span></div>
+      <div class="avatar-showcase">
+        <article class="avatar-style style-sun"><div class="avatar-ring"><span>س</span></div><b>طلوع طلایی</b><small>قاب آواتار درخشان</small></article>
+        <article class="avatar-style style-rain"><div class="avatar-ring"><span>م</span></div><b>ابر بارانی</b><small>حلقهٔ متحرک آبی</small></article>
+        <article class="avatar-style style-aurora"><div class="avatar-ring"><span>آ</span></div><b>شفق کویر</b><small>طیف رنگی اختصاصی</small></article>
+        <article class="avatar-style style-cloud"><div class="avatar-ring"><span>ن</span></div><b>ابر سپید</b><small>قاب مینیمال ویژه</small></article>
+      </div>
+      <div class="premium-perks">
+        <span>✦ تم اختصاصی چت</span><span>✦ استیکرهای ویژه</span><span>✦ کاور پروفایل</span><span>✦ امضای شخصی</span><span>✦ واکنش‌های ویژه</span><span>✦ قاب‌های فصلی</span>
+      </div>
+      <button class="premium-cta" data-open="premiumRequest">درخواست عضویت پرمیوم <span>←</span></button>
+      <small class="preview-note">در این مرحله فقط درخواست ثبت می‌شود؛ اعطای پرمیوم با تصمیم مدیر است.</small>
+    </section>
+
+    <footer class="footer"><div class="footer-brand"><span class="brand-mark small-mark">☁</span><b>اوج</b></div><span>برای مردم بیرجند، از آسمان بیرجند.</span><span>نسخهٔ آزمایشی طراحی · بدون انتشار در سایت اصلی</span></footer>
+  </main>
+
+  <nav class="mobile-nav"><a class="active" href="#home">⌂<small>خانه</small></a><a href="#weather">☼<small>هوا</small></a><a href="#explore">▧<small>اکسپلور</small></a><a href="#community">◌<small>چت</small></a><button data-open="report">＋<small>گزارش</small></button></nav>
+
+  <div class="modal-backdrop" id="modalBackdrop" hidden>
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <button class="modal-close" id="closeModal" aria-label="بستن">×</button>
+      <p class="eyebrow">اوج · پیش‌نمایش</p><h2 id="modalTitle">پنجرهٔ آزمایشی</h2><div id="modalContent"></div>
+    </section>
+  </div>
+
+  <script src="../config.js"></script>
+  <script src="../api.js"></script>
+  <script src="./preview.js"></script>
+</body>
+</html>

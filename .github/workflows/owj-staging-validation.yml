@@ -1,0 +1,49 @@
+name: Owj staging validation
+
+on:
+  push:
+    branches:
+      - staging/owj-major-redesign
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  syntax:
+    name: Frontend and Edge Function syntax
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout staging branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check browser JavaScript modules
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in preview/*.js; do
+            echo "Checking $file"
+            node --input-type=module --check < "$file"
+          done
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Check Supabase Edge Functions
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in supabase/functions/*/index.ts; do
+            config="$(dirname "$file")/deno.json"
+            echo "Checking $file with $config"
+            deno check --config "$config" "$file"
+          done

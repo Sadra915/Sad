@@ -1,0 +1,380 @@
+import { createClient } from "@supabase/supabase-js";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": Deno.env.get("HAVA_ALLOWED_ORIGIN") ?? "https://sadra915.github.io",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Vary": "Origin",
+};
+
+function json(status: number, body: Record<string, unknown>) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+const restrictionScopes: Record<string, string> = {
+  restrict_post: "post",
+  restrict_comment: "comment",
+  restrict_chat: "chat",
+  suspend: "account",
+  ban: "account",
+};
+
+const moderatorActions = new Set([
+  "warn", "restrict_post", "restrict_comment", "restrict_chat",
+  "suspend", "ban", "restore", "hide_content", "remove_content", "resolve_report",
+  "verify_weather_post", "unverify_weather_post",
+  "verify_weather_observation", "unverify_weather_observation", "reject_weather_observation",
+]);
+
+const administratorActions = new Set([
+  "grant_premium", "revoke_premium", "grant_blue_tick", "revoke_blue_tick",
+  "grant_active_user", "revoke_active_user", "grant_badge", "revoke_badge",
+]);
+
+function validUuid(value: unknown): value is string {
+  return typeof value === "string" && /^[0-9a-f-]{36}$/i.test(value);
+}
+
+async function updateContent(
+  admin: any,
+  targetType: string,
+  targetId: string,
+  action: string,
+) {
+  const update = action === "hide_content"
+    ? { status: "hidden" }
+    : { status: "hidden", deleted_at: new Date().toISOString() };
+
+  const tableByType: Record<string, string> = {
+    post: "posts",
+    comment: "comments",
+    story: "stories",
+    chat_message: "chat_messages",
+  };
+
+  if (targetType === "direct_message") {
+    const { error } = await admin.from("direct_messages")
+      .update({ deleted_at: new Date().toISOString() }).eq("id", targetId);
+    if (error) throw error;
+    return;
+  }
+  if (targetType === "profile") {
+    const { error } = await admin.from("profiles")
+      .update({ is_private: true }).eq("id", targetId);
+    if (error) throw error;
+    return;
+  }
+  if (targetType === "advertisement") {
+    const { error } = await admin.from("ad_campaigns")
+      .update({ status: action === "hide_content" ? "paused" : "rejected" })
+      .eq("id", targetId);
+    if (error) throw error;
+    return;
+  }
+  const table = tableByType[targetType];
+  if (!table) throw new Error("Unsupported content type");
+  const { error } = await admin.from(table).update(update).eq("id", targetId);
+  if (error) throw error;
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json(405, { error: "Method not allowed" });
+
+  try {
+    const authorization = req.headers.get("Authorization");
+    if (!authorization?.startsWith("Bearer ")) {
+      return json(401, { error: "ورود مدیر لازم است." });
+    }
+
+    const url = Deno.env.get("SUPABASE_URL");
+    const secretKey = Deno.env.get("SUPABASE_SECRET_KEYS")
+      ? JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}").default
+      : Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const publishableKey = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS")
+      ? JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") ?? "{}").default
+      : Deno.env.get("SUPABASE_ANON_KEY");
+    if (!url || !secretKey || !publishableKey) {
+      return json(500, { error: "Server is not configured" });
+    }
+
+    const callerClient = createClient(url, publishableKey, {
+      global: { headers: { Authorization: authorization } },
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+    const { data: callerData, error: callerError } = await callerClient.auth.getUser();
+    if (callerError || !callerData.user) {
+      return json(401, { error: "نشست مدیر معتبر نیست." });
+    }
+
+    const admin = createClient(url, secretKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+    const { data: callerRole, error: roleError } = await admin
+      .from("admin_users")
+      .select("role")
+      .eq("user_id", callerData.user.id)
+      .maybeSingle();
+
+    if (roleError || !callerRole?.role) {
+      return json(403, { error: "دسترسی مدیریتی ندارید." });
+    }
+
+    const body = await req.json();
+    const targetUserId = body.target_user_id == null ? null : String(body.target_user_id);
+    const targetId = body.target_id == null ? null : String(body.target_id);
+    const targetType = String(body.target_type ?? "user");
+    const action = String(body.action ?? "");
+    const reason = String(body.reason ?? "").trim();
+    const durationHours = Number(body.duration_hours ?? 0);
+
+    if ((targetUserId !== null && !validUuid(targetUserId)) ||
+        (targetId !== null && !validUuid(targetId)) ||
+        (targetUserId === null && !["hide_content", "remove_content", "resolve_report", "verify_weather_post", "unverify_weather_post", "verify_weather_observation", "unverify_weather_observation", "reject_weather_observation"].includes(action)) ||
+        targetUserId === callerData.user.id ||
+        reason.length < 5 || reason.length > 1000) {
+      return json(400, { error: "اطلاعات اقدام مدیریتی معتبر نیست." });
+    }
+
+    const role = String(callerRole.role);
+    const isOwner = role === "owner";
+    const isAdmin = isOwner || role === "admin";
+    const isModerator = ["owner", "admin", "moderator"].includes(role);
+    const isAdsManager = ["owner", "admin", "ads_manager"].includes(role);
+
+    if ((moderatorActions.has(action) && !isModerator) ||
+        (administratorActions.has(action) && !isAdmin) ||
+        (action === "resolve_report" && !isModerator) ||
+        (action === "grant_admin_tick" || action === "revoke_admin_tick") && !isOwner ||
+        (!moderatorActions.has(action) && !administratorActions.has(action) &&
+          action !== "grant_admin_tick" && action !== "revoke_admin_tick")) {
+      return json(403, { error: "این سطح دسترسی برای اقدام انتخاب‌شده کافی نیست." });
+    }
+
+    if (action === "resolve_report" && !validUuid(body.report_id)) {
+      return json(400, { error: "شناسهٔ گزارش معتبر نیست." });
+    }
+    if ((action === "verify_weather_post" || action === "unverify_weather_post") &&
+        (targetType !== "post" || !validUuid(targetId))) {
+      return json(400, { error: "برای تأیید هواشناسی باید یک پست معتبر انتخاب شود." });
+    }
+    if (["verify_weather_observation", "unverify_weather_observation", "reject_weather_observation"].includes(action) &&
+        (targetType !== "weather_observation" || !validUuid(targetId))) {
+      return json(400, { error: "شناسهٔ گزارش هواشناسی معتبر نیست." });
+    }
+    if ((action === "hide_content" || action === "remove_content") &&
+        (!validUuid(targetId) || !["post", "comment", "story", "chat_message", "direct_message", "advertisement", "profile"].includes(targetType))) {
+      return json(400, { error: "شناسه یا نوع محتوا معتبر نیست." });
+    }
+    if (targetType === "advertisement" && !isAdsManager) {
+      return json(403, { error: "برای مدیریت تبلیغ دسترسی لازم را ندارید." });
+    }
+
+    const now = new Date().toISOString();
+    let expiresAt: string | null = null;
+    if (durationHours > 0) {
+      if (!Number.isFinite(durationHours) || durationHours > 24 * 365) {
+        return json(400, { error: "مدت محدودیت معتبر نیست." });
+      }
+      expiresAt = new Date(Date.now() + durationHours * 3600000).toISOString();
+    }
+    if (action === "suspend" && durationHours <= 0) {
+      return json(400, { error: "برای تعلیق موقت باید مدت محرومیت را مشخص کنید." });
+    }
+
+    let actionMetadata: Record<string, unknown> = {};
+
+    if (action === "verify_weather_post" || action === "unverify_weather_post") {
+      const verified = action === "verify_weather_post";
+      const { data: post, error: postError } = await admin.from("posts")
+        .select("id,author_id,kind,weather_verified")
+        .eq("id", targetId)
+        .maybeSingle();
+      if (postError || !post) return json(404, { error: "گزارش موردنظر پیدا نشد." });
+      if (!["rain", "dust", "snow", "storm"].includes(post.kind)) {
+        return json(400, { error: "فقط گزارش‌های هواشناسی می‌توانند نشان اعتبار بگیرند." });
+      }
+      const { error } = await admin.from("posts").update({
+        weather_verified: verified,
+        weather_verified_by: verified ? callerData.user.id : null,
+        weather_verified_at: verified ? now : null,
+      }).eq("id", targetId);
+      if (error) throw error;
+      actionMetadata = { target_type: "post", target_id: targetId, weather_verified: verified, kind: post.kind };
+    } else if (["verify_weather_observation", "unverify_weather_observation", "reject_weather_observation"].includes(action)) {
+      const nextStatus = action === "verify_weather_observation" ? "verified"
+        : action === "reject_weather_observation" ? "rejected" : "pending";
+      const { data: observation, error: observationError } = await admin
+        .from("weather_observations")
+        .select("id,reporter_id,observation_type,status")
+        .eq("id", targetId)
+        .maybeSingle();
+      if (observationError || !observation) return json(404, { error: "گزارش مردمی پیدا نشد." });
+      const { error } = await admin.from("weather_observations").update({
+        status: nextStatus,
+        verified_by: nextStatus === "verified" ? callerData.user.id : null,
+        verified_at: nextStatus === "verified" ? now : null,
+        moderator_note: reason,
+      }).eq("id", targetId);
+      if (error) throw error;
+      actionMetadata = {
+        target_type: "weather_observation",
+        target_id: targetId,
+        reporter_id: observation.reporter_id,
+        observation_type: observation.observation_type,
+        previous_status: observation.status,
+        status: nextStatus,
+      };
+    } else if (action === "hide_content" || action === "remove_content") {
+      await updateContent(admin, targetType, targetId!, action);
+      actionMetadata = { target_type: targetType, target_id: targetId };
+    } else if (action === "resolve_report") {
+      const reportStatus = String(body.report_status ?? "");
+      if (!["resolved", "dismissed"].includes(reportStatus)) {
+        return json(400, { error: "وضعیت نهایی گزارش معتبر نیست." });
+      }
+      const { error } = await admin.from("content_reports").update({
+        status: reportStatus,
+        resolution_note: reason,
+        resolved_at: now,
+        assigned_to: callerData.user.id,
+      }).eq("id", String(body.report_id));
+      if (error) throw error;
+      actionMetadata = { report_id: body.report_id, report_status: reportStatus };
+    } else if (action === "suspend" || action === "ban") {
+      const banDuration = action === "suspend"
+        ? `${durationHours}h`
+        : (durationHours > 0 ? `${durationHours}h` : "876000h");
+      const { error: authBanError } = await admin.auth.admin.updateUserById(targetUserId!, {
+        ban_duration: banDuration,
+      });
+      if (authBanError) throw authBanError;
+
+      const { error } = await admin.from("user_restrictions").insert({
+        user_id: targetUserId,
+        scope: "account",
+        reason,
+        created_by: callerData.user.id,
+        expires_at: action === "suspend" ? expiresAt : null,
+      });
+      if (error) throw error;
+      actionMetadata = { auth_ban_duration: banDuration, expires_at: expiresAt };
+    } else if (restrictionScopes[action]) {
+      const { error } = await admin.from("user_restrictions").insert({
+        user_id: targetUserId,
+        scope: restrictionScopes[action],
+        reason,
+        created_by: callerData.user.id,
+        expires_at: expiresAt,
+      });
+      if (error) throw error;
+      actionMetadata = { scope: restrictionScopes[action], expires_at: expiresAt };
+    } else if (action === "restore") {
+      const { error: unbanError } = await admin.auth.admin.updateUserById(targetUserId!, {
+        ban_duration: "none",
+      });
+      if (unbanError) throw unbanError;
+      const { error } = await admin.from("user_restrictions")
+        .update({ revoked_at: now, revoked_by: callerData.user.id, revoke_reason: reason })
+        .eq("user_id", targetUserId)
+        .is("revoked_at", null);
+      if (error) throw error;
+      actionMetadata = { auth_ban_duration: "none" };
+    } else if (action === "grant_premium" || action === "revoke_premium") {
+      const isGrant = action === "grant_premium";
+      const premiumUntil = isGrant ? expiresAt : null;
+      const { error } = await admin.from("profiles").update({
+        premium_tick: isGrant,
+        premium_expires_at: premiumUntil,
+      }).eq("id", targetUserId);
+      if (error) throw error;
+
+      const { data: premiumItems, error: itemsError } = await admin
+        .from("cosmetic_catalog").select("id").eq("tier", "premium");
+      if (itemsError) throw itemsError;
+      if (isGrant && premiumItems?.length) {
+        const { error: grantError } = await admin.from("user_cosmetics").upsert(
+          premiumItems.map((item: { id: string }) => ({
+            user_id: targetUserId,
+            cosmetic_id: item.id,
+            granted_by: callerData.user.id,
+          })),
+          { onConflict: "user_id,cosmetic_id" },
+        );
+        if (grantError) throw grantError;
+      } else if (!isGrant && premiumItems?.length) {
+        const premiumIds = premiumItems.map((item: { id: string }) => item.id);
+        const { error: revokeError } = await admin.from("user_cosmetics")
+          .delete().eq("user_id", targetUserId).in("cosmetic_id", premiumIds);
+        if (revokeError) throw revokeError;
+        const { error: resetError } = await admin.from("profiles").update({
+          avatar_frame_slug: "frame-default",
+          profile_theme_slug: "theme-sky",
+          chat_theme_slug: "chat-cloud",
+          message_effect_slug: null,
+        }).eq("id", targetUserId);
+        if (resetError) throw resetError;
+      }
+      actionMetadata = { premium_expires_at: premiumUntil, cosmetics_granted: isGrant };
+    } else if (action === "grant_blue_tick" || action === "revoke_blue_tick" ||
+               action === "grant_admin_tick" || action === "revoke_admin_tick" ||
+               action === "grant_active_user" || action === "revoke_active_user") {
+      if (action.includes("admin_tick")) {
+        const { data: targetAdmin, error: targetAdminError } = await admin
+          .from("admin_users").select("user_id").eq("user_id", targetUserId).maybeSingle();
+        if (targetAdminError) throw targetAdminError;
+        if (!targetAdmin) return json(400, { error: "نشان مدیر فقط برای اعضای واقعی تیم قابل اعطا است." });
+      }
+      const field = action.includes("blue_tick") ? "blue_tick" :
+        action.includes("admin_tick") ? "admin_tick" : "active_user";
+      const enabled = action.startsWith("grant_");
+      const { error } = await admin.from("profiles")
+        .update({ [field]: enabled }).eq("id", targetUserId);
+      if (error) throw error;
+      actionMetadata = { field, enabled };
+    } else if (action === "grant_badge" || action === "revoke_badge") {
+      const badgeId = String(body.badge_id ?? "");
+      if (!badgeId || badgeId.length > 80) {
+        return json(400, { error: "شناسهٔ نشان معتبر نیست." });
+      }
+      if (action === "grant_badge") {
+        const { error } = await admin.from("user_badges").upsert({
+          user_id: targetUserId, badge_id: badgeId, awarded_by: callerData.user.id,
+        });
+        if (error) throw error;
+      } else {
+        const { error } = await admin.from("user_badges").delete()
+          .eq("user_id", targetUserId).eq("badge_id", badgeId);
+        if (error) throw error;
+      }
+      actionMetadata = { badge_id: badgeId };
+    } else if (action === "warn") {
+      actionMetadata = { warning: true };
+    }
+
+    const { error: auditError } = await admin.from("moderation_actions").insert({
+      actor_id: callerData.user.id,
+      target_user_id: targetUserId,
+      target_type: targetType === "chat_message" ? "room_message" : targetType === "advertisement" ? "ad" : targetType,
+      target_id: targetId ?? targetUserId,
+      action,
+      reason,
+      expires_at: expiresAt,
+      metadata: actionMetadata,
+    });
+    if (auditError) throw auditError;
+
+    return json(200, {
+      success: true,
+      action,
+      target_user_id: targetUserId,
+      target_id: targetId,
+    });
+  } catch (error) {
+    console.error("admin-user-action failure", error);
+    return json(400, { error: "اقدام مدیریتی انجام نشد. دسترسی و اطلاعات را بررسی کنید." });
+  }
+});
