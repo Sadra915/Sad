@@ -79,7 +79,7 @@ function backendReady() {
 }
 function requireBackend() {
   if (backendReady()) return true;
-  toast("برای اتصال واقعی، ابتدا URL و Publishable Key محیط آزمایشی را در runtime-config.js وارد کن.", true);
+  toast("اتصال امن دیتابیس اوج هنوز در تنظیمات این نسخه وارد نشده است.", true);
   return false;
 }
 function requireAuth() {
@@ -111,6 +111,7 @@ function wireModal() {
 function switchView(view) {
   $$(".view").forEach(section => section.classList.toggle("active", section.id === "view-" + view));
   $$("[data-view]").forEach(button => button.classList.toggle("active", button.dataset.view === view));
+  if (view === "weather") loadWeatherHub();
   if (view === "rooms") loadRooms();
   if (view === "saved") loadSaved();
   if (view === "profile") loadProfileView();
@@ -118,8 +119,120 @@ function switchView(view) {
   if (view === "explore") loadExplore();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
+async function castPollVote(button) {
+  if (!requireAuth() || !requireBackend()) return;
+  button.disabled = true;
+  const { error } = await supabase.from("post_poll_votes").insert({
+    poll_id: button.dataset.pollId,
+    option_id: button.dataset.optionId,
+    voter_id: currentUser.id,
+  });
+  if (error) {
+    button.disabled = false;
+    return toast(error.code === "23505" ? "این گزینه را قبلاً انتخاب کرده‌ای." : error.message, true);
+  }
+  toast("رأی تو ثبت شد.");
+  await loadFeed();
+}
+
+async function loadWeatherHub() {
+  if (!requireBackend()) return;
+  const alertsPanel = $("#weatherAlertList");
+  const observationsPanel = $("#weatherObservationsList");
+  if (alertsPanel) alertsPanel.innerHTML = '<div class="loading-line">در حال دریافت هشدارها…</div>';
+  if (observationsPanel) observationsPanel.innerHTML = '<div class="loading-line">در حال دریافت گزارش‌ها…</div>';
+  const now = new Date().toISOString();
+  const [alertsResult, observationsResult] = await Promise.all([
+    supabase.from("weather_alerts")
+      .select("id,title,body,alert_type,severity,city,neighborhood,starts_at,ends_at,source_label")
+      .eq("city", "بیرجند").eq("status", "published").lte("starts_at", now)
+      .order("starts_at", { ascending: false }).limit(12),
+    supabase.from("weather_observations")
+      .select("id,observation_type,description,city,neighborhood,observed_at,temperature_c,wind_speed_kmh,precipitation_mm")
+      .eq("city", "بیرجند").eq("status", "verified")
+      .order("observed_at", { ascending: false }).limit(25),
+  ]);
+  if (alertsPanel) {
+    const alerts = (alertsResult.data ?? []).filter(item => !item.ends_at || new Date(item.ends_at).getTime() > Date.now());
+    alertsPanel.innerHTML = alertsResult.error
+      ? '<div class="inline-empty">دریافت هشدارها ناموفق بود.</div>'
+      : alerts.map(alert => {
+          const icon = ({rain:"🌧️",snow:"❄️",dust:"🌫️",wind:"💨",heat:"🌡️",cold:"🧊",storm:"⛈️",flood:"🌊",road:"🚧",general:"📢"})[alert.alert_type] || "📢";
+          const severity = ({info:"اطلاع‌رسانی",watch:"مراقبت",warning:"هشدار",emergency:"اضطراری"})[alert.severity] || "اطلاعیه";
+          return `<article class="weather-alert severity-${esc(alert.severity)}"><span class="weather-alert-icon">${icon}</span><div><b>${esc(alert.title)} · ${severity}</b><p>${esc(alert.body)}</p><small>${esc(alert.neighborhood || alert.city)} · ${esc(dateLabel(alert.starts_at))}${alert.source_label ? " · " + esc(alert.source_label) : ""}</small></div></article>`;
+        }).join("") || '<div class="inline-empty">در حال حاضر هشدار فعالی برای بیرجند ثبت نشده است.</div>';
+  }
+  if (observationsPanel) {
+    const types = ({rain:"بارش",snow:"برف",dust:"گردوغبار",wind:"باد",fog:"مه",heat:"گرما",cold:"سرما",storm:"توفان",hail:"تگرگ",other:"سایر"});
+    observationsPanel.innerHTML = observationsResult.error
+      ? '<div class="inline-empty">دریافت گزارش‌ها ناموفق بود.</div>'
+      : (observationsResult.data ?? []).map(item => {
+          const details = [
+            item.temperature_c == null ? "" : `🌡️ ${Number(item.temperature_c).toLocaleString("fa-IR")}°`,
+            item.wind_speed_kmh == null ? "" : `💨 ${Number(item.wind_speed_kmh).toLocaleString("fa-IR")} km/h`,
+            item.precipitation_mm == null ? "" : `🌧️ ${Number(item.precipitation_mm).toLocaleString("fa-IR")} mm`,
+          ].filter(Boolean).join(" · ");
+          return `<article class="weather-observation"><span class="weather-observation-icon">✓</span><div><b>${esc(types[item.observation_type] || item.observation_type)} · ${esc(item.neighborhood || item.city)}</b><p>${esc(item.description)}</p><small>${esc(dateLabel(item.observed_at))}${details ? " · " + esc(details) : ""}</small></div></article>`;
+        }).join("") || '<div class="inline-empty">هنوز گزارش تأییدشده‌ای ثبت نشده است.</div>';
+  }
+}
+function openWeatherObservationForm() {
+  if (!requireAuth() || !requireBackend()) return;
+  openModal("ثبت مشاهدهٔ هوا در بیرجند", `
+    <form class="modal-form" id="weatherObservationForm">
+      <label>نوع مشاهده<select name="observation_type" required>
+        <option value="rain">بارش</option><option value="snow">برف</option><option value="dust">گردوغبار</option><option value="wind">باد</option><option value="fog">مه</option><option value="heat">گرما</option><option value="cold">سرما</option><option value="storm">توفان</option><option value="hail">تگرگ</option><option value="other">سایر</option>
+      </select></label>
+      <label>توضیحات<textarea name="description" minlength="5" maxlength="700" required placeholder="چه چیزی، کجا و چه زمانی مشاهده کردی؟"></textarea></label>
+      <label>محله (اختیاری)<input name="neighborhood" maxlength="80" placeholder="مثلاً معلم یا مهرشهر"></label>
+      <label>دمای مشاهده‌شده (°C)<input name="temperature_c" type="number" min="-90" max="65" step="0.1"></label>
+      <label>سرعت باد (km/h)<input name="wind_speed_kmh" type="number" min="0" max="400" step="0.1"></label>
+      <label>میزان بارش (mm)<input name="precipitation_mm" type="number" min="0" max="1500" step="0.1"></label>
+      <label class="file-picker">＋ افزودن تصویر (اختیاری)<input name="evidence" type="file" accept="image/jpeg,image/png,image/webp" hidden></label>
+      <div data-form-error class="form-error"></div>
+      <button class="modal-submit" type="submit">ارسال برای اعتبارسنجی</button>
+      <small class="modal-hint">گزارش ابتدا در صف بررسی قرار می‌گیرد و فقط پس از تأیید مدیر در بخش عمومی نمایش داده می‌شود.</small>
+    </form>`);
+  $("#weatherObservationForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = Object.fromEntries(new FormData(form));
+    const button = $('button[type="submit"]', form);
+    button.disabled = true;
+    button.textContent = "در حال ارسال…";
+    let media = null;
+    try {
+      const file = new FormData(form).get("evidence");
+      if (file instanceof File && file.size) media = await uploadMedia(file, "weather");
+      const toNumber = value => String(value ?? "").trim() === "" ? null : Number(value);
+      const { error } = await supabase.from("weather_observations").insert({
+        reporter_id: currentUser.id,
+        city: "بیرجند",
+        neighborhood: String(values.neighborhood ?? "").trim() || null,
+        observation_type: values.observation_type,
+        description: String(values.description ?? "").trim(),
+        temperature_c: toNumber(values.temperature_c),
+        wind_speed_kmh: toNumber(values.wind_speed_kmh),
+        precipitation_mm: toNumber(values.precipitation_mm),
+        media_path: media?.path ?? null,
+      });
+      if (error) {
+        if (media?.path) await supabase.storage.from("owj-media").remove([media.path]);
+        throw error;
+      }
+      closeModal();
+      toast("گزارشت به صف اعتبارسنجی ارسال شد.");
+      loadWeatherHub();
+    } catch (error) {
+      showFormError(form, error.message || "ارسال گزارش انجام نشد.");
+      button.disabled = false;
+      button.textContent = "ارسال برای اعتبارسنجی";
+    }
+  });
+}
+
 function wireNavigation() {
-  $$("[data-view]").forEach(button => button.addEventListener("click", () => switchView(button.dataset.view)));
+  $("[data-view]").forEach(button => button.addEventListener("click", () => switchView(button.dataset.view)));
   $("#themeToggle").addEventListener("click", () => {
     document.body.classList.toggle("dark");
     localStorage.setItem("owj-social-theme", document.body.classList.contains("dark") ? "dark" : "light");
@@ -131,7 +244,9 @@ function wireNavigation() {
   $("#composerTrigger").addEventListener("click", openComposer);
   $("#mobileCreate").addEventListener("click", openComposer);
   $("#quickPhoto").addEventListener("click", () => openComposer("image"));
-  $("#quickWeather").addEventListener("click", () => openComposer("weather"));
+  $("#quickWeather").addEventListener("click", openWeatherObservationForm);
+  $("#quickPoll").addEventListener("click", () => openComposer("poll"));
+  $("#weatherReportButton")?.addEventListener("click", openWeatherObservationForm);
   $("#addStory").addEventListener("click", openStoryComposer);
   $("#requestPremium").addEventListener("click", () => openAccountRequest("premium"));
   $("#editProfile").addEventListener("click", openEditProfile);
@@ -389,12 +504,28 @@ function openComposer(prefill = "") {
       <div id="filePreview"></div>
       <label>محدودهٔ تقریبی (اختیاری)<input name="location_label" maxlength="100" placeholder="مثلاً شمال شهر / محلهٔ معلم"></label>
       <label>مخاطب<select name="visibility"><option value="public">همهٔ کاربران</option><option value="followers">دنبال‌کنندگان</option><option value="private">فقط من</option></select></label>
+      <label class="poll-toggle"><input type="checkbox" name="enable_poll" id="enablePoll"> افزودن نظرسنجی به این پست</label>
+      <div id="pollFields" hidden>
+        <label>پرسش نظرسنجی<input name="poll_question" minlength="5" maxlength="120" placeholder="نظر شما دربارهٔ وضعیت هوا چیست؟"></label>
+        <label>گزینهٔ اول<input name="poll_option_1" maxlength="60" placeholder="مثلاً آفتابی"></label>
+        <label>گزینهٔ دوم<input name="poll_option_2" maxlength="60" placeholder="مثلاً نیمه‌ابری"></label>
+        <label>گزینهٔ سوم (اختیاری)<input name="poll_option_3" maxlength="60" placeholder="مثلاً ابری"></label>
+        <label>گزینهٔ چهارم (اختیاری)<input name="poll_option_4" maxlength="60" placeholder="مثلاً بارانی"></label>
+        <label><input type="checkbox" name="poll_allow_multiple"> امکان انتخاب چند گزینه</label>
+      </div>
       <div data-form-error class="form-error"></div>
       <button class="modal-submit" type="submit">انتشار فوری</button>
       <small class="modal-hint">پست عمومی پس از ثبت بلافاصله نمایش داده می‌شود. در صورت گزارش تخلف، مدیر می‌تواند آن را بررسی یا مخفی کند.</small>
     </form>`);
   const form = $("#postForm");
   if (prefill === "weather") $('select[name="kind"]', form).value = "rain";
+  if (prefill === "poll") {
+    $("#enablePoll", form).checked = true;
+    $("#pollFields", form).hidden = false;
+  }
+  $("#enablePoll", form).addEventListener("change", event => {
+    $("#pollFields", form).hidden = !event.target.checked;
+  });
   $('input[name="media"]', form).addEventListener("change", event => {
     pendingFile = event.target.files?.[0] ?? null;
     $("#filePreview").innerHTML = pendingFile
@@ -429,16 +560,32 @@ async function submitPost(event) {
       media_size_bytes: media?.size ?? null,
       status: "approved",
     };
-    const { error } = await supabase.from("posts").insert(row);
+    const { data: createdPost, error } = await supabase.from("posts").insert(row).select("id").single();
     if (error) {
       if (media?.path) await supabase.storage.from("owj-media").remove([media.path]);
       throw error;
+    }
+    let pollWarning = false;
+    if (data.enable_poll === "on") {
+      const options = [data.poll_option_1, data.poll_option_2, data.poll_option_3, data.poll_option_4]
+        .map(value => String(value ?? "").trim()).filter(Boolean);
+      const { error: pollError } = await supabase.rpc("create_post_poll", {
+        p_post_id: createdPost.id,
+        p_question: String(data.poll_question ?? "").trim(),
+        p_options: options,
+        p_allow_multiple: data.poll_allow_multiple === "on",
+        p_ends_at: null,
+      });
+      if (pollError) {
+        pollWarning = true;
+        console.warn("Poll creation:", pollError.message);
+      }
     }
     pendingFile = null;
     closeModal();
     feedOffset = 0;
     await loadFeed();
-    toast("گزارشت منتشر شد.");
+    toast(pollWarning ? "پست منتشر شد؛ اما نظرسنجی ثبت نشد. متن پرسش و حداقل دو گزینه را بررسی کن." : "گزارشت منتشر شد.");
   } catch (error) {
     console.error(error);
     showFormError(form, error.message || "انتشار گزارش انجام نشد.");
@@ -520,7 +667,7 @@ async function avatarMarkup(user, sizeClass = "") {
 async function loadFeed(append = false, overrideKind = null, containerId = "feedList") {
   if (!requireBackend()) {
     if (containerId === "feedList") {
-      $("#feedList").innerHTML = '<div class="inline-empty">ظاهر جدید اوج آماده است. برای فید زنده، دیتابیس آزمایشی را به این پیش‌نمایش وصل کن.</div>';
+      $("#feedList").innerHTML = '<div class="inline-empty">برای نمایش فید زنده، اتصال دیتابیس اوج را بررسی کن.</div>';
     }
     return;
   }
@@ -547,11 +694,21 @@ async function loadFeed(append = false, overrideKind = null, containerId = "feed
     return;
   }
   const postIds = posts.map(post => post.id);
-  const [likesResult, commentsResult, myLikesResult] = await Promise.all([
+  const [likesResult, commentsResult, myLikesResult, pollResult] = await Promise.all([
     supabase.from("post_likes").select("post_id,user_id").in("post_id", postIds),
     supabase.from("comments").select("id,post_id,author_id,body,created_at").in("post_id", postIds).eq("status", "approved").is("deleted_at", null).order("created_at", { ascending: false }),
     currentUser ? supabase.from("post_likes").select("post_id").eq("user_id", currentUser.id).in("post_id", postIds) : Promise.resolve({ data: [], error: null }),
+    supabase.from("post_polls").select("id,post_id,question,allow_multiple,ends_at").in("post_id", postIds),
   ]);
+  const pollRows = pollResult.data ?? [];
+  const pollIds = pollRows.map(poll => poll.id);
+  const [pollOptionsResult, pollVotesResult, myPollVotesResult] = pollIds.length
+    ? await Promise.all([
+        supabase.from("post_poll_options").select("id,poll_id,option_text,position").in("poll_id", pollIds).order("position"),
+        supabase.from("post_poll_votes").select("poll_id,option_id").in("poll_id", pollIds),
+        currentUser ? supabase.from("post_poll_votes").select("poll_id,option_id").eq("voter_id", currentUser.id).in("poll_id", pollIds) : Promise.resolve({ data: [], error: null }),
+      ])
+    : [{ data: [], error: null }, { data: [], error: null }, { data: [], error: null }];
   const likeCounts = new Map();
   for (const like of likesResult.data ?? []) likeCounts.set(like.post_id, (likeCounts.get(like.post_id) ?? 0) + 1);
   const commentsByPost = new Map();
@@ -561,6 +718,17 @@ async function loadFeed(append = false, overrideKind = null, containerId = "feed
     commentsByPost.set(comment.post_id, list);
   }
   const myLikes = new Set((myLikesResult.data ?? []).map(item => item.post_id));
+  const pollCounts = new Map();
+  for (const vote of pollVotesResult.data ?? []) {
+    pollCounts.set(vote.option_id, (pollCounts.get(vote.option_id) ?? 0) + 1);
+  }
+  const myPollOptions = new Set((myPollVotesResult.data ?? []).map(vote => vote.option_id));
+  const pollsByPost = new Map();
+  for (const poll of pollRows) {
+    const options = (pollOptionsResult.data ?? []).filter(option => option.poll_id === poll.id)
+      .map(option => ({ ...option, count: pollCounts.get(option.id) ?? 0, selected: myPollOptions.has(option.id) }));
+    pollsByPost.set(poll.post_id, { ...poll, options, myVotes: options.filter(option => option.selected).map(option => option.id) });
+  }
   const profiles = await loadProfiles([
     ...posts.map(post => post.author_id),
     ...(commentsResult.data ?? []).map(comment => comment.author_id),
@@ -580,6 +748,7 @@ async function loadFeed(append = false, overrideKind = null, containerId = "feed
     profiles,
     followedIds.has(post.author_id),
     currentUser?.id === post.author_id,
+    pollsByPost.get(post.id) ?? null,
   )));
   if (append) container.insertAdjacentHTML("beforeend", html.join(""));
   else container.innerHTML = html.join("");
@@ -589,12 +758,33 @@ async function loadFeed(append = false, overrideKind = null, containerId = "feed
   wirePostActions(container);
   if (containerId === "feedList") await maybeRenderAd(posts.length);
 }
-async function renderPost(post, author, likes, liked, comments, commentProfiles = new Map(), isFollowing = false, isOwnPost = false) {
+function renderPoll(poll) {
+  if (!poll?.options?.length) return "";
+  const total = poll.options.reduce((sum, option) => sum + option.count, 0);
+  const closed = poll.ends_at && new Date(poll.ends_at).getTime() <= Date.now();
+  const lockedSingle = !poll.allow_multiple && poll.myVotes?.length > 0;
+  return `
+    <section class="post-poll" data-poll-id="${esc(poll.id)}">
+      <div class="post-poll-head"><b>${esc(poll.question)}</b><small>${poll.allow_multiple ? "چندانتخابی" : "یک انتخاب"} ${closed ? "· پایان‌یافته" : ""}</small></div>
+      ${poll.options.map(option => {
+        const percent = total ? Math.round(option.count / total * 100) : 0;
+        const disabled = closed || lockedSingle;
+        return `<button class="poll-option ${option.selected ? "selected" : ""}" data-poll-vote data-poll-id="${esc(poll.id)}" data-option-id="${esc(option.id)}" ${disabled ? "disabled" : ""}>
+          <span class="poll-bar" style="width:${percent}%"></span>
+          <span class="poll-option-text">${esc(option.option_text)}</span>
+          <span class="poll-count">${percent.toLocaleString("fa-IR")}٪ · ${option.count.toLocaleString("fa-IR")}</span>
+        </button>`;
+      }).join("")}
+      <small class="poll-total">${total.toLocaleString("fa-IR")} رأی</small>
+    </section>`;
+}
+async function renderPost(post, author, likes, liked, comments, commentProfiles = new Map(), isFollowing = false, isOwnPost = false, poll = null) {
   const mediaUrl = post.media_path ? await signedUrl(post.media_path) : "";
   const avatar = await avatarMarkup(author);
   const media = mediaUrl ? (post.media_type === "video"
     ? `<video class="post-video" src="${esc(safeUrl(mediaUrl))}" controls playsinline preload="metadata"></video>`
     : `<img class="post-media" src="${esc(safeUrl(mediaUrl))}" alt="${esc(post.title)}" loading="lazy">`) : "";
+  const pollHtml = poll ? renderPoll(poll) : "";
   const commentsHtml = comments.map(comment => {
     const commentAuthor = commentProfiles.get(comment.author_id);
     return `<div class="comment-line"><b>${esc(commentAuthor?.display_name || "کاربر اوج")} ${ticksMarkup(commentAuthor)}</b>${esc(comment.body)} <button class="post-report" data-report-type="comment" data-report-id="${esc(comment.id)}" data-reported-user-id="${esc(comment.author_id)}">گزارش</button></div>`;
@@ -612,6 +802,7 @@ async function renderPost(post, author, likes, liked, comments, commentProfiles 
       ${post.body ? `<p class="post-body">${esc(post.body)}</p>` : ""}
       ${media}
       ${post.location_label ? `<div class="post-location">⌖ ${esc(post.location_label)} · بیرجند</div>` : ""}
+      ${pollHtml}
       <div class="post-stats"><span>${likes.toLocaleString("fa-IR")} پسند</span><span>${comments.length.toLocaleString("fa-IR")} دیدگاه قابل نمایش</span></div>
       <div class="post-actions">
         <button class="like-post ${liked ? "liked" : ""}" data-post-id="${esc(post.id)}">${liked ? "♥" : "♡"} <span>پسندیدن</span></button>
@@ -643,7 +834,12 @@ function wirePostActions(container = document) {
     const form = `[data-post-id="${CSS.escape(button.dataset.postId)}"] .comment-form input`;
     $(form)?.focus();
   }));
-  $$(".save-post", container).forEach(button => button.addEventListener("click", () => savePost(button.dataset.postId)));
+  $(".save-post", container).forEach(button => button.addEventListener("click", () => savePost(button.dataset.postId)));
+  $("[data-poll-vote]", container).forEach(button => {
+    if (button.dataset.pollBound) return;
+    button.dataset.pollBound = "1";
+    button.addEventListener("click", () => castPollVote(button));
+  });
   $$(".share-post", container).forEach(button => button.addEventListener("click", () => sharePost(button.dataset.postId)));
   $$(".follow-user", container).forEach(button => {
     if (button.dataset.followBound) return;
