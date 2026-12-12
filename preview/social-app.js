@@ -561,18 +561,25 @@ async function loadFeed(append = false, overrideKind = null, containerId = "feed
     commentsByPost.set(comment.post_id, list);
   }
   const myLikes = new Set((myLikesResult.data ?? []).map(item => item.post_id));
-  const commentProfiles = await loadProfiles((commentsResult.data ?? []).map(comment => comment.author_id));
   const profiles = await loadProfiles([
     ...posts.map(post => post.author_id),
     ...(commentsResult.data ?? []).map(comment => comment.author_id),
   ]);
+  const followResult = currentUser
+    ? await supabase.from("user_follows").select("followed_id")
+        .eq("follower_id", currentUser.id)
+        .in("followed_id", [...new Set(posts.map(post => post.author_id).filter(id => id !== currentUser.id))])
+    : { data: [], error: null };
+  const followedIds = new Set((followResult.data ?? []).map(item => item.followed_id));
   const html = await Promise.all(posts.map(post => renderPost(
     post,
     profiles.get(post.author_id),
     likeCounts.get(post.id) ?? 0,
     myLikes.has(post.id),
     commentsByPost.get(post.id) ?? [],
-    commentProfiles,
+    profiles,
+    followedIds.has(post.author_id),
+    currentUser?.id === post.author_id,
   )));
   if (append) container.insertAdjacentHTML("beforeend", html.join(""));
   else container.innerHTML = html.join("");
@@ -582,7 +589,7 @@ async function loadFeed(append = false, overrideKind = null, containerId = "feed
   wirePostActions(container);
   if (containerId === "feedList") await maybeRenderAd(posts.length);
 }
-async function renderPost(post, author, likes, liked, comments, commentProfiles = new Map()) {
+async function renderPost(post, author, likes, liked, comments, commentProfiles = new Map(), isFollowing = false, isOwnPost = false) {
   const mediaUrl = post.media_path ? await signedUrl(post.media_path) : "";
   const avatar = await avatarMarkup(author);
   const media = mediaUrl ? (post.media_type === "video"
@@ -597,6 +604,7 @@ async function renderPost(post, author, likes, liked, comments, commentProfiles 
       <header class="post-author">
         ${avatar}
         <div class="post-author-meta"><b>${esc(author?.display_name || author?.username || "کاربر اوج")} ${ticksMarkup(author)}</b><small>@${esc(author?.username || "owj_user")} · ${esc(dateLabel(post.created_at))}</small></div>
+        ${!isOwnPost ? `<button class="follow-user ${isFollowing ? "following" : ""}" data-user-id="${esc(post.author_id)}">${isFollowing ? "دنبال می‌کنی" : "دنبال‌کردن"}</button>` : ""}
         <button class="more-button" data-report-type="post" data-report-id="${esc(post.id)}" aria-label="گزارش پست">•••</button>
       </header>
       <span class="post-kind">${esc(kindLabel(post.kind))}</span>
@@ -637,6 +645,11 @@ function wirePostActions(container = document) {
   }));
   $$(".save-post", container).forEach(button => button.addEventListener("click", () => savePost(button.dataset.postId)));
   $$(".share-post", container).forEach(button => button.addEventListener("click", () => sharePost(button.dataset.postId)));
+  $$(".follow-user", container).forEach(button => {
+    if (button.dataset.followBound) return;
+    button.dataset.followBound = "1";
+    button.addEventListener("click", () => toggleFollow(button.dataset.userId, button));
+  });
   $$("[data-report-type]", container).forEach(button => {
     if (button.dataset.reportBound) return;
     button.dataset.reportBound = "1";
@@ -647,6 +660,28 @@ function wirePostActions(container = document) {
     ));
   });
 }
+async function toggleFollow(userId, button) {
+  if (!requireAuth() || !requireBackend()) return;
+  if (userId === currentUser.id) return;
+  button.disabled = true;
+  const following = button.classList.contains("following");
+  const result = following
+    ? await supabase.from("user_follows").delete().eq("follower_id", currentUser.id).eq("followed_id", userId)
+    : await supabase.from("user_follows").insert({ follower_id: currentUser.id, followed_id: userId });
+  button.disabled = false;
+  if (result.error) {
+    if (!following && result.error.code === "23505") {
+      button.classList.add("following");
+      button.textContent = "دنبال می‌کنی";
+      return;
+    }
+    return toast(result.error.message, true);
+  }
+  button.classList.toggle("following", !following);
+  button.textContent = following ? "دنبال‌کردن" : "دنبال می‌کنی";
+  toast(following ? "دنبال‌کردن لغو شد." : "اکنون این گزارشگر را دنبال می‌کنی.");
+}
+
 async function toggleLike(postId, button) {
   if (!requireAuth() || !requireBackend()) return;
   button.disabled = true;
