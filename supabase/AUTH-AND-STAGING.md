@@ -29,7 +29,8 @@ Edge Functions از متغیرهای مدیریت‌شدهٔ Supabase استفا
 - `SUPABASE_URL`
 - `SUPABASE_PUBLISHABLE_KEYS` (JSON، کلید `default`)
 - `SUPABASE_SECRET_KEYS` (JSON، کلید `default`)
-- `HAVA_ALLOWED_ORIGIN` (دامنهٔ دقیق پیش‌نمایش، نه wildcard)
+- `OWJ_ALLOWED_ORIGIN` (دامنهٔ دقیق پیش‌نمایش، نه wildcard؛ نام اصلی تنظیم)
+- برای جلوگیری از قطعی در مهاجرت تنظیمات، Edge Functionها موقتاً `HAVA_ALLOWED_ORIGIN` قدیمی را هم به‌عنوان fallback می‌خوانند. پس از ثبت مقدار جدید و redeploy همهٔ Functionها، متغیر قدیمی را حذف کنید.
 
 ## مسیر فایل‌ها
 
