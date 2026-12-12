@@ -59,3 +59,5 @@ body.dark .follow-user.following{background:#294a44;border-color:#385e53;color:#
 .poll-option.selected{border-color:#7bb6c3}
 .poll-total{display:block;margin-top:8px}
 @media(max-width:600px){.weather-hub-panel{padding:13px;border-radius:16px}.weather-alert,.weather-observation{gap:9px}.weather-alert-icon{width:33px;height:33px;flex-basis:33px}}
+
+.dm-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.dm-actions .text-button{white-space:nowrap}
