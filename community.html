@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#f3f8fa">
-  <title>اوج | جامعهٔ بیرجند</title>
-  <meta name="description" content="جامعهٔ محلی اوج برای گزارش آب‌وهوا، عکس آسمان و گفت‌وگوهای بیرجند">
+  <title>اوج | جامعهٔ خراسان جنوبی</title>
+  <meta name="description" content="جامعهٔ اوج برای گزارش آب‌وهوا، عکس، ویدئو و گفت‌وگو در شهرهای خراسان جنوبی">
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/vazirmatn@33.0.3/Vazirmatn-font-face.css">
   <link rel="stylesheet" href="./community.css">
@@ -21,14 +21,14 @@
   <header class="app-header">
     <a class="brand" href="./home.html">
       <span class="brand-icon">☁</span>
-      <span><b>اوج</b><small>نبض هوای بیرجند</small></span>
+      <span><b>اوج</b><small>نبض خراسان جنوبی</small></span>
     </a>
-    <nav class="primary-nav">
-      <button class="nav-link active" data-view="feed">خانه</button>
-      <button class="nav-link" data-view="explore">اکسپلور</button>
-      <button class="nav-link" data-view="weather">گزارش هوا</button>
-      <button class="nav-link" data-view="rooms">گفت‌وگو</button>
-      <button class="nav-link" data-view="premium">پرمیوم</button>
+    <nav class="primary-nav" aria-label="ناوبری جامعه">
+      <button class="nav-link active" data-view="feed"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>خانه</button>
+      <button class="nav-link" data-view="explore"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.8 8.2-2.2 5.4-5.4 2.2 2.2-5.4z"/></svg>اکسپلور</button>
+      <button class="nav-link" data-view="weather"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .4-8 6 6 0 0 0-11.6 1A3.5 3.5 0 0 0 7 18z"/><path d="m9 21 1-2m4 2 1-2"/></svg>گزارش هوا</button>
+      <button class="nav-link" data-view="rooms"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-8 7.5 8.7 8.7 0 0 1-3.5-.7L4 20l1.4-3.4A7.2 7.2 0 0 1 4 12c0-4.1 3.6-7.5 8-7.5s8 3.1 8 7z"/></svg>گفت‌وگو</button>
+      <button class="nav-link" data-view="premium"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z"/></svg>پرمیوم</button>
     </nav>
     <div class="header-actions">
       <span id="connectionBadge" class="connection-badge offline">آماده‌سازی</span>
@@ -38,16 +38,14 @@
     </div>
   </header>
 
-  <div id="stagingWarning" class="staging-warning" role="status">
-    اتصال به جامعهٔ اوج در حال بررسی است؛ برای ادامه وارد حساب کاربری شو.
-  </div>
+  <div id="stagingWarning" class="staging-warning" role="status" hidden>اتصال به سرویس برقرار نیست. وضعیت اینترنت را بررسی کن.</div>
 
   <main class="app-grid">
     <aside class="left-rail">
       <section class="rail-card current-city">
         <span class="rail-eyebrow">محدودهٔ جامعه</span>
-        <h2>بیرجند</h2>
-        <p>گزارش‌ها و گفت‌وگوهای محلی</p>
+        <h2>۲۷ شهر و منطقه</h2>
+        <p>گزارش‌ها و گفت‌وگوهای سراسر استان، به‌جز بیرجند</p>
         <a href="./home.html">مشاهدهٔ هواشناسی ←</a>
       </section>
       <section class="rail-card">
@@ -64,7 +62,7 @@
         <h3>جامعهٔ اوج</h3>
         <div><b id="postCount">—</b><small>گزارش منتشرشده</small></div>
         <div><b id="roomCount">—</b><small>اتاق فعال</small></div>
-        <div><b>بیرجند</b><small>شهر تحت پوشش</small></div>
+        <div><b>۲۷ شهر</b><small>پوشش استانی به‌جز بیرجند</small></div>
       </section>
       <section class="rail-note">
         <b>یادآوری مهم</b>
@@ -75,7 +73,7 @@
     <section class="main-content">
       <section id="view-feed" class="view active">
         <div class="page-heading">
-          <div><p class="eyebrow">جامعهٔ محلی</p><h1>سلام، بیرجند 🌤️</h1><p>از آسمان شهرت بگو، تجربه‌ها را ببین و با همشهری‌ها گفتگو کن.</p></div>
+          <div><p class="eyebrow">جامعهٔ محلی</p><h1>سلام به خراسان جنوبی 🌤️</h1><p>از آسمان شهرت بگو، تجربه‌ها را ببین و با همشهری‌ها گفتگو کن.</p></div>
           <button class="primary-button" id="openComposer">＋ ثبت گزارش</button>
         </div>
 
@@ -99,6 +97,39 @@
             <button data-kind="storm">طوفان</button>
           </div>
         </div>
+          <label class="city-filter-label" for="communityCityFilter">محدودهٔ نمایش
+            <select id="communityCityFilter" aria-label="فیلتر شهرهای خراسان جنوبی">
+              <option value="all">همهٔ شهرهای استان به‌جز بیرجند</option>
+              <option value="آرین‌شهر">آرین‌شهر</option>
+              <option value="اسدیه">اسدیه</option>
+              <option value="آیسک">آیسک</option>
+              <option value="بشرویه">بشرویه</option>
+              <option value="دیهوک">دیهوک</option>
+              <option value="ارسک">ارسک</option>
+              <option value="اسفدن">اسفدن</option>
+              <option value="عشق‌آباد">عشق‌آباد</option>
+              <option value="اسلامیه">اسلامیه</option>
+              <option value="فردوس">فردوس</option>
+              <option value="گزیک">گزیک</option>
+              <option value="قاین">قاین</option>
+              <option value="حاجی‌آباد">حاجی‌آباد</option>
+              <option value="خوسف">خوسف</option>
+              <option value="خضری دشت‌بیاض">خضری دشت‌بیاض</option>
+              <option value="مود">مود</option>
+              <option value="نهبندان">نهبندان</option>
+              <option value="نیمبلوک">نیمبلوک</option>
+              <option value="قهستان">قهستان</option>
+              <option value="سرایان">سرایان</option>
+              <option value="سربیشه">سربیشه</option>
+              <option value="سه‌قلعه">سه‌قلعه</option>
+              <option value="شوسف">شوسف</option>
+              <option value="طبس">طبس</option>
+              <option value="طبس مسینا">طبس مسینا</option>
+              <option value="زیرکوه">زیرکوه</option>
+              <option value="زهان">زهان</option>
+            </select>
+          </label>
+        </div>
         <div id="feedList" class="feed-list">
           <div class="skeleton-post"></div><div class="skeleton-post"></div>
         </div>
@@ -107,7 +138,7 @@
 
       <section id="view-weather" class="view">
         <div class="page-heading">
-          <div><p class="eyebrow">هواشناسی مشارکتی</p><h1>نبض آسمان بیرجند 🌦️</h1><p>گزارش‌های تأییدشدهٔ مردم و هشدارهای رسمی منتشرشده را یک‌جا ببین.</p></div>
+          <div><p class="eyebrow">هواشناسی مشارکتی</p><h1>نبض آسمان استان 🌦️</h1><p>گزارش‌های تأییدشدهٔ مردم و هشدارهای رسمی منتشرشده را یک‌جا ببین.</p></div>
           <button class="primary-button" id="weatherReportButton">＋ ثبت مشاهدهٔ هوا</button>
         </div>
         <section class="weather-hub-panel">
@@ -122,7 +153,7 @@
       </section>
 
       <section id="view-explore" class="view">
-        <div class="page-heading"><div><p class="eyebrow">پیشنهادهای محلی</p><h1>اکسپلور بیرجند</h1><p>گزارش‌ها، عکس‌ها و موضوعات پرگفتگو در شهر.</p></div></div>
+        <div class="page-heading"><div><p class="eyebrow">پیشنهادهای محلی</p><h1>اکسپلور خراسان جنوبی</h1><p>گزارش‌ها، عکس‌ها و موضوعات پرگفتگو در شهر.</p></div></div>
         <div class="search-bar"><span>⌕</span><input id="exploreSearch" placeholder="جست‌وجوی گزارش، موضوع یا کاربر…"><button id="searchButton">جست‌وجو</button></div>
         <div class="filter-tabs" id="exploreFilters" aria-label="فیلتر اکسپلور">
           <button class="selected" data-explore-kind="all">همه</button>
@@ -144,11 +175,11 @@
           <button id="directModeButton">پیام‌های خصوصی</button>
         </div>
         <div id="publicRoomsView" class="rooms-layout">
-          <aside class="rooms-list-panel"><h3>اتاق‌های بیرجند</h3><div id="roomsList" class="rooms-list"><div class="inline-empty">در حال بارگذاری اتاق‌ها…</div></div></aside>
+          <aside class="rooms-list-panel"><h3>اتاق‌های استان</h3><div id="roomsList" class="rooms-list"><div class="inline-empty">در حال بارگذاری اتاق‌ها…</div></div></aside>
           <section class="chat-panel">
             <header class="chat-header"><span class="room-icon">ب</span><div><b id="activeRoomTitle">یک اتاق را انتخاب کن</b><small id="activeRoomDescription">گفتگوی عمومی جامعهٔ اوج</small></div><button class="icon-button" id="roomInfo" title="اطلاعات اتاق">ⓘ</button></header>
             <div id="chatMessages" class="chat-messages"><div class="inline-empty">برای شروع، یکی از اتاق‌ها را انتخاب کن.</div></div>
-            <form id="chatForm" class="chat-form"><label class="file-button" title="ارسال تصویر"><input id="chatImage" type="file" accept="image/*,video/*" hidden>＋</label><input id="chatText" maxlength="1200" placeholder="پیامت را بنویس…" autocomplete="off"><button type="submit" id="sendChatButton">ارسال</button></form>
+            <form id="chatForm" class="chat-form"><label class="file-button" title="ارسال عکس یا ویدئو"><input id="chatImage" type="file" accept="image/*,video/*" hidden>＋</label><input id="chatText" maxlength="1200" placeholder="پیامت را بنویس…" autocomplete="off"><button type="submit" id="sendChatButton">ارسال</button></form>
             <small class="chat-hint">پیام عمومی فوری نمایش داده می‌شود. از دکمهٔ گزارش برای اطلاع‌دادن تخلف استفاده کن.</small>
           </section>
         </div>
@@ -187,8 +218,8 @@
 
     <aside class="right-rail">
       <section class="rail-card weather-mini">
-        <div class="rail-card-head"><span class="eyebrow">هواشناسی</span><span class="weather-icon">☀</span></div>
-        <h2 id="miniTemp">—°</h2><b>بیرجند</b><p id="miniWeatherText">اطلاعات هواشناسی در صفحهٔ اصلی</p>
+        <div class="rail-card-head"><span class="eyebrow">هواشناسی استان</span><span class="weather-icon">☀</span></div>
+        <h2 id="miniTemp">—°</h2><b>خراسان جنوبی</b><p id="miniWeatherText">وضعیت هوا در صفحهٔ اصلی و شهرهای استان</p>
         <a href="./home.html">جزئیات وضعیت هوا ←</a>
       </section>
       <section class="rail-card">
@@ -207,11 +238,11 @@
   </main>
 
   <nav class="mobile-nav">
-    <button class="active" data-view="feed">⌂<small>خانه</small></button>
-    <button data-view="explore">▦<small>اکسپلور</small></button>
-    <button class="mobile-create" id="mobileCreate">＋<small>گزارش</small></button>
-    <button data-view="rooms">◌<small>چت</small></button>
-    <button data-view="profile">♙<small>پروفایل</small></button>
+    <button class="active" data-view="feed"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><small>خانه</small></button>
+    <button data-view="explore"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.8 8.2-2.2 5.4-5.4 2.2 2.2-5.4z"/></svg><small>اکسپلور</small></button>
+    <button class="mobile-create" id="mobileCreate"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><small>گزارش</small></button>
+    <button data-view="rooms"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-8 7.5 8.7 8.7 0 0 1-3.5-.7L4 20l1.4-3.4A7.2 7.2 0 0 1 4 12c0-4.1 3.6-7.5 8-7.5s8 3.1 8 7z"/></svg><small>چت</small></button>
+    <button data-view="profile"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><small>پروفایل</small></button>
   </nav>
 
   <div id="modalBackdrop" class="modal-backdrop" hidden>
@@ -222,7 +253,7 @@
   </div>
   <div id="toast" class="toast" role="status"></div>
 
-  <footer class="app-footer"><span>اوج · برای مردم بیرجند، از آسمان بیرجند.</span><a href="./home.html">بازگشت به هواشناسی</a><a href="./admin.html">پنل مدیریت</a></footer>
+  <footer class="app-footer"><span>اوج · برای مردم خراسان جنوبی، از آسمان استان.</span><a href="./home.html">بازگشت به هواشناسی</a><a href="./admin.html">پنل مدیریت</a></footer>
   <script type="module" src="./social-app.js"></script>
 <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js").catch(()=>{}));}</script>
 </body>
