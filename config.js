@@ -22,7 +22,7 @@ const CONFIG = {
   LS_UNIT: "owj_unit",
   LS_CACHE_PREFIX: "owj_cache_",
 
-  DEFAULT_CITY: "birjand",
+  DEFAULT_CITY: "qayen",
 
   THRESHOLDS: {
     EXTREME_HEAT_C: 40,
