@@ -16,6 +16,8 @@ let client = null;
 let signupMode = false;
 let recoveryMode = false;
 let recoverySession = null;
+let confirmationCooldownUntil = 0;
+let confirmationCooldownTimer = null;
 
 function show(message, error = false) {
   if (!statusBox) return;
@@ -26,10 +28,29 @@ function setBusy(busy) {
   button.disabled = busy;
   signupButton.disabled = busy;
   if (forgotButton) forgotButton.disabled = busy;
-  if (resendConfirmationButton) resendConfirmationButton.disabled = busy;
+  if (resendConfirmationButton) resendConfirmationButton.disabled = busy || Date.now() < confirmationCooldownUntil;
 }
 function getEmail() {
   return String(document.querySelector("#email")?.value || "").trim();
+}
+function startConfirmationCooldown(seconds = 60) {
+  confirmationCooldownUntil = Date.now() + Math.max(1, seconds) * 1000;
+  if (confirmationCooldownTimer) clearInterval(confirmationCooldownTimer);
+  const tick = () => {
+    const remaining = Math.max(0, Math.ceil((confirmationCooldownUntil - Date.now()) / 1000));
+    if (resendConfirmationButton) {
+      resendConfirmationButton.disabled = remaining > 0;
+      resendConfirmationButton.textContent = remaining > 0
+        ? `ارسال مجدد ایمیل تأیید (${remaining} ثانیه)`
+        : "ارسال مجدد ایمیل تأیید";
+    }
+    if (!remaining && confirmationCooldownTimer) {
+      clearInterval(confirmationCooldownTimer);
+      confirmationCooldownTimer = null;
+    }
+  };
+  tick();
+  confirmationCooldownTimer = setInterval(tick, 1000);
 }
 function hasAuthCallback() {
   const query = new URLSearchParams(window.location.search);
@@ -73,13 +94,15 @@ function handleAuthError(error) {
   const wait = message.match(/after\s+(\d+)\s*seconds?/i);
   if (error?.code === "invalid_credentials" || error?.code === "email_not_confirmed") {
     if (resendConfirmationButton) resendConfirmationButton.hidden = false;
-    show("ورود انجام نشد. ایمیل یا رمز را بررسی کن. اگر ایمیل این حساب هنوز تأیید نشده، دکمهٔ «ارسال مجدد ایمیل تأیید» را بزن و لینک ارسالی را باز کن.", true);
+    show("ورود انجام نشد: رمز عبور نادرست است یا ایمیل هنوز تأیید نشده. اگر رمز را فراموش کرده‌ای، «فراموشی رمز عبور» را بزن؛ اگر ایمیل را تأیید نکرده‌ای، می‌توانی درخواست ارسال دوبارهٔ لینک تأیید بدهی.", true);
     return;
   }
   if (/security purposes|rate limit|too many requests|over_email_send_rate_limit/i.test(message)) {
+    const cooldown = wait ? Number(wait[1]) + 2 : 60;
+    startConfirmationCooldown(cooldown);
     show(wait
       ? "برای امنیت حساب، ارسال ایمیل محدود شده است. " + wait[1] + " ثانیه صبر کن و سپس فقط یک بار درخواست بده."
-      : "برای امنیت حساب، ارسال ایمیل موقتاً محدود شده است. کمی صبر کن و دوباره تلاش کن.", true);
+      : "سرویس ایمیل درخواست‌های اخیر را محدود کرده است. دکمهٔ ارسال دوباره موقتاً غیرفعال شد؛ چند دقیقه صبر کن و دوباره تلاش کن.", true);
     return;
   }
   show(message || "عملیات ناموفق بود. اطلاعات حساب و اتصال را بررسی کن.", true);
@@ -156,7 +179,7 @@ forgotButton?.addEventListener("click", async () => {
 });
 
 resendConfirmationButton?.addEventListener("click", async () => {
-  if (!client) return;
+  if (!client || Date.now() < confirmationCooldownUntil) return;
   const email = getEmail();
   if (!email) {
     show("ابتدا ایمیل حساب مالک را وارد کن.", true);
@@ -172,7 +195,8 @@ resendConfirmationButton?.addEventListener("click", async () => {
       options: { emailRedirectTo: PRIVATE_CALLBACK_URL }
     });
     if (error) throw error;
-    show("ایمیل تأیید دوباره ارسال شد. لینک داخل ایمیل را باز کن؛ سپس به همین صفحه برمی‌گردی و نقش مالک به‌صورت خودکار بررسی می‌شود.");
+    startConfirmationCooldown(60);
+    show("درخواست ارسال ایمیل تأیید پذیرفته شد. صندوق ورودی و Spam را بررسی کن؛ پس از باز کردن لینک، نقش مالک به‌صورت خودکار بررسی می‌شود.");
   } catch (error) {
     handleAuthError(error);
   } finally {
