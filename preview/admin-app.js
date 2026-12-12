@@ -100,7 +100,7 @@ function installAdminControls() {
   }
 }
 function openLogin() {
-  if (!ready()) return notice("URL و Publishable Key دیتابیس آزمایشی هنوز تنظیم نشده است.", true);
+  if (!ready()) return notice("URL و Publishable Key دیتابیس اوج هنوز تنظیم نشده است.", true);
   showModal("ورود امن مدیر", `
     <form id="adminLoginForm" style="display:grid;gap:10px;font:10px Vazirmatn">
       <label>ایمیل<input name="email" type="email" required autocomplete="username" style="display:block;width:100%;margin-top:5px;padding:10px;border:1px solid #e3edf1;border-radius:10px"></label>
@@ -183,7 +183,7 @@ async function searchUsers(event) {
   $("#adminUserResults").innerHTML = '<p class="footnote">در حال جست‌وجو…</p>';
   const { data, error } = await supabase.functions.invoke("admin-user-search", { body: { search: term } });
   if (error || !data?.users) {
-    $("#adminUserResults").innerHTML = '<p class="footnote">جست‌وجو ناموفق بود. تابع سروری جست‌وجوی مدیر باید روی دیتابیس آزمایشی فعال باشد.</p>';
+    $("#adminUserResults").innerHTML = '<p class="footnote">جست‌وجو ناموفق بود. تابع سروری جست‌وجوی مدیر باید فعال باشد.</p>';
     return;
   }
   if (!data.users.length) {
@@ -239,7 +239,7 @@ async function loadReportQueue() {
     .select("id,tracking_code,reporter_id,target_type,target_id,reported_user_id,reason,details,status,created_at")
     .in("status", ["new","in_review"]).order("created_at", { ascending: false }).limit(50);
   if (error) {
-    $("#queue").innerHTML = '<p class="footnote">گزارش‌ها بارگذاری نشدند. بررسی دسترسی دیتابیس آزمایشی لازم است.</p>';
+    $("#queue").innerHTML = '<p class="footnote">گزارش‌ها بارگذاری نشدند. بررسی دسترسی دیتابیس اوج لازم است.</p>';
     return;
   }
   if (!data?.length) {
