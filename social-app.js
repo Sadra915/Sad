@@ -299,7 +299,7 @@ function wireNavigation() {
     const button = event.target.closest("[data-kind]");
     if (!button) return;
     currentKind = button.dataset.kind;
-    $$$("#feedFilters button").forEach(item => item.classList.toggle("selected", item === button));
+    $$("#feedFilters button").forEach(item => item.classList.toggle("selected", item === button));
     feedOffset = 0;
     loadFeed();
   });
@@ -336,8 +336,8 @@ function openAuthModal() {
     <div id="authFormHost"></div>
   `);
   renderAuthForm("login");
-  $$$("#modalContent [data-auth-mode]").forEach(button => button.addEventListener("click", () => {
-    $$$("#modalContent [data-auth-mode]").forEach(item => item.classList.toggle("selected", item === button));
+  $$("#modalContent [data-auth-mode]").forEach(button => button.addEventListener("click", () => {
+    $$("#modalContent [data-auth-mode]").forEach(item => item.classList.toggle("selected", item === button));
     renderAuthForm(button.dataset.authMode);
   }));
 }
@@ -362,7 +362,7 @@ function renderAuthForm(mode) {
       <small class="modal-hint">ورود معمولی بدون نیاز به تأیید ایمیل طراحی شده است.</small>
     </form>`;
   if (mode === "login") {
-    $$$('input[name="login_method"]', host).forEach(radio => radio.addEventListener("change", () => {
+    $$('input[name="login_method"]', host).forEach(radio => radio.addEventListener("change", () => {
       const isEmail = radio.value === "email" && radio.checked;
       const label = $("#loginIdentityLabel", host);
       label.firstChild.textContent = isEmail ? "ایمیل" : "نام کاربری";
@@ -940,17 +940,17 @@ function kindLabel(kind) {
   return ({ general: "گزارش محلی", rain: "بارش", dust: "گردوغبار", snow: "برف", storm: "باد و طوفان" })[kind] || "گزارش";
 }
 function wirePostActions(container = document) {
-  $$$(".like-post", container).forEach(button => {
+  $$(".like-post", container).forEach(button => {
     if (button.dataset.bound) return;
     button.dataset.bound = "1";
     button.addEventListener("click", () => toggleLike(button.dataset.postId, button));
   });
-  $$$(".comment-form", container).forEach(form => {
+  $$(".comment-form", container).forEach(form => {
     if (form.dataset.bound) return;
     form.dataset.bound = "1";
     form.addEventListener("submit", submitComment);
   });
-  $$$(".focus-comment", container).forEach(button => button.addEventListener("click", () => {
+  $$(".focus-comment", container).forEach(button => button.addEventListener("click", () => {
     const form = `[data-post-id="${CSS.escape(button.dataset.postId)}"] .comment-form input`;
     $(form)?.focus();
   }));
@@ -960,13 +960,13 @@ function wirePostActions(container = document) {
     button.dataset.pollBound = "1";
     button.addEventListener("click", () => castPollVote(button));
   });
-  $$$(".share-post", container).forEach(button => button.addEventListener("click", () => sharePost(button.dataset.postId)));
-  $$$(".follow-user", container).forEach(button => {
+  $$(".share-post", container).forEach(button => button.addEventListener("click", () => sharePost(button.dataset.postId)));
+  $$(".follow-user", container).forEach(button => {
     if (button.dataset.followBound) return;
     button.dataset.followBound = "1";
     button.addEventListener("click", () => toggleFollow(button.dataset.userId, button));
   });
-  $$$("[data-report-type]", container).forEach(button => {
+  $$("[data-report-type]", container).forEach(button => {
     if (button.dataset.reportBound) return;
     button.dataset.reportBound = "1";
     button.addEventListener("click", () => openReport(
@@ -1136,13 +1136,13 @@ async function loadRooms() {
     <button class="room-option ${room.id === activeRoomId ? "active" : ""}" data-room-id="${esc(room.id)}">
       <span class="room-icon">${esc(initials(room.title))}</span><span><b>${esc(room.title)}</b><small>${esc(room.city || "بیرجند")}</small></span><span>›</span>
     </button>`).join("") || '<div class="inline-empty">اتاق فعالی موجود نیست.</div>';
-  $$$(".room-option").forEach(button => button.addEventListener("click", () => selectRoom(button.dataset.roomId)));
+  $$(".room-option").forEach(button => button.addEventListener("click", () => selectRoom(button.dataset.roomId)));
   if (!activeRoomId && data?.length) selectRoom(data[0].id);
 }
 async function selectRoom(roomId) {
   activeRoomId = roomId;
-  $$$(".room-option").forEach(button => button.classList.toggle("active", button.dataset.roomId === roomId));
-  const room = $$$(".room-option").find(button => button.dataset.roomId === roomId);
+  $$(".room-option").forEach(button => button.classList.toggle("active", button.dataset.roomId === roomId));
+  const room = $$(".room-option").find(button => button.dataset.roomId === roomId);
   $("#activeRoomTitle").textContent = room ? $("b", room).textContent : "گفتگوی بیرجند";
   $("#activeRoomDescription").textContent = "اتاق عمومی · انتشار فوری";
   if (activeRoomChannel) await supabase.removeChannel(activeRoomChannel);
@@ -1186,7 +1186,7 @@ async function loadRoomMessages() {
       </article>`;
   }));
   $("#chatMessages").innerHTML = messages.join("") || '<div class="inline-empty">هنوز پیامی در این اتاق ارسال نشده است.</div>';
-  $$$("[data-chat-report]").forEach(button => button.addEventListener("click", () =>
+  $$("[data-chat-report]").forEach(button => button.addEventListener("click", () =>
     openReport("chat_message", button.dataset.chatReport, button.dataset.author)));
   $("#chatMessages").scrollTop = $("#chatMessages").scrollHeight;
 }
@@ -1659,7 +1659,7 @@ async function loadCosmetics() {
         <button data-equip-cosmetic="${esc(item.id)}" ${!currentUser || !canUse ? "disabled" : ""}>${currentUser && canUse ? "انتخاب ظاهر" : item.tier === "premium" ? "ویژهٔ پرمیوم" : "ورود لازم است"}</button>
       </article>`;
   }).join("") || '<div class="inline-empty">موردی در کاتالوگ نیست.</div>';
-  $$$("[data-equip-cosmetic]").forEach(button => button.addEventListener("click", () => equipCosmetic(button.dataset.equipCosmetic, data)));
+  $$("[data-equip-cosmetic]").forEach(button => button.addEventListener("click", () => equipCosmetic(button.dataset.equipCosmetic, data)));
 }
 function cosmeticIcon(type) {
   return ({ avatar: "☺", avatar_frame: "◉", profile_theme: "☁", chat_theme: "▣", message_effect: "✧", sticker_pack: "❀" })[type] || "✦";
