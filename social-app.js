@@ -1810,7 +1810,7 @@ function wireChatForm() {
 }
 async function initWeatherMini() {
   try {
-    const url = "https://api.open-meteo.com/v1/forecast?latitude=32.8663&longitude=59.2211&current=temperature_2m,weather_code&timezone=Asia%2FTehran";
+    const url = "https://api.open-meteo.com/v1/forecast?latitude=33.7267&longitude=59.1804&current=temperature_2m,weather_code&timezone=Asia%2FTehran";
     const response = await fetch(url);
     if (!response.ok) return;
     const result = await response.json();
