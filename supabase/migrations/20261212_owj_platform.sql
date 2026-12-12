@@ -142,7 +142,7 @@ begin
    new.reputation is distinct from old.reputation
  ) then raise exception 'Privileged profile fields can only be changed by an administrator'; end if;
  return new;
-end;$;
+end;$owj$;
 drop trigger if exists guard_profile_privileges_trigger on public.profiles;
 create trigger guard_profile_privileges_trigger before update on public.profiles for each row execute function public.guard_profile_privileges();
 create policy "admins read admin list" on public.admin_users for select to authenticated using(public.is_owj_admin());
