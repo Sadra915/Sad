@@ -33,7 +33,7 @@ const OwjUI = (() => {
   function renderSidebar(allData, selectedId) {
     const list = $("#cityList");
     list.innerHTML = "";
-    CITIES.forEach(city => {
+    PROVINCE_CITIES.forEach(city => {
       const data = allData[city.id];
       const cur = data?.forecast?.current;
       const temp = cur ? Math.round(cur.temperature_2m) : null;
@@ -205,7 +205,7 @@ const OwjUI = (() => {
 
   /* ---------------- داشبورد استان ---------------- */
   function renderProvinceDashboard(allData, alertsMap) {
-    const rows = CITIES.map(c => {
+    const rows = PROVINCE_CITIES.map(c => {
       const d = allData[c.id];
       const cur = d?.forecast?.current;
       const aq = d?.airQuality?.current;
