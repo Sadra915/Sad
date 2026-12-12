@@ -34,7 +34,7 @@
   /* ---------------- جدول مقایسه شهرها ---------------- */
   function renderCompareTable() {
     const wrap = $("#compareTable");
-    const rows = CITIES.map(c => {
+    const rows = PROVINCE_CITIES.map(c => {
       const d = OwjState.state.allCityData[c.id];
       const cur = d?.forecast?.current;
       const aq = d?.airQuality?.current;
