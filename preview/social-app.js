@@ -73,7 +73,7 @@ function setConnection(connected, message) {
   if (warning) warning.hidden = connected;
 }
 function backendReady() {
-  return !!(supabase && CFG.supabaseUrl && CFG.publishableKey);
+  return !!(CFG.supabaseUrl && CFG.publishableKey);
 }
 function requireBackend() {
   if (backendReady()) return true;
@@ -662,8 +662,8 @@ async function submitComment(event) {
 }
 async function savePost(postId) {
   if (!requireAuth() || !requireBackend()) return;
-  const { error } = await supabase.from("post_saves").upsert({ user_id: currentUser.id, post_id: postId }, { onConflict: "user_id,post_id" });
-  if (error) return toast(error.message, true);
+  const { error } = await supabase.from("post_saves").insert({ user_id: currentUser.id, post_id: postId });
+  if (error && error.code !== "23505") return toast(error.message, true);
   toast("گزارش به ذخیره‌شده‌ها اضافه شد.");
 }
 async function sharePost(postId) {
