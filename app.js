@@ -94,7 +94,7 @@
     if (!isManualRefresh) OwjUI.showSkeleton();
 
     try {
-      const allData = await OwjApi.fetchAll(CITIES);
+      const allData = await OwjApi.fetchAll(PROVINCE_CITIES);
       OwjState.state.allCityData = allData;
       OwjState.state.alerts = OwjAlerts.evaluateAll(allData);
       OwjState.state.lastUpdate = Date.now();
