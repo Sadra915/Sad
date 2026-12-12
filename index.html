@@ -1,297 +1,54 @@
-<!DOCTYPE html>
-<html lang="fa" dir="rtl" data-theme="dark">
+<!doctype html>
+<html lang="fa" dir="rtl">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>اوج | هواشناسی خراسان جنوبی</title>
-<meta name="description" content="سامانه جامع هواشناسی زنده استان خراسان جنوبی — دما، رطوبت، کیفیت هوا، گردوغبار، نقشه تعاملی و هشدارهای تخمینی برای بیرجند، قائن، فردوس، طبس و دیگر شهرهای استان.">
-<meta name="theme-color" content="#0a1628">
-<meta property="og:title" content="اوج | هواشناسی خراسان جنوبی">
-<meta property="og:description" content="پیش‌بینی زنده هواشناسی، کیفیت هوا و نقشه تعاملی شهرهای خراسان جنوبی">
-<meta property="og:type" content="website">
-<link rel="manifest" href="./manifest.json">
-<link rel="icon" href="./assets/icons/favicon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="./assets/icons/icon-192.png">
-<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-
-<!-- فونت وزیرمتن -->
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/vazirmatn@33.0.3/Vazirmatn-font-face.css">
-
-<!-- Leaflet برای نقشه تعاملی (jsDelivr به‌جای cdnjs، چون دامنه‌ی cdnjs برای بعضی کاربران فیلتر است) -->
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-
-<link rel="stylesheet" href="./style-2.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#eaf4f8">
+  <title>اوج | سورپرایز به‌زودی</title>
+  <meta name="description" content="یک تجربه تازه از اوج در راه است؛ تا رونمایی بزرگ همراه ما بمانید.">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/vazirmatn@33.0.3/Vazirmatn-font-face.css">
+  <link rel="stylesheet" href="./launch.css">
+  <script defer src="./launch.js"></script>
 </head>
-<body data-sky="clear">
-
-<!-- ===================== صفحه بارگذاری ===================== -->
-<div id="loadingScreen" class="loading-screen">
-  <div class="loading-logo">
-    <svg viewBox="0 0 64 64" class="loading-cloud"><path d="M16 40a13 13 0 0 1 2.5-25.8A17 17 0 0 1 50 21a10.5 10.5 0 0 1-2 19H16z"/></svg>
-    <h1>اوج</h1>
-  </div>
-  <div class="loading-bar"><div class="loading-bar-fill"></div></div>
-  <p>در حال دریافت اطلاعات هواشناسی خراسان جنوبی…</p>
-</div>
-
-<!-- افکت‌های تصویری پس‌زمینه (شب/روز، باران، برف، مه، رعدوبرق) -->
-<canvas id="fxCanvas" class="fx-canvas"></canvas>
-<div id="fxFlash" class="fx-flash"></div>
-<div class="fx-stars-static"></div>
-
-<!-- ===================== هدر ===================== -->
-<header class="topbar">
-  <button id="sidebarToggle" class="icon-btn only-mobile" aria-label="فهرست شهرها">☰</button>
-  <div class="brand">
-    <svg viewBox="0 0 64 64" class="brand-cloud"><path d="M16 40a13 13 0 0 1 2.5-25.8A17 17 0 0 1 50 21a10.5 10.5 0 0 1-2 19H16z"/></svg>
-    <div class="brand-text"><strong>اوج</strong><span>هواشناسی خراسان جنوبی</span></div>
-  </div>
-
-  <nav class="main-nav only-desktop">
-    <a href="#mainScrollArea" class="active">خانه</a>
-    <a href="#aqiSection">کیفیت هوا</a>
-    <a href="#alertsSection">هشدارها</a>
-    <a href="#forecastSection">پیش‌بینی</a>
-    <a href="#satSection">ماهواره</a>
-    <a href="#mapSection">نقشه</a>
-  </nav>
-
-  <div class="topbar-actions">
-    <span id="connStatus" class="conn-badge">در حال بررسی…</span>
-    <button id="refreshBtn" class="icon-btn" title="بروزرسانی" aria-label="بروزرسانی">⟳</button>
-    <button id="themeToggle" class="icon-btn" title="تغییر پوسته" aria-label="حالت روز/شب">🌓</button>
-    <button id="installBtn" class="btn-install" hidden>نصب برنامه</button>
-  </div>
-</header>
-
-<div class="app-shell">
-  <!-- ===================== سایدبار شهرها ===================== -->
-  <aside class="sidebar">
-    <h2 class="sidebar-title">📍 شهرهای خراسان جنوبی</h2>
-    <ul id="cityList" class="city-list"></ul>
-    <button id="compareToggle" class="btn-outline full">📊 مقایسه شهرها</button>
-    <div id="compareTable" class="compare-table"></div>
-  </aside>
-
-  <!-- ===================== محتوای اصلی ===================== -->
-  <main id="mainScrollArea" class="main-content">
-
-    <!-- ردیف بالا: پنل شهر انتخابی + هشدارها -->
-    <section class="top-grid">
-      <div class="glass-card current-card">
-        <div class="current-card-head">
-          <div>
-            <h2 id="cityTitle">—</h2>
-            <span id="staleBadge" class="stale-badge">داده ذخیره‌شده (آفلاین)</span>
-          </div>
-          <div class="head-meta">
-            <span id="jalaliDate"></span>
-            <span id="tehranClock" class="clock"></span>
-            <span id="lastUpdate" class="last-update"></span>
-          </div>
+<body>
+  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+  <canvas id="skyParticles" aria-hidden="true"></canvas>
+  <header class="topbar">
+    <a class="brand" href="./index.html" aria-label="اوج، خانه"><span class="brand-mark">☁</span><span><b>اوج</b><small>نبض هوای بیرجند</small></span></a>
+    <span class="live-pill"><i></i> یک اتفاق تازه در راه است</span>
+  </header>
+  <main class="hero">
+    <div class="orbit orbit-a"><span>☀</span></div><div class="orbit orbit-b"><span>✦</span></div>
+    <div class="hero-copy">
+      <p class="eyebrow"><span class="eyebrow-line"></span> فصل تازه‌ای از اوج</p>
+      <h1>آسمانِ اوج<br><em>بزرگ‌تر می‌شود.</em></h1>
+      <p class="lead">یک سورپرایز بزرگ برای دوست‌داران آسمان، آب‌وهوا و گفت‌وگوهای بیرجند آماده کرده‌ایم. چیزی فراتر از یک پیش‌بینی ساده…</p>
+      <div class="countdown-wrap" aria-live="polite">
+        <div class="countdown-label"><span class="spark">✦</span> شمارش معکوس تا رونمایی <span class="timezone">ساعت ۲۲:۰۰</span></div>
+        <div class="countdown" id="countdown">
+          <div class="time-unit"><strong id="hours">--</strong><span>ساعت</span></div><b class="colon">:</b>
+          <div class="time-unit"><strong id="minutes">--</strong><span>دقیقه</span></div><b class="colon">:</b>
+          <div class="time-unit"><strong id="seconds">--</strong><span>ثانیه</span></div>
         </div>
-        <div id="currentPanel" class="current-panel"></div>
+        <p class="countdown-note" id="countdownNote">لحظه‌شماری برای یک شروع تازه…</p>
       </div>
-
-      <div id="alertsSection" class="glass-card alerts-card">
-        <div class="card-head">
-          <h3>⚠️ هشدارها <span id="alertsCount" class="badge-count">0</span></h3>
-        </div>
-        <div id="alertsPanel" class="alerts-panel"></div>
-      </div>
-    </section>
-<!-- =
-<!-- پیام‌های زنده کانال ایتا -->
-<section id="eitaaSection">
-  <h3>📡 پیام‌های زنده کانال هواشناسی (ایتا)</h3>
-  <div id="eitaaFeed" class="eitaa-grid">در حال بارگذاری...</div>
-</section>
-
-<style>
-  #favSection, #reportsSection, #eitaaSection { max-width: 480px; margin: 24px auto; padding: 16px; }
-
-  .alert-banner { max-width: 480px; margin: 12px auto; padding: 12px 16px; border-radius: 10px; }
-  .alert-banner.severity-info { background: #123a5e; color: #cfe8ff; }
-  .alert-banner.severity-warning { background: #5e4a12; color: #ffe9b3; }
-  .alert-banner.severity-danger { background: #5e1212; color: #ffc9c9; }
-  .alert-banner strong { display: block; margin-bottom: 4px; }
-
-  .fav-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-  .fav-city-btn {
-    padding: 6px 12px; border-radius: 20px; border: 1px solid #2a3a55;
-    background: #0f1e35; color: #eee; cursor: pointer; font-family: inherit;
-  }
-  .fav-city-btn.active { background: #1e88e5; border-color: #1e88e5; }
-
-  #reportForm { display: flex; flex-direction: column; gap: 8px; }
-  #reportForm input, #reportForm textarea {
-    padding: 10px; border-radius: 8px; border: 1px solid #2a3a55;
-    background: #0f1e35; color: #eee; font-family: inherit;
-  }
-  #reportForm button {
-    padding: 10px; border: none; border-radius: 8px;
-    background: #1e88e5; color: #fff; font-weight: bold; cursor: pointer;
-  }
-
-  .reports-grid, .eitaa-grid { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
-  .report-card, .eitaa-card { background: #0f1e35; border-radius: 12px; padding: 10px; }
-  .report-card img, .eitaa-card img { width: 100%; border-radius: 8px; margin: 6px 0; }
-  .report-card small, .eitaa-card small { color: #9aa5b1; display: block; }
-  .like-btn {
-    margin-top: 8px; padding: 6px 14px; border-radius: 20px; border: none;
-    background: #1a2c4a; color: #eee; cursor: pointer;
-  }
-  .like-btn:disabled { opacity: 0.6; cursor: default; }
-</style>
-
-<!-- این خط رو قبل از بسته‌شدن body در index.html اضافه کن (اگه قبلاً اضافه نکردی) -->
-<script type="module" src="site-features.js"></script>
-    
-    <!-- داشبورد استان -->
-    <section class="glass-card">
-      <div class="card-head"><h3>🗺️ داشبورد استان</h3></div>
-      <div id="provinceDashboard" class="province-dashboard"></div>
-    </section>
-
-    <!-- پیش‌بینی ساعتی -->
-    <section class="glass-card">
-      <div class="card-head"><h3>⏱️ هواشناسی ساعتی (۲۴ ساعت آینده)</h3></div>
-      <div id="hourlyScroll" class="hourly-scroll"></div>
-    </section>
-
-    <!-- پیش‌بینی هفتگی -->
-    <section id="forecastSection" class="glass-card">
-      <div class="card-head"><h3>📅 پیش‌بینی هفت روزه</h3></div>
-      <div id="weeklyCards" class="weekly-cards"></div>
-    </section>
-
-    <!-- کیفیت هوا و گردوغبار -->
-    <section id="aqiSection" class="two-col">
-      <div class="glass-card">
-        <div class="card-head"><h3>🌿 کیفیت هوا (AQI)</h3></div>
-        <div id="aqiPanel" class="aqi-panel"></div>
-      </div>
-      <div class="glass-card">
-        <div class="card-head"><h3>🌪️ تحلیل گردوغبار <span class="tag-estimate">تخمینی</span></h3></div>
-        <div id="dustPanel" class="dust-panel"></div>
-      </div>
-    </section>
-
-    <!-- نمودارهای حرفه‌ای -->
-    <section class="glass-card">
-      <div class="card-head"><h3>📈 نمودارهای هواشناسی</h3></div>
-      <div class="charts-grid">
-        <div class="chart-box"><h4>دمای ۷ روز آینده</h4><div class="chart-wrap"><canvas id="chartTemp"></canvas></div></div>
-        <div class="chart-box"><h4>سرعت باد ۷ روز آینده</h4><div class="chart-wrap"><canvas id="chartWind"></canvas></div></div>
-        <div class="chart-box"><h4>رطوبت ۲۴ ساعت آینده</h4><div class="chart-wrap"><canvas id="chartHumidity"></canvas></div></div>
-        <div class="chart-box"><h4>فشار هوا ۲۴ ساعت آینده</h4><div class="chart-wrap"><canvas id="chartPressure"></canvas></div></div>
-        <div class="chart-box"><h4>شاخص UV ۲۴ ساعت آینده</h4><div class="chart-wrap"><canvas id="chartUv"></canvas></div></div>
-        <div class="chart-box"><h4>دید افقی ۲۴ ساعت آینده</h4><div class="chart-wrap"><canvas id="chartVisibility"></canvas></div></div>
-        <div class="chart-box"><h4>احتمال بارش ۲۴ ساعت آینده</h4><div class="chart-wrap"><canvas id="chartPrecipProb"></canvas></div></div>
-        <div class="chart-box"><h4>کیفیت هوا (AQI) ۲۴ ساعت آینده</h4><div class="chart-wrap"><canvas id="chartAqi"></canvas></div></div>
-      </div>
-    </section>
-
-    <!-- تصاویر ماهواره‌ای -->
-    <section id="satSection" class="glass-card">
-      <div class="card-head"><h3>🛰️ تصاویر ماهواره‌ای <span class="tag-live">NASA GIBS</span></h3></div>
-      <div id="satStrip" class="sat-strip"></div>
-    </section>
-
-    <!-- نقشه تعاملی -->
-    <section id="mapSection" class="glass-card map-card">
-      <div class="card-head"><h3>🗺️ نقشه تعاملی استان</h3></div>
-
-      <div class="map-controls">
-        <div class="map-control-group">
-          <span class="mcg-label">لایه پایه:</span>
-          <button data-base-layer="standard" class="chip active">نقشه</button>
-          <button data-base-layer="terrain" class="chip">توپوگرافی</button>
-          <button data-base-layer="satellite" class="chip">ماهواره‌ای</button>
-        </div>
-        <div class="map-control-group">
-          <span class="mcg-label">لایه داده:</span>
-          <button data-map-layer="temp" class="chip active">دما</button>
-          <button data-map-layer="wind" class="chip">باد</button>
-          <button data-map-layer="humidity" class="chip">رطوبت</button>
-          <button data-map-layer="pressure" class="chip">فشار</button>
-          <button data-map-layer="cloud" class="chip">ابر</button>
-          <button data-map-layer="aqi" class="chip">AQI</button>
-          <button data-map-layer="dust" class="chip">گردوغبار</button>
-        </div>
-        <div class="map-control-group">
-          <button id="radarToggle" class="chip chip-outline">رادار بارش</button>
-          <button id="satToggle" class="chip chip-outline">تصویر ماهواره زنده</button>
-        </div>
-      </div>
-
-      <div id="mapView" class="map-view"></div>
-      <p class="map-note">مقادیر دما/باد/رطوبت/فشار/ابر/AQI بر اساس داده واقعی نقطه‌ای ۱۰ شهر استان نمایش داده می‌شوند. رادار بارش (RainViewer) و تصویر ماهواره زنده (NASA GIBS) لایه‌های کاشی واقعی و زنده هستند.</p>
-    </section>
-
-    <footer class="site-footer">
-<section class="glass-card download-card">
-    <div class="card-head">
-        <h3>📥 دانلود اپلیکیشن اوج</h3>
+      <div class="hero-actions"><a class="primary-cta" id="revealLink" href="./home.html" hidden>ورود به دنیای تازهٔ اوج <span>←</span></a><a class="secondary-cta" href="#features">قابلیت‌های تازه</a></div>
     </div>
-
-    <div class="download-content">
-        <div class="download-icon">🌤️</div>
-
-        <div class="download-info">
-            <h2>اپلیکیشن اوج</h2>
-
-            <p>
-                نسخه اندروید سامانه هواشناسی خراسان جنوبی
-            </p>
-
-            <div class="download-details">
-                <span>📦 نسخه 1.0.0</span>
-                <span>📱 Android 5+</span>
-                <span>⚡ نصب آفلاین</span>
-            </div>
-
-            <div class="download-buttons">
-
-                <a href="OJ.apk"
-                   download
-                   class="btn-download">
-                   📥 دانلود APK
-                </a>
-
-                <a href="./Owj.zip"
-                   download
-                   class="btn-download-outline">
-                   📦(ناموجود )دانلود ZIP
-                </a>
-
-            </div>
-        </div>
+    <div class="hero-art" aria-label="نمادهای آب‌وهوا و جامعه اوج">
+      <div class="glass-orb"><div class="orb-glow"></div><div class="cloud-symbol">☁</div><div class="orb-sun">✦</div><div class="orb-ring ring-one"></div><div class="orb-ring ring-two"></div></div>
+      <div class="float-card weather-card"><span class="mini-icon">🌤️</span><span><b>هواشناسی زنده</b><small>آسمان، دقیق‌تر از همیشه</small></span></div>
+      <div class="float-card social-card"><span class="mini-icon">💬</span><span><b>جامعهٔ اوج</b><small>صدای مردم بیرجند</small></span></div>
+      <div class="float-card profile-card"><div class="avatar-stack"><i>🌦️</i><i>🌙</i><i>☁️</i><i>❄️</i></div><span><b>یک شهر، هزار نگاه</b><small>با هم، نزدیک‌تر</small></span></div>
+      <div class="orbit-label label-top">LIVE WEATHER</div><div class="orbit-label label-bottom">OWJ COMMUNITY</div>
     </div>
-</section>
-      <p>اوج © ۱۴۰۵ — تمام داده‌های هواشناسی و کیفیت هوا بر پایه Open-Meteo است. زمان‌ها بر اساس ساعت رسمی ایران (IRST) محاسبه می‌شوند.</p>
-      <p class="footer-disclaimer">هشدارها و شاخص گردوغبار این سامانه «تخمینی» و غیررسمی هستند و جایگزین اطلاعیه‌های رسمی سازمان هواشناسی نمی‌شوند.</p>
-    </footer>
   </main>
-</div>
-
-<!-- ===================== کتابخانه‌های خارجی (jsDelivr به‌جای cdnjs) ===================== -->
-<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
-
-<!-- ===================== ماژول‌های برنامه ===================== -->
-<script src="./config.js"></script>
-<script src="./weathercodes.js"></script>
-<script src="./state.js"></script>
-<script src="./api.js"></script>
-<script src="./dust.js"></script>
-<script src="./advice.js"></script>
-<script src="./alerts.js"></script>
-<script src="./ui.js"></script>
-<script src="./map.js"></script>
-<script src="./charts.js"></script>
-<script src="./effects.js"></script>
-<script src="./app.js"></script>
-<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "38c799d49a85443f8010cc69bd5b2ded"}'></script><!-- End Cloudflare Web Analytics -->
+  <section id="features" class="feature-strip" aria-label="قابلیت‌های تازه">
+    <div><span>🌦️</span><b>هواشناسی هوشمند</b><small>اطلاعات و هشدارهای دقیق‌تر</small></div>
+    <div><span>🫶</span><b>جامعهٔ محلی</b><small>گزارش، استوری و گفت‌وگو</small></div>
+    <div><span>✦</span><b>پروفایل‌های ویژه</b><small>ظاهرهای شخصی‌سازی‌شده</small></div>
+    <div><span>🛡️</span><b>امنیت و مدیریت</b><small>نظارت و گزارش شفاف</small></div>
+  </section>
+  <footer><span>اوج؛ فراتر از پیش‌بینی هوا.</span><span>ساخته‌شده برای آسمان خراسان جنوبی ♥</span></footer>
 </body>
 </html>
