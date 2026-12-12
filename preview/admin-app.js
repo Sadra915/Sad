@@ -349,7 +349,7 @@ async function reviewRequest(requestId, userId, type, status) {
 }
 
 async function loadCampaigns() {
-  const panel = $("#campaignQueue");
+  const panel = $("#campaignList");
   if (!panel || !adminUser) return;
   const { data, error } = await supabase.from("ad_campaigns")
     .select("id,title,body,placement,status,target_city,starts_at,ends_at,created_at")
