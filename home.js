@@ -83,20 +83,18 @@
       cardById.set(city.id, { temp, condition });
     }
     if (status) status.textContent = cities.length.toLocaleString("fa-IR") + " شهر و منطقه";
-    for (let offset = 0; offset < cities.length; offset += 5) {
-      const batch = cities.slice(offset, offset + 5);
-      const results = await Promise.all(batch.map(async city => [city, await OwjApi.fetchCity(city)]));
-      for (const [city, data] of results) {
-        const nodes = cardById.get(city.id);
-        if (!nodes) continue;
-        if (data?.forecast?.current) {
-          const current = data.forecast.current;
-          nodes.temp.textContent = Math.round(current.temperature_2m) + "°";
-          nodes.condition.textContent = (labels[current.weather_code] || "وضعیت جوی") + (data.isStale ? " · آخرین دادهٔ ذخیره‌شده" : "");
-        } else {
-          nodes.temp.textContent = "—°";
-          nodes.condition.textContent = "داده موقتاً در دسترس نیست";
-        }
+    const results = await OwjApi.fetchCitiesOverview(cities);
+    for (const city of cities) {
+      const data = results[city.id];
+      const nodes = cardById.get(city.id);
+      if (!nodes) continue;
+      if (data?.forecast?.current) {
+        const current = data.forecast.current;
+        nodes.temp.textContent = Math.round(current.temperature_2m) + "°";
+        nodes.condition.textContent = (labels[current.weather_code] || "وضعیت جوی") + (data.isStale ? " · آخرین دادهٔ ذخیره‌شده" : "");
+      } else {
+        nodes.temp.textContent = "—°";
+        nodes.condition.textContent = "داده موقتاً در دسترس نیست";
       }
     }
     if (status) status.textContent = "به‌روزرسانی شهرها تکمیل شد";
