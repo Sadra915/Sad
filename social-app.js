@@ -1617,13 +1617,31 @@ function openEditProfile() {
         const cover = await uploadMedia(data.cover_file, "covers");
         changes.profile_cover_path = cover.path;
       }
-      const { error } = await supabase.from("profiles").update(changes).eq("id", currentUser.id);
-      if (error) throw error;
-      closeModal();
+      if (changes.display_name.length < 2 || changes.display_name.length > 40) {
+        throw new Error("نام نمایشی باید بین ۲ تا ۴۰ نویسه باشد.");
+      }
+      const saveButton = $('button[type="submit"]', form);
+      saveButton.disabled = true;
+      saveButton.textContent = "در حال ذخیره…";
+      const { data: savedProfile, error } = await supabase
+        .from("profiles")
+        .update(changes)
+        .eq("id", currentUser.id)
+        .select("id,display_name,username")
+        .maybeSingle();
+      if (error) {
+        if (error.code === "23505") throw new Error("این نام کاربری قبلاً گرفته شده است.");
+        throw error;
+      }
+      if (!savedProfile) throw new Error("پروفایل به‌روزرسانی نشد؛ دسترسی حساب یا نشست ورود را بررسی کن.");
       await loadMyProfile();
+      if (!profile || profile.display_name !== savedProfile.display_name || profile.username !== savedProfile.username) {
+        throw new Error("ذخیره انجام شد اما تازه‌سازی پروفایل کامل نشد؛ صفحه را یک‌بار تازه‌سازی کن.");
+      }
+      closeModal();
       await loadProfileView();
       updateAuthHeader();
-      toast("پروفایل به‌روزرسانی شد.");
+      toast("نام و پروفایل با موفقیت ذخیره شد.");
     } catch (error) {
       toast(error.message || "به‌روزرسانی پروفایل انجام نشد.", true);
     }
