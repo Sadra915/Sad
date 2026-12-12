@@ -26,7 +26,7 @@ test("password recovery remains available", () => {
 
 test("private login page bypasses stale service-worker cache", async () => {
   const worker = await readFile(new URL("../service-worker.js", import.meta.url), "utf8");
-  assert.match(worker, /const CACHE_VERSION = "owj-v\\d+-[^"]+";/);
+  assert.match(worker, /const CACHE_VERSION = "owj-v\d+-[^"]+";/);
   assert.match(worker, /private-preview/);
   assert.ok(worker.includes('fetch(request, { cache: "no-store" })'));
 });
