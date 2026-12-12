@@ -3,7 +3,7 @@
   const byId = (id) => document.getElementById(id);
   const reveal = byId("revealLink");
   const note = byId("countdownNote");
-  const pad = (n) => String(Math.max(0, n)).padStart(2, "0").replace(/\\d/g, digit => "۰۱۲۳۴۵۶۷۸۹"[Number(digit)]);
+  const pad = (n) => String(Math.max(0, n)).padStart(2, "0").replace(/\d/g, digit => "۰۱۲۳۴۵۶۷۸۹"[Number(digit)]);
 
   function tick() {
     const remaining = Math.max(0, target - Date.now());
