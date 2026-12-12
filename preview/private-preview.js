@@ -48,7 +48,7 @@ form.addEventListener("submit", async (event) => {
       throw new Error("این حساب دسترسی مالک ندارد؛ ورود به نسخهٔ خصوصی رد شد.");
     }
     show("دسترسی مالک تأیید شد. در حال ورود به محیط آزمایشی…");
-    window.location.replace("./community.html?private=1");
+    window.location.replace("./index.html");
   } catch (error) {
     show(error?.message || "ورود ناموفق بود. اطلاعات حساب را بررسی کن.", true);
   } finally {
