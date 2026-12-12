@@ -7,7 +7,7 @@ const PREMIUM_MEDIA_BYTES = 25 * MiB;
 const ALLOWED_FOLDERS = new Set(["weather", "posts", "stories", "chat", "avatars", "covers"]);
 const ALLOWED_TYPES = new Set(["image/jpeg","image/png","image/webp","video/mp4","video/webm"]);
 const allowedOrigins = new Set(
-  (Deno.env.get("HAVA_ALLOWED_ORIGIN") ?? "https://sadra915.github.io")
+  (Deno.env.get("OWJ_ALLOWED_ORIGIN") ?? Deno.env.get("HAVA_ALLOWED_ORIGIN") ?? "https://sadra915.github.io")
     .split(",").map(value => value.trim()).filter(Boolean)
 );
 
