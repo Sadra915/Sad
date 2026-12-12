@@ -21,3 +21,17 @@ test("database hardening migration revokes RLS-bypassing browser privileges", ()
   assert.match(migration, /ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public/i);
   assert.match(migration, /FROM PUBLIC, anon, authenticated/i);
 });
+
+const adminAction = await readFile(new URL("../supabase/functions/admin-user-action/index.ts", import.meta.url), "utf8");
+const usernameLogin = await readFile(new URL("../supabase/functions/username-login/index.ts", import.meta.url), "utf8");
+
+test("moderation actions enforce administrator hierarchy", () => {
+  assert.match(adminAction, /targetRole === "owner"/);
+  assert.match(adminAction, /targetRole === "admin" && !isOwner/);
+  assert.match(adminAction, /includes\(targetRole\) && !isAdmin/);
+});
+
+test("username login treats underscores literally instead of ILIKE wildcards", () => {
+  assert.match(usernameLogin, /\.eq\("username", username\.toLowerCase\(\)\)/);
+  assert.doesNotMatch(usernameLogin, /\.ilike\("username", username\)/);
+});
