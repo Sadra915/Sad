@@ -76,7 +76,15 @@ form.addEventListener("submit", async (event) => {
     show("دسترسی مالک تأیید شد. در حال ورود به اوج…");
     window.location.replace("./home.html");
   } catch(error) {
-    show(error?.message||"عملیات ناموفق بود. اطلاعات حساب را بررسی کن.",true);
+    const message = String(error?.message || "");
+    const wait = message.match(/after\\s+(\\d+)\\s*seconds?/i);
+    if (/security purposes|rate limit|too many requests/i.test(message)) {
+      show(wait
+        ? `برای امنیت حساب، درخواست ثبت‌نام موقتاً محدود شده است. لطفاً ${wait[1]} ثانیه صبر کن و فقط یک بار دوباره تلاش کن؛ این خطا به معنی خراب‌بودن حساب نیست.`
+        : "برای امنیت حساب، درخواست‌ها موقتاً محدود شده‌اند. کمی صبر کن و فقط یک بار دوباره تلاش کن.", true);
+    } else {
+      show(message || "عملیات ناموفق بود. اطلاعات حساب را بررسی کن.", true);
+    }
   } finally {
     setBusy(false);
   }
