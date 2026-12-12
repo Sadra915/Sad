@@ -131,6 +131,20 @@ alter table public.chat_messages enable row level security;
 alter table public.moderation_audit enable row level security;
 create policy "profiles public read" on public.profiles for select to anon,authenticated using(true);
 create policy "profile owner update safe fields" on public.profiles for update to authenticated using(id=auth.uid()) with check(id=auth.uid());
+create policy "profiles admin update" on public.profiles for update to authenticated using(public.is_owj_admin()) with check(public.is_owj_admin());
+create or replace function public.guard_profile_privileges() returns trigger language plpgsql security definer set search_path=public as $
+begin
+ if not public.is_owj_admin() and (
+   new.blue_tick is distinct from old.blue_tick or
+   new.premium_tick is distinct from old.premium_tick or
+   new.admin_tick is distinct from old.admin_tick or
+   new.active_user is distinct from old.active_user or
+   new.reputation is distinct from old.reputation
+ ) then raise exception 'Privileged profile fields can only be changed by an administrator'; end if;
+ return new;
+end;$;
+drop trigger if exists guard_profile_privileges_trigger on public.profiles;
+create trigger guard_profile_privileges_trigger before update on public.profiles for each row execute function public.guard_profile_privileges();
 create policy "admins read admin list" on public.admin_users for select to authenticated using(public.is_owj_admin());
 create policy "posts public approved" on public.posts for select to anon,authenticated using(status='approved' or author_id=auth.uid() or public.is_owj_admin());
 create policy "posts create pending" on public.posts for insert to authenticated with check(author_id=auth.uid() and status='pending' and moderated_by is null and moderated_at is null);
@@ -169,3 +183,11 @@ insert into public.chat_rooms(slug,title,city) values
 ('tabas','اتاق طبس','طبس'),('nehbandan','اتاق نهبندان','نهبندان'),('sarbisheh','اتاق سربیشه','سربیشه'),
 ('boshrooyeh','اتاق بشرویه','بشرویه'),('khusf','اتاق خوسف','خوسف'),('sarayan','اتاق سرایان','سرایان'),('zirkuh','اتاق زیرکوه','زیرکوه')
 on conflict(slug) do nothing;
+
+-- Private media bucket; never expose user uploads as public objects.
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+values('owj-media','owj-media',false,8388608,array['image/jpeg','image/png','image/webp'])
+on conflict(id) do update set public=false,file_size_limit=8388608,allowed_mime_types=array['image/jpeg','image/png','image/webp'];
+create policy "owj media owner upload" on storage.objects for insert to authenticated with check(bucket_id='owj-media' and (storage.foldername(name))[1]=auth.uid()::text);
+create policy "owj media owner read" on storage.objects for select to authenticated using(bucket_id='owj-media' and ((storage.foldername(name))[1]=auth.uid()::text or public.is_owj_admin()));
+create policy "owj media owner delete" on storage.objects for delete to authenticated using(bucket_id='owj-media' and ((storage.foldername(name))[1]=auth.uid()::text or public.is_owj_admin()));
