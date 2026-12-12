@@ -274,6 +274,28 @@ create table if not exists public.conversation_members (
   primary key (conversation_id, user_id)
 );
 
+create or replace function private.is_conversation_member(target_conversation uuid, target_user uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $
+  select exists(select 1 from public.conversation_members cm
+    where cm.conversation_id = target_conversation and cm.user_id = target_user);
+$;
+grant execute on function private.is_conversation_member(uuid, uuid) to authenticated;
+revoke all on function private.is_conversation_member(uuid, uuid) from public, anon;
+
+create or replace function private.conversation_has_block(target_conversation uuid, sender uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $
+  select exists(
+    select 1 from public.conversation_members cm
+    where cm.conversation_id = target_conversation
+      and cm.user_id <> sender
+      and private.is_blocked(cm.user_id, sender)
+  );
+$;
+grant execute on function private.conversation_has_block(uuid, uuid) to authenticated;
+revoke all on function private.conversation_has_block(uuid, uuid) from public, anon;
+
 create table if not exists public.direct_messages (
   id uuid primary key default gen_random_uuid(),
   conversation_id uuid not null references public.conversations(id) on delete cascade,
@@ -719,6 +741,21 @@ create policy "chat messages admin moderate" on public.chat_messages
 for update to authenticated using (private.is_admin())
 with check (private.is_admin());
 
+-- Existing like totals can be visible on public posts without exposing private saved-post lists.
+drop policy if exists "likes read" on public.post_likes;
+create policy "likes public read" on public.post_likes for select to anon, authenticated using (true);
+
+-- Respect private profiles in the public directory.
+drop policy if exists "profiles public read" on public.profiles;
+create policy "profiles anon public directory" on public.profiles
+for select to anon using (is_private = false);
+create policy "profiles authenticated directory" on public.profiles
+for select to authenticated using (
+  is_private = false or id = (select auth.uid()) or private.is_admin()
+  or exists(select 1 from public.user_follows f
+    where f.follower_id = (select auth.uid()) and f.followed_id = id)
+);
+
 -- Split public catalogue read from admin-only inactive rows to avoid exposing admin helpers to anon.
 drop policy if exists "badges public read" on public.badges;
 create policy "badges anon active read" on public.badges for select to anon using (active = true);
@@ -819,9 +856,8 @@ create policy "notifications recipient update" on public.notifications for updat
 using (recipient_id = (select auth.uid())) with check (recipient_id = (select auth.uid()));
 
 -- Public room membership and reactions.
-create policy "room members own or admin read" on public.chat_room_members for select to authenticated
-using (user_id = (select auth.uid()) or private.is_admin()
-  or exists(select 1 from public.chat_room_members mine where mine.room_id = chat_room_members.room_id and mine.user_id = (select auth.uid())));
+create policy "room members authenticated read" on public.chat_room_members for select to authenticated
+using (true);
 create policy "room members self join" on public.chat_room_members for insert to authenticated
 with check (user_id = (select auth.uid()) and exists (
   select 1 from public.chat_rooms r where r.id = room_id and r.is_active
@@ -841,8 +877,7 @@ using (user_id = (select auth.uid()));
 
 -- Private conversation policies.
 create policy "conversation members read conversation" on public.conversations for select to authenticated
-using (exists(select 1 from public.conversation_members cm where cm.conversation_id = id and cm.user_id = (select auth.uid()))
-  or private.is_admin());
+using (created_by = (select auth.uid()) or private.is_conversation_member(id, (select auth.uid())) or private.is_admin());
 create policy "conversation creator insert" on public.conversations for insert to authenticated
 with check (created_by = (select auth.uid()));
 create policy "conversation creator update" on public.conversations for update to authenticated
@@ -850,17 +885,12 @@ using (created_by = (select auth.uid()) or private.is_admin())
 with check (created_by = (select auth.uid()) or private.is_admin());
 
 create policy "conversation members read members" on public.conversation_members for select to authenticated
-using (user_id = (select auth.uid()) or exists(
-  select 1 from public.conversation_members mine
-  where mine.conversation_id = conversation_id and mine.user_id = (select auth.uid())
-) or private.is_admin());
+using (private.is_conversation_member(conversation_id, (select auth.uid())) or private.is_admin());
 create policy "conversation creator add members" on public.conversation_members for insert to authenticated
 with check (
   exists(select 1 from public.conversations c
     where c.id = conversation_id and c.created_by = (select auth.uid()))
-  and not exists(select 1 from public.user_blocks b
-    where (b.blocker_id = (select auth.uid()) and b.blocked_id = user_id)
-       or (b.blocker_id = user_id and b.blocked_id = (select auth.uid())))
+  and not private.is_blocked((select auth.uid()), user_id)
 );
 create policy "conversation member remove self" on public.conversation_members for delete to authenticated
 using (user_id = (select auth.uid()) or private.is_admin());
@@ -873,14 +903,9 @@ using (
 create policy "direct messages member send" on public.direct_messages for insert to authenticated
 with check (
   sender_id = (select auth.uid())
-  and exists(select 1 from public.conversation_members cm
-    where cm.conversation_id = conversation_id and cm.user_id = (select auth.uid()))
+  and private.is_conversation_member(conversation_id, (select auth.uid()))
   and not private.is_restricted((select auth.uid()), 'chat')
-  and not exists (
-    select 1 from public.conversation_members other_member
-    where other_member.conversation_id = conversation_id
-      and private.is_blocked(other_member.user_id, (select auth.uid()))
-  )
+  and not private.conversation_has_block(conversation_id, (select auth.uid()))
 );
 create policy "direct messages sender update" on public.direct_messages for update to authenticated
 using (sender_id = (select auth.uid()))
@@ -913,7 +938,7 @@ using (private.is_admin()) with check (private.is_admin());
 
 -- Cosmetic catalogue: everyone can see available items; inventory is private.
 create policy "cosmetics active public read" on public.cosmetic_catalog for select to anon
-using (is_active = true and tier = 'free');
+using (is_active = true);
 create policy "cosmetics auth read" on public.cosmetic_catalog for select to authenticated
 using (is_active = true or private.is_admin());
 create policy "cosmetics admin manage" on public.cosmetic_catalog for all to authenticated
@@ -961,6 +986,113 @@ using (
     where c.id = campaign_id and c.advertiser_id = (select auth.uid()))
 );
 -- No client INSERT/UPDATE/DELETE policy for ad_events: trusted Edge Function only.
+
+-- Private bucket: public media is readable only when its owning content is public and approved.
+create policy "owj media anon approved content read" on storage.objects
+for select to anon using (
+  bucket_id = 'owj-media' and (
+    exists(select 1 from public.posts p where p.media_path = name
+      and p.status = 'approved' and p.deleted_at is null and p.visibility = 'public')
+    or exists(select 1 from public.stories s where s.media_path = name
+      and s.status = 'approved' and s.visibility = 'public' and s.expires_at > now())
+    or exists(select 1 from public.profiles p where p.avatar_path = name and p.is_private = false)
+    or exists(select 1 from public.profiles p where p.profile_cover_path = name and p.is_private = false)
+    or exists(select 1 from public.ad_campaigns a where a.creative_path = name and a.status = 'approved'
+      and (a.starts_at is null or a.starts_at <= now()) and (a.ends_at is null or a.ends_at > now()))
+  )
+);
+
+create policy "owj media authenticated read" on storage.objects
+for select to authenticated using (
+  bucket_id = 'owj-media' and (
+    split_part(name, '/', 1) = (select auth.uid())::text
+    or private.is_admin()
+    or exists(select 1 from public.posts p where p.media_path = name
+      and p.status = 'approved' and p.deleted_at is null
+      and (p.visibility = 'public' or p.author_id = (select auth.uid())
+        or exists(select 1 from public.user_follows f
+          where f.follower_id = (select auth.uid()) and f.followed_id = p.author_id)))
+    or exists(select 1 from public.stories s where s.media_path = name
+      and s.status = 'approved' and s.expires_at > now()
+      and (s.author_id = (select auth.uid()) or s.visibility = 'public'
+        or exists(select 1 from public.user_follows f
+          where f.follower_id = (select auth.uid()) and f.followed_id = s.author_id)))
+    or exists(select 1 from public.profiles p where
+      (p.avatar_path = name or p.profile_cover_path = name)
+      and (p.id = (select auth.uid()) or p.is_private = false
+        or exists(select 1 from public.user_follows f
+          where f.follower_id = (select auth.uid()) and f.followed_id = p.id)))
+    or exists(select 1 from public.ad_campaigns a where a.creative_path = name and a.status = 'approved'
+      and (a.starts_at is null or a.starts_at <= now()) and (a.ends_at is null or a.ends_at > now()))
+  )
+);
+
+create policy "owj media authenticated upload own folder" on storage.objects
+for insert to authenticated with check (
+  bucket_id = 'owj-media' and split_part(name, '/', 1) = (select auth.uid())::text
+);
+create policy "owj media authenticated update own folder" on storage.objects
+for update to authenticated using (
+  bucket_id = 'owj-media' and split_part(name, '/', 1) = (select auth.uid())::text
+) with check (
+  bucket_id = 'owj-media' and split_part(name, '/', 1) = (select auth.uid())::text
+);
+create policy "owj media authenticated delete own folder" on storage.objects
+for delete to authenticated using (
+  bucket_id = 'owj-media' and (
+    split_part(name, '/', 1) = (select auth.uid())::text or private.is_admin()
+  )
+);
+
+-- Notifications are produced by trusted triggers, never by client-supplied recipient ids.
+create or replace function private.notify_post_like()
+returns trigger language plpgsql security definer set search_path = ''
+as $
+declare post_author uuid;
+begin
+  select author_id into post_author from public.posts where id = new.post_id;
+  if post_author is not null and post_author <> new.user_id then
+    insert into public.notifications(recipient_id, actor_id, event_type, entity_type, entity_id, title, body)
+    values(post_author, new.user_id, 'like', 'post', new.post_id, 'پستت پسندیده شد', 'یک نفر پستت را پسندید.');
+  end if;
+  return new;
+end;
+$;
+create or replace function private.notify_new_comment()
+returns trigger language plpgsql security definer set search_path = ''
+as $
+declare post_author uuid;
+begin
+  select author_id into post_author from public.posts where id = new.post_id;
+  if post_author is not null and post_author <> new.author_id then
+    insert into public.notifications(recipient_id, actor_id, event_type, entity_type, entity_id, title, body)
+    values(post_author, new.author_id, 'comment', 'post', new.post_id, 'دیدگاه جدید', 'برای پستت دیدگاه ثبت شد.');
+  end if;
+  return new;
+end;
+$;
+create or replace function private.notify_new_follow()
+returns trigger language plpgsql security definer set search_path = ''
+as $
+begin
+  insert into public.notifications(recipient_id, actor_id, event_type, entity_type, entity_id, title, body)
+  values(new.followed_id, new.follower_id, 'follow', 'profile', new.follower_id, 'دنبال‌کنندهٔ جدید', 'یک کاربر دنبالت کرد.');
+  return new;
+end;
+$;
+revoke all on function private.notify_post_like() from public, anon, authenticated;
+revoke all on function private.notify_new_comment() from public, anon, authenticated;
+revoke all on function private.notify_new_follow() from public, anon, authenticated;
+
+drop trigger if exists post_likes_notify_author on public.post_likes;
+create trigger post_likes_notify_author after insert on public.post_likes
+for each row execute function private.notify_post_like();
+drop trigger if exists comments_notify_author on public.comments;
+create trigger comments_notify_author after insert on public.comments
+for each row execute function private.notify_new_comment();
+drop trigger if exists follows_notify_user on public.user_follows;
+create trigger follows_notify_user after insert on public.user_follows
+for each row execute function private.notify_new_follow();
 
 -- Add new admin functions to the Realtime publication where available.
 do $$
