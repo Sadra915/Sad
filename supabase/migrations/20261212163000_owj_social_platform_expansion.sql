@@ -432,7 +432,8 @@ create table if not exists public.moderation_actions (
     'warn','restrict_post','restrict_comment','restrict_chat','suspend','ban',
     'restore','hide_content','remove_content','remove_badge','revoke_tick',
     'grant_premium','revoke_premium','grant_blue_tick','revoke_blue_tick',
-    'grant_admin_tick','revoke_admin_tick','grant_badge','revoke_badge','resolve_report'
+    'grant_admin_tick','revoke_admin_tick','grant_active_user','revoke_active_user',
+    'grant_badge','revoke_badge','resolve_report'
   )),
   reason text not null check (char_length(reason) between 5 and 1000),
   expires_at timestamptz,
