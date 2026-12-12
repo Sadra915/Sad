@@ -57,34 +57,78 @@
     put("lastWeatherUpdate", "به‌روزرسانی: " + new Date(data.fetchedAt || Date.now()).toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" }));
     renderHourly(hourly);
   }
+
+  async function loadProvinceCities() {
+    const wrap = $("#provinceCities");
+    const status = $("#provinceCitiesStatus");
+    if (!wrap || typeof OwjApi === "undefined") return;
+    const cities = PROVINCE_CITIES.filter(item => !item.isCapital);
+    wrap.replaceChildren();
+    const cardById = new Map();
+    for (const city of cities) {
+      const card = document.createElement("article");
+      card.className = "province-city-card";
+      card.dataset.cityId = city.id;
+      const name = document.createElement("b");
+      name.className = "province-city-name";
+      name.textContent = city.name;
+      const temp = document.createElement("strong");
+      temp.className = "province-city-temp";
+      temp.textContent = "—°";
+      const condition = document.createElement("span");
+      condition.className = "province-city-condition";
+      condition.textContent = "دریافت داده…";
+      card.append(name, temp, condition);
+      wrap.append(card);
+      cardById.set(city.id, { temp, condition });
+    }
+    if (status) status.textContent = cities.length.toLocaleString("fa-IR") + " شهر و منطقه";
+    for (let offset = 0; offset < cities.length; offset += 5) {
+      const batch = cities.slice(offset, offset + 5);
+      const results = await Promise.all(batch.map(async city => [city, await OwjApi.fetchCity(city)]));
+      for (const [city, data] of results) {
+        const nodes = cardById.get(city.id);
+        if (!nodes) continue;
+        if (data?.forecast?.current) {
+          const current = data.forecast.current;
+          nodes.temp.textContent = Math.round(current.temperature_2m) + "°";
+          nodes.condition.textContent = (labels[current.weather_code] || "وضعیت جوی") + (data.isStale ? " · آخرین دادهٔ ذخیره‌شده" : "");
+        } else {
+          nodes.temp.textContent = "—°";
+          nodes.condition.textContent = "داده موقتاً در دسترس نیست";
+        }
+      }
+    }
+    if (status) status.textContent = "به‌روزرسانی شهرها تکمیل شد";
+  }
   async function loadWeather() {
     if (typeof OwjApi === "undefined") return;
     try { renderWeather(await OwjApi.fetchCity(city)); }
     catch (error) { console.error("Preview weather error:", error); renderWeather({ error: true }); }
   }
-  const modalContent = {
-    report: { title: "ثبت گزارش هوا", html: '<form class="modal-form" id="demoReport"><select aria-label="نوع گزارش"><option>نوع پدیده را انتخاب کن</option><option>بارش باران</option><option>گردوغبار</option><option>باد شدید</option><option>برف یا تگرگ</option><option>وضعیت آسمان</option><option>وضعیت جاده</option></select><input placeholder="محدوده یا محله (اختیاری)"><textarea placeholder="چه وضعیتی را مشاهده کردی؟"></textarea><label class="form-hint">افزودن عکس در نسخهٔ عملیاتی با فشرده‌سازی انجام می‌شود.</label><button class="modal-submit">پیش‌نمایش گزارش</button><small class="form-hint">این فرم آزمایشی است و اطلاعاتی ارسال نمی‌کند.</small></form>' },
-    profile: { title: "حساب کاربری اوج", html: '<p class="modal-copy">در نسخهٔ نهایی می‌توانی با ایمیل و رمز عبور حساب بسازی، پروفایل و آواتار انتخاب کنی و درخواست نشان یا پرمیوم ثبت کنی. احراز هویت واقعی هنوز به این پیش‌نمایش متصل نیست.</p><div class="premium-request-card"><span class="request-symbol">☁</span><div><strong>پروفایل شخصی</strong><small>آواتار، کاور، نشان‌ها و سابقهٔ گزارش‌ها</small></div></div>' },
-    badges: { title: "نشان‌های اوج", html: '<p class="modal-copy">چشم آسمان · دیده‌بان باران · شکارچی برف · نگهبان کویر · لنز آسمان · گزارشگر طلایی · یار همیشگی · پیش‌بینی‌گر دقیق · قهرمان بیرجند. نشان‌ها بر اساس فعالیت معتبر و قابل بررسی صادر می‌شوند.</p>' },
-    premiumRequest: { title: "درخواست اوج پرمیوم", html: '<div class="premium-request-card"><span class="request-symbol">✦</span><div><strong>Owj Premium</strong><small>ظاهرها و امکانات شخصی‌سازی اختصاصی</small></div></div><form class="modal-form" id="premiumForm"><textarea placeholder="چرا دوست داری عضو پرمیوم اوج شوی؟"></textarea><button class="modal-submit">ثبت درخواست آزمایشی</button><small class="form-hint">در نسخهٔ نهایی درخواست برای بررسی مدیر ثبت می‌شود؛ این فرم آزمایشی است.</small></form>' }
-  };
   function openModal(key) {
-    const item = modalContent[key];
-    if (!item) return;
-    put("modalTitle", item.title);
-    $("#modalContent").innerHTML = item.html;
-    $("#modalBackdrop").hidden = false;
-    const form = $("#modalContent form");
-    if (form) form.addEventListener("submit", event => {
-      event.preventDefault();
-      $("#modalContent").innerHTML = '<p class="modal-copy">این تعامل در پیش‌نمایش انجام شد. هیچ داده‌ای به سرور ارسال نشده است.</p>';
-    }, { once: true });
+    const routes = {
+      report: "./community.html?view=feed",
+      profile: "./community.html?view=profile",
+      badges: "./community.html?view=premium",
+      premiumRequest: "./community.html?view=premium",
+    };
+    const target = routes[key];
+    if (target) window.location.assign(target);
   }
+
   function wireInteractions() {
     document.querySelectorAll("[data-open]").forEach(button => button.addEventListener("click", () => openModal(button.dataset.open)));
     $("#closeModal").addEventListener("click", () => $("#modalBackdrop").hidden = true);
     $("#modalBackdrop").addEventListener("click", event => { if (event.target.id === "modalBackdrop") event.currentTarget.hidden = true; });
-    $("#themeToggle").addEventListener("click", () => document.body.classList.toggle("dark"));
+    const themeKey = "owj-theme";
+    const savedTheme = localStorage.getItem(themeKey) || localStorage.getItem("owj-social-theme") || "light";
+    document.body.classList.toggle("dark", savedTheme === "dark");
+    $("#themeToggle").addEventListener("click", () => {
+      const dark = document.body.classList.toggle("dark");
+      localStorage.setItem(themeKey, dark ? "dark" : "light");
+      localStorage.setItem("owj-social-theme", dark ? "dark" : "light");
+    });
     document.querySelectorAll(".like-action").forEach(button => button.addEventListener("click", () => {
       const active = button.classList.toggle("is-liked");
       button.innerHTML = (active ? "♥" : "♡") + " <span>" + (active ? "پسندیده شد" : "پسندیدن") + "</span>";
@@ -98,34 +142,14 @@
       button.classList.add("rotating");
       setTimeout(() => button.classList.remove("rotating"), 650);
     });
-    $("#demoChat").addEventListener("submit", event => {
+    const demoChat = $("#demoChat");
+    demoChat?.addEventListener("submit", event => {
       event.preventDefault();
-      const input = $("#chatInput");
-      const value = input.value.trim();
-      if (!value) return;
-      const line = document.createElement("div");
-      line.className = "chat-line mine";
-      const avatar = document.createElement("span");
-      avatar.className = "avatar avatar-peach";
-      avatar.textContent = "ش";
-      const wrap = document.createElement("div");
-      wrap.className = "bubble-wrap";
-      const name = document.createElement("b");
-      name.textContent = "شما";
-      const bubble = document.createElement("div");
-      bubble.className = "chat-bubble";
-      bubble.textContent = value;
-      const note = document.createElement("small");
-      note.textContent = "فقط در این پیش‌نمایش";
-      wrap.append(name, bubble, note);
-      line.append(avatar, wrap);
-      $(".chat-messages").append(line);
-      input.value = "";
-      $(".chat-messages").scrollTop = $(".chat-messages").scrollHeight;
-    });
-  }
+      window.location.assign("./community.html?view=rooms");
+    });  }
   updateClock();
   setInterval(updateClock, 30000);
   wireInteractions();
   loadWeather();
+  loadProvinceCities();
 })();
