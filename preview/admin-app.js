@@ -157,7 +157,7 @@ async function loadDashboard() {
   if (extra) extra.innerHTML = `
     <div class="ad-row"><span>پیام‌های ثبت‌شده</span><b>${messages == null ? "—" : messages.toLocaleString("fa-IR")}</b></div>
     <div class="ad-row"><span>کمپین‌های فعال</span><b>${ads == null ? "—" : ads.toLocaleString("fa-IR")}</b></div>`;
-  await Promise.all([loadReportQueue(), loadRequests(), loadCampaigns(), loadModerationHistory()]);
+  await Promise.all([loadReportQueue(), loadRequests(), loadCampaigns(), loadModerationHistory(), loadWeatherVerificationQueue()]);
 }
 
 function injectUserManagement() {
@@ -409,6 +409,67 @@ function openNewCampaign() {
     await loadDashboard();
   });
 }
+async function loadWeatherVerificationQueue() {
+  const panel = $("#weatherVerificationList");
+  if (!panel || !adminUser) return;
+  if (!requireRole(["owner","admin","moderator"])) {
+    panel.innerHTML = '<p class="footnote">برای اعتبارسنجی گزارش‌ها دسترسی ناظر یا مدیر لازم است.</p>';
+    return;
+  }
+  const { data, error } = await supabase.from("posts")
+    .select("id,author_id,title,body,kind,city,location_label,media_path,media_type,created_at")
+    .eq("status", "approved")
+    .eq("city", "بیرجند")
+    .eq("weather_verified", false)
+    .in("kind", ["rain","dust","snow","storm"])
+    .is("deleted_at", null)
+    .order("created_at", { ascending: false })
+    .limit(30);
+  if (error) {
+    panel.innerHTML = '<p class="footnote">صف اعتبارسنجی بارگذاری نشد.</p>';
+    return;
+  }
+  if (!data?.length) {
+    panel.innerHTML = '<p class="footnote">گزارش هواشناسیِ جدیدی برای اعتبارسنجی وجود ندارد.</p>';
+    return;
+  }
+  const rows = await Promise.all(data.map(async post => {
+    let media = "";
+    if (post.media_path) {
+      const { data: signed } = await supabase.storage.from("owj-media").createSignedUrl(post.media_path, 900);
+      media = signed?.signedUrl || "";
+    }
+    const label = ({rain:"بارش",dust:"گردوغبار",snow:"برف",storm:"باد و طوفان"})[post.kind] || post.kind;
+    return `
+      <article class="queue-item" data-weather-post="${escapeHtml(post.id)}">
+        <div class="thumb">${media ? `<img src="${escapeHtml(media)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:12px">` : "☁"}</div>
+        <div class="queue-info"><b>${escapeHtml(label)} · ${escapeHtml(post.title)}</b><p>${escapeHtml(post.body || "بدون توضیحات")} </p><small>${escapeHtml(post.location_label || "بیرجند")} · ${escapeHtml(new Date(post.created_at).toLocaleString("fa-IR"))}</small></div>
+        <div class="actions"><button class="approve" data-verify-weather="${escapeHtml(post.id)}" data-author-id="${escapeHtml(post.author_id)}">معتبر است</button></div>
+      </article>`;
+  }));
+  panel.innerHTML = rows.join("");
+  $("[data-verify-weather]", panel).forEach(button => button.addEventListener("click", () =>
+    verifyWeatherPost(button.dataset.verifyWeather, button.dataset.authorId)));
+}
+async function verifyWeatherPost(postId, authorId) {
+  if (!requireRole(["owner","admin","moderator"])) return;
+  const reason = prompt("دلیل تأیید گزارش (برای سابقهٔ مدیریتی):", "گزارش از نظر محتوای هواشناسی بررسی شد.");
+  if (!reason || reason.trim().length < 5) return;
+  const { data, error } = await supabase.functions.invoke("admin-user-action", {
+    body: {
+      target_user_id: authorId,
+      target_type: "post",
+      target_id: postId,
+      action: "verify_weather_post",
+      reason: reason.trim(),
+    },
+  });
+  if (error || !data?.success) return notice(data?.error || "تأیید گزارش انجام نشد.", true);
+  notice("گزارش اعتبارسنجی شد؛ نشان‌های واجد شرایط به‌روزرسانی می‌شوند.");
+  await loadWeatherVerificationQueue();
+  await loadModerationHistory();
+}
+
 async function loadModerationHistory() {
   const panel = $("#moderationHistory");
   if (!panel || !adminUser) return;
@@ -439,6 +500,13 @@ function injectLivePanels() {
     panel.id = "moderationHistory";
     panel.className = "activity";
     $("#users")?.insertAdjacentElement("afterend", panel);
+  }
+  if (!$("#weatherVerificationQueue")) {
+    const panel = document.createElement("section");
+    panel.id = "weatherVerificationQueue";
+    panel.className = "section panel";
+    panel.innerHTML = '<div class="section-title"><h2>اعتبارسنجی گزارش‌های هواشناسی</h2><small>پست‌ها عمومی‌اند؛ تأیید برای نشان‌ها و اعتبار علمی است</small></div><div id="weatherVerificationList"></div>';
+    $("#content")?.insertAdjacentElement("afterend", panel);
   }
   const reportPanel = $("#content .panel");
   if (reportPanel) {
