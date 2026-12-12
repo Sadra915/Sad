@@ -16,7 +16,7 @@ let currentKind = "all";
 let feedOffset = 0;
 let exploreOffset = 0;
 let exploreKind = "all";
-let feedLoading = false;
+const loadingFeedViews = new Set();
 let activeView = "feed";
 const viewScrollPositions = new Map();
 const PAGE_SIZE = 12;
@@ -450,6 +450,8 @@ async function logout() {
   session = null;
   currentUser = null;
   profile = null;
+  signedUrlCache.clear();
+  applyUploadAccepts();
   if (activeRoomChannel) await supabase.removeChannel(activeRoomChannel);
   if (activeDirectChannel) await supabase.removeChannel(activeDirectChannel);
   activeRoomChannel = null;
@@ -674,7 +676,7 @@ async function openStoryComposer() {
   if (!requireAuth() || !requireBackend()) return;
   openModal("افزودن استوری ۲۴ ساعته", `
     <form class="modal-form" id="storyForm">
-      <label class="file-picker">＋ انتخاب عکس یا ویدئو<input name="media" type="file" accept="image/*,video/mp4,video/webm" required hidden></label>
+      <label class="file-picker">＋ انتخاب عکس یا ویدئو<input name="media" type="file" accept="${mediaAcceptForAccount()}" required hidden></label>
       <label>توضیح کوتاه<input name="caption" maxlength="300" placeholder="یک جمله دربارهٔ وضعیت آسمان"></label>
       <div data-form-error class="form-error"></div>
       <button class="modal-submit">انتشار استوری</button>
@@ -857,12 +859,12 @@ async function loadFeedPage(append = false, overrideKind = null, containerId = "
   wirePostActions(container);
 }
 async function loadFeed(append = false, overrideKind = null, containerId = "feedList") {
-  if (feedLoading) return;
-  feedLoading = true;
+  if (loadingFeedViews.has(containerId)) return;
+  loadingFeedViews.add(containerId);
   try {
     return await loadFeedPage(append, overrideKind, containerId);
   } finally {
-    feedLoading = false;
+    loadingFeedViews.delete(containerId);
   }
 }
 function renderPoll(poll) {
@@ -1802,6 +1804,7 @@ async function init() {
     if (currentUser) await afterLogin();
     else updateAuthHeader();
     supabase.auth.onAuthStateChange(async (_event, newSession) => {
+      if (_event === "INITIAL_SESSION") return;
       session = newSession;
       currentUser = newSession?.user ?? null;
       await loadMyProfile();
@@ -1811,6 +1814,7 @@ async function init() {
         await Promise.all([loadFeed(), loadStories(), loadRooms()]);
       } else {
         profile = null;
+        signedUrlCache.clear();
         applyUploadAccepts();
         if (activeRoomChannel) await supabase.removeChannel(activeRoomChannel);
         if (activeDirectChannel) await supabase.removeChannel(activeDirectChannel);
