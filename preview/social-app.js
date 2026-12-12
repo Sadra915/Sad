@@ -538,7 +538,6 @@ async function loadFeed(append = false, overrideKind = null, containerId = "feed
     $("#postCount").textContent = "۰";
     return;
   }
-  const profiles = await loadProfiles(posts.map(post => post.author_id));
   const postIds = posts.map(post => post.id);
   const [likesResult, commentsResult, myLikesResult] = await Promise.all([
     supabase.from("post_likes").select("post_id,user_id").in("post_id", postIds),
@@ -554,7 +553,19 @@ async function loadFeed(append = false, overrideKind = null, containerId = "feed
     commentsByPost.set(comment.post_id, list);
   }
   const myLikes = new Set((myLikesResult.data ?? []).map(item => item.post_id));
-  const html = await Promise.all(posts.map(post => renderPost(post, profiles.get(post.author_id), likeCounts.get(post.id) ?? 0, myLikes.has(post.id), commentsByPost.get(post.id) ?? [])));
+  const commentProfiles = await loadProfiles((commentsResult.data ?? []).map(comment => comment.author_id));
+  const profiles = await loadProfiles([
+    ...posts.map(post => post.author_id),
+    ...(commentsResult.data ?? []).map(comment => comment.author_id),
+  ]);
+  const html = await Promise.all(posts.map(post => renderPost(
+    post,
+    profiles.get(post.author_id),
+    likeCounts.get(post.id) ?? 0,
+    myLikes.has(post.id),
+    commentsByPost.get(post.id) ?? [],
+    commentProfiles,
+  )));
   if (append) container.insertAdjacentHTML("beforeend", html.join(""));
   else container.innerHTML = html.join("");
   feedOffset = (append ? feedOffset : 0) + posts.length;
@@ -563,15 +574,15 @@ async function loadFeed(append = false, overrideKind = null, containerId = "feed
   wirePostActions(container);
   if (containerId === "feedList") await maybeRenderAd(posts.length);
 }
-async function renderPost(post, author, likes, liked, comments) {
+async function renderPost(post, author, likes, liked, comments, commentProfiles = new Map()) {
   const mediaUrl = post.media_path ? await signedUrl(post.media_path) : "";
   const avatar = await avatarMarkup(author);
   const media = mediaUrl ? (post.media_type === "video"
     ? `<video class="post-video" src="${esc(safeUrl(mediaUrl))}" controls playsinline preload="metadata"></video>`
     : `<img class="post-media" src="${esc(safeUrl(mediaUrl))}" alt="${esc(post.title)}" loading="lazy">`) : "";
   const commentsHtml = comments.map(comment => {
-    const commentAuthor = "کاربر";
-    return `<div class="comment-line"><b>${commentAuthor}</b>${esc(comment.body)} <button class="post-report" data-report-type="comment" data-report-id="${esc(comment.id)}">گزارش</button></div>`;
+    const commentAuthor = commentProfiles.get(comment.author_id);
+    return `<div class="comment-line"><b>${esc(commentAuthor?.display_name || "کاربر اوج")} ${ticksMarkup(commentAuthor)}</b>${esc(comment.body)} <button class="post-report" data-report-type="comment" data-report-id="${esc(comment.id)}" data-reported-user-id="${esc(comment.author_id)}">گزارش</button></div>`;
   }).join("");
   return `
     <article class="post-card" data-post-id="${esc(post.id)}" data-author-id="${esc(post.author_id)}">
@@ -621,7 +632,11 @@ function wirePostActions(container = document) {
   $$("[data-report-type]", container).forEach(button => {
     if (button.dataset.reportBound) return;
     button.dataset.reportBound = "1";
-    button.addEventListener("click", () => openReport(button.dataset.reportType, button.dataset.reportId, button.closest("[data-author-id]")?.dataset.authorId));
+    button.addEventListener("click", () => openReport(
+      button.dataset.reportType,
+      button.dataset.reportId,
+      button.dataset.reportedUserId || button.closest("[data-author-id]")?.dataset.authorId,
+    ));
   });
 }
 async function toggleLike(postId, button) {
@@ -887,10 +902,12 @@ async function loadProfileView() {
     <div class="profile-actions">
       <button class="secondary-button" id="profileBlueRequest">درخواست تیک آبی</button>
       <button class="secondary-button" id="profilePremiumRequest">درخواست پرمیوم</button>
+      <button class="secondary-button" id="profileActiveRequest">درخواست کاربر فعال</button>
       <button class="text-button" id="profileLogout">خروج از حساب</button>
     </div>`;
   $("#profileBlueRequest").addEventListener("click", () => openAccountRequest("blue_tick"));
   $("#profilePremiumRequest").addEventListener("click", () => openAccountRequest("premium"));
+  $("#profileActiveRequest").addEventListener("click", () => openAccountRequest("active_user"));
   $("#profileLogout").addEventListener("click", logout);
   const { data: myPosts } = await supabase.from("posts").select("*").eq("author_id", currentUser.id).order("created_at", { ascending: false }).limit(10);
   $("#myPosts").innerHTML = (myPosts ?? []).map(post => `
@@ -1017,26 +1034,31 @@ async function equipCosmetic(id, catalog) {
 }
 
 async function maybeRenderAd(postCount) {
-  const slot = $("#adSlot");
-  if (!slot || postCount < 1 || profile?.premium_tick) {
-    slot.hidden = true;
-    return;
-  }
+  const feed = $("#feedList");
+  const old = $(".ad-inline-card", feed);
+  old?.remove();
+  if (!feed || postCount < 5 || (profile?.premium_tick && (!profile.premium_expires_at || new Date(profile.premium_expires_at) > new Date()))) return;
+  const now = new Date().toISOString();
   const { data } = await supabase.from("ad_campaigns")
-    .select("id,title,body,creative_path,destination_url,placement,target_city")
+    .select("id,title,body,creative_path,destination_url,placement,target_city,starts_at,ends_at")
     .eq("status", "approved").eq("target_city", "بیرجند").eq("placement", "feed_inline")
-    .lte("starts_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(1);
+    .or(`starts_at.is.null,starts_at.lte.${now}`)
+    .or(`ends_at.is.null,ends_at.gt.${now}`)
+    .order("created_at", { ascending: false }).limit(1);
   const ad = data?.[0];
-  if (!ad) {
-    slot.hidden = true;
-    return;
-  }
+  if (!ad) return;
   const image = ad.creative_path ? await signedUrl(ad.creative_path) : "";
-  slot.hidden = false;
-  slot.className = "rail-card ad-side";
-  slot.innerHTML = `<span class="eyebrow">تبلیغ</span><b>${esc(ad.title)}</b><p class="rail-copy">${esc(ad.body || "")}</p>${image ? `<img src="${esc(safeUrl(image))}" alt="${esc(ad.title)}" class="post-media">` : ""}<a href="${esc(safeUrl(ad.destination_url || "#"))}" target="_blank" rel="noopener" id="adClick">${esc("مشاهدهٔ پیشنهاد")} ←</a>`;
+  const markup = `<article class="ad-inline-card" data-ad-id="${esc(ad.id)}">
+    <div class="ad-inline-art">${image ? `<img src="${esc(safeUrl(image))}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:13px">` : "☀"}</div>
+    <div><small>محتوای حمایت‌شده</small><b>${esc(ad.title)}</b><p>${esc(ad.body || "")}</p></div>
+    <a href="${esc(safeUrl(ad.destination_url || "#"))}" target="_blank" rel="noopener" class="ad-click">مشاهده ←</a>
+  </article>`;
+  const postCards = $$(".post-card", feed);
+  const insertionPoint = postCards[4];
+  if (insertionPoint) insertionPoint.insertAdjacentHTML("afterend", markup);
+  else feed.insertAdjacentHTML("beforeend", markup);
   recordAdEvent(ad.id, "impression", "feed_inline");
-  $("#adClick", slot)?.addEventListener("click", () => recordAdEvent(ad.id, "click", "feed_inline"));
+  $(".ad-click", feed)?.addEventListener("click", () => recordAdEvent(ad.id, "click", "feed_inline"), { once: true });
 }
 async function recordAdEvent(campaignId, eventType, placement) {
   if (!backendReady()) return;
