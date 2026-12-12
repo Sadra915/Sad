@@ -43,6 +43,7 @@ jobs:
         run: |
           set -euo pipefail
           for file in supabase/functions/*/index.ts; do
-            echo "Checking $file"
-            deno check "$file"
+            config="$(dirname "$file")/deno.json"
+            echo "Checking $file with $config"
+            deno check --config "$config" "$file"
           done
