@@ -22,7 +22,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for file in launch.js home.js social-app.js admin-app.js private-preview.js launch-gate.js; do
+          for file in launch.js home.js weather-alerts.js social-app.js admin-app.js private-preview.js launch-gate.js; do
             test -f "$file"
             node --input-type=module --check < "$file"
           done
