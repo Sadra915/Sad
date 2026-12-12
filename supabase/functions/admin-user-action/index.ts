@@ -97,8 +97,26 @@ Deno.serve(async (req: Request) => {
       }
       expiresAt = new Date(Date.now() + durationHours * 3600000).toISOString();
     }
+    if (action === "suspend" && durationHours <= 0) {
+      return json(400, { error: "برای تعلیق موقت باید مدت محرومیت را مشخص کنید." });
+    }
 
     let actionMetadata: Record<string, unknown> = {};
+    if (action === "suspend" || action === "ban") {
+      const banDuration = durationHours > 0 ? `${durationHours}h` : "876000h";
+      const { error: authBanError } = await admin.auth.admin.updateUserById(targetUserId, {
+        ban_duration: banDuration,
+      });
+      if (authBanError) throw authBanError;
+      actionMetadata = { auth_ban_duration: banDuration };
+    } else if (action === "restore") {
+      const { error: unbanError } = await admin.auth.admin.updateUserById(targetUserId, {
+        ban_duration: "none",
+      });
+      if (unbanError) throw unbanError;
+      actionMetadata = { auth_ban_duration: "none" };
+    }
+
     if (restrictionScopes[action]) {
       const { error } = await admin.from("user_restrictions").insert({
         user_id: targetUserId,
