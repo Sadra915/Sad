@@ -50,7 +50,28 @@ const CITIES = [
   { id: "khusf",     name: "خوسف",     lat: 32.7614, lon: 58.8977 },
   { id: "sarayan",   name: "سرایان",   lat: 33.8593, lon: 58.5236 },
   { id: "zirkuh",    name: "زیرکوه",   lat: 33.1725, lon: 59.9027 },
+  // سایر شهرهای ثبت‌شدهٔ خراسان جنوبی؛ بیرجند عمداً از فهرست استان کنار گذاشته می‌شود.
+    { id: "arian-shahr", name: "آرین‌شهر", lat: 33.33147, lon: 59.22934 },
+    { id: "asadieh", name: "اسدیه", lat: 32.91389, lon: 60.01498 },
+    { id: "ayask", name: "آیسک", lat: 33.88667, lon: 58.36903 },
+    { id: "deyhuk", name: "دیهوک", lat: 33.29300, lon: 57.50437 },
+    { id: "eresk", name: "ارسک", lat: 33.70285, lon: 57.36252 },
+    { id: "esfeden", name: "اسفدن", lat: 33.64612, lon: 59.77099 },
+    { id: "eshqabad", name: "عشق‌آباد", lat: 34.36694, lon: 56.93111 },
+    { id: "eslamiyeh", name: "اسلامیه", lat: 34.04556, lon: 58.22028 },
+    { id: "gazik", name: "گزیک", lat: 32.99992, lon: 60.21178 },
+    { id: "hajjiabad-zirkuh", name: "حاجی‌آباد", lat: 33.60327, lon: 59.99037 },
+    { id: "khezri-dashtbayaz", name: "خضری دشت‌بیاض", lat: 34.02110, lon: 58.80780 },
+    { id: "mud", name: "مود", lat: 32.70891, lon: 59.51680 },
+    { id: "nimbolook", name: "نیمبلوک", lat: 33.91169, lon: 58.92363 },
+    { id: "qohestan", name: "قهستان", lat: 33.15183, lon: 59.69687 },
+    { id: "seh-qaleh", name: "سه‌قلعه", lat: 33.66053, lon: 58.39831 },
+    { id: "shusf", name: "شوسف", lat: 31.80557, lon: 59.99816 },
+    { id: "tabas-masina", name: "طبس مسینا", lat: 32.80771, lon: 60.21503 },
+    { id: "zohan", name: "زهان", lat: 33.42332, lon: 59.80727 },
 ];
+
+const PROVINCE_CITIES = CITIES.filter(city => !city.isCapital);
 
 const PROVINCE_CENTER = [32.9, 58.9];
 const PROVINCE_BBOX = { north: 34.6, south: 30.9, east: 61.3, west: 56.6 };
