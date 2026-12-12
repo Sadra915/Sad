@@ -62,3 +62,12 @@ test("foreign-key index migration adds only missing public FK indexes", () => {
   assert.match(foreignKeyIndexMigration, /indisvalid/);
   assert.doesNotMatch(foreignKeyIndexMigration, /DROP INDEX/i);
 });
+
+const previewSocial = await readFile(new URL("../preview/social-app.js", import.meta.url), "utf8");
+
+test("private preview respects profile column grants and cosmetics RPC", () => {
+  assert.doesNotMatch(previewSocial, /from\("profiles"\)\.select\("\*"/);
+  assert.match(previewSocial, /rpc\("equip_profile_cosmetic"/);
+  assert.doesNotMatch(previewSocial, /from\("profiles"\)\.update\(\{\s*\[column\]/);
+  assert.match(previewSocial, /اگر تأیید ایمیل در تنظیمات پروژه فعال باشد/);
+});
