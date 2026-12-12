@@ -58,8 +58,8 @@
     renderHourly(hourly);
   }
   async function loadWeather() {
-    if (!window.OwjApi) return;
-    try { renderWeather(await window.OwjApi.fetchCity(city)); }
+    if (typeof OwjApi === "undefined") return;
+    try { renderWeather(await OwjApi.fetchCity(city)); }
     catch (error) { console.error("Preview weather error:", error); renderWeather({ error: true }); }
   }
   const modalContent = {
