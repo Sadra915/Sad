@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f3f8fa">
+  <title>اوج | جامعهٔ بیرجند</title>
+  <meta name="description" content="جامعهٔ محلی اوج برای گزارش آب‌وهوا، عکس آسمان و گفت‌وگوهای بیرجند">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/vazirmatn@33.0.3/Vazirmatn-font-face.css">
+  <link rel="stylesheet" href="./community.css">
+  <script src="./runtime-config.js"></script>
+<style>html.private-pending body{visibility:hidden!important}</style>
+<script>document.documentElement.classList.add("launch-pending");</script>
+<script type="module" src="./launch-gate.js"></script>
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="./manifest.json">
+<style>html.launch-pending body{visibility:hidden!important}</style>
+</head>
+<body>
+  <header class="app-header">
+    <a class="brand" href="./index.html">
+      <span class="brand-icon">☁</span>
+      <span><b>اوج</b><small>نبض هوای بیرجند</small></span>
+    </a>
+    <nav class="primary-nav">
+      <button class="nav-link active" data-view="feed">خانه</button>
+      <button class="nav-link" data-view="explore">اکسپلور</button>
+      <button class="nav-link" data-view="weather">گزارش هوا</button>
+      <button class="nav-link" data-view="rooms">گفت‌وگو</button>
+      <button class="nav-link" data-view="premium">پرمیوم</button>
+    </nav>
+    <div class="header-actions">
+      <span id="connectionBadge" class="connection-badge offline">آماده‌سازی</span>
+      <button id="themeToggle" class="icon-button" aria-label="تغییر پوسته">☼</button>
+      <button id="authButton" class="auth-button">ورود / ثبت‌نام</button>
+      <button id="profileButton" class="profile-button" hidden><span class="avatar mini-avatar" id="headerAvatar">ا</span><span id="headerName">پروفایل</span></button>
+    </div>
+  </header>
+
+  <div id="stagingWarning" class="staging-warning" role="status">
+    اتصال به جامعهٔ اوج در حال بررسی است؛ برای ادامه وارد حساب کاربری شو.
+  </div>
+
+  <main class="app-grid">
+    <aside class="left-rail">
+      <section class="rail-card current-city">
+        <span class="rail-eyebrow">محدودهٔ جامعه</span>
+        <h2>بیرجند</h2>
+        <p>گزارش‌ها و گفت‌وگوهای محلی</p>
+        <a href="./index.html">مشاهدهٔ هواشناسی ←</a>
+      </section>
+      <section class="rail-card">
+        <h3>دسترسی سریع</h3>
+        <button data-view="feed">⌂ <span>فید اصلی</span></button>
+        <button data-view="weather">🌦 <span>مرکز هواشناسی مردمی</span></button>
+        <button data-view="explore">▦ <span>اکسپلور</span></button>
+        <button data-view="rooms">◌ <span>اتاق‌های گفتگو</span></button>
+        <button data-view="saved">⌑ <span>ذخیره‌شده‌ها</span></button>
+        <button data-view="profile">♙ <span>پروفایل من</span></button>
+        <button data-view="premium">✦ <span>فروشگاه ظاهرها</span></button>
+      </section>
+      <section class="rail-card community-stats">
+        <h3>جامعهٔ اوج</h3>
+        <div><b id="postCount">—</b><small>گزارش منتشرشده</small></div>
+        <div><b id="roomCount">—</b><small>اتاق فعال</small></div>
+        <div><b>بیرجند</b><small>شهر تحت پوشش</small></div>
+      </section>
+      <section class="rail-note">
+        <b>یادآوری مهم</b>
+        <p>گزارش مردمی با هشدار رسمی هواشناسی یکسان نیست. اطلاعات حساس مکانی را فقط در صورت تمایل منتشر کن.</p>
+      </section>
+    </aside>
+
+    <section class="main-content">
+      <section id="view-feed" class="view active">
+        <div class="page-heading">
+          <div><p class="eyebrow">جامعهٔ محلی</p><h1>سلام، بیرجند 🌤️</h1><p>از آسمان شهرت بگو، تجربه‌ها را ببین و با همشهری‌ها گفتگو کن.</p></div>
+          <button class="primary-button" id="openComposer">＋ ثبت گزارش</button>
+        </div>
+
+        <div class="stories-panel">
+          <div class="section-heading"><div><p class="eyebrow">لحظه‌های کوتاه</p><h2>استوری‌های شهر</h2></div><button class="text-button" id="addStory">افزودن استوری +</button></div>
+          <div class="stories-strip" id="storiesStrip"><div class="inline-empty">برای دیدن استوری‌ها به حساب کاربری وارد شو.</div></div>
+        </div>
+
+        <div class="composer-card">
+          <div class="composer-top"><span class="avatar" id="composerAvatar">ا</span><button class="composer-trigger" id="composerTrigger">امروز در محلهٔ شما چه خبر است؟</button></div>
+          <div class="composer-bottom"><button id="quickPhoto">▧ عکس یا ویدئو</button><button id="quickWeather">☁ گزارش وضعیت هوا</button><button id="quickPoll">▤ نظرسنجی</button></div>
+        </div>
+
+        <div class="feed-toolbar">
+          <div><p class="eyebrow">صدای مردم</p><h2 id="feedTitle">تازه‌ترین گزارش‌ها</h2></div>
+          <div class="filter-tabs" id="feedFilters">
+            <button class="selected" data-kind="all">همه</button>
+            <button data-kind="rain">بارش</button>
+            <button data-kind="dust">گردوغبار</button>
+            <button data-kind="snow">برف</button>
+            <button data-kind="storm">طوفان</button>
+          </div>
+        </div>
+        <div id="feedList" class="feed-list">
+          <div class="skeleton-post"></div><div class="skeleton-post"></div>
+        </div>
+        <button id="loadMorePosts" class="load-more" hidden>نمایش گزارش‌های بیشتر</button>
+      </section>
+
+      <section id="view-weather" class="view">
+        <div class="page-heading">
+          <div><p class="eyebrow">هواشناسی مشارکتی</p><h1>نبض آسمان بیرجند 🌦️</h1><p>گزارش‌های تأییدشدهٔ مردم و هشدارهای رسمی منتشرشده را یک‌جا ببین.</p></div>
+          <button class="primary-button" id="weatherReportButton">＋ ثبت مشاهدهٔ هوا</button>
+        </div>
+        <section class="weather-hub-panel">
+          <div class="section-heading"><div><p class="eyebrow">اطلاعیه‌های مدیریت</p><h2>هشدارهای هواشناسی</h2></div><span class="premium-chip">به‌روزرسانی زنده</span></div>
+          <div id="weatherAlertList" class="weather-alert-list"><div class="inline-empty">در حال دریافت هشدارها…</div></div>
+        </section>
+        <section class="weather-hub-panel">
+          <div class="section-heading"><div><p class="eyebrow">گزارش‌های جامعه</p><h2>مشاهدات تأییدشده</h2></div><span class="weather-verified-label">✓ اعتبارسنجی‌شده</span></div>
+          <div id="weatherObservationsList" class="weather-observations-list"><div class="inline-empty">در حال دریافت گزارش‌ها…</div></div>
+        </section>
+        <p class="modal-hint">گزارش مردمی تا زمان بررسی مدیر، تأییدشده محسوب نمی‌شود و جایگزین هشدار رسمی هواشناسی نیست.</p>
+      </section>
+
+      <section id="view-explore" class="view">
+        <div class="page-heading"><div><p class="eyebrow">پیشنهادهای محلی</p><h1>اکسپلور بیرجند</h1><p>گزارش‌ها، عکس‌ها و موضوعات پرگفتگو در شهر.</p></div></div>
+        <div class="search-bar"><span>⌕</span><input id="exploreSearch" placeholder="جست‌وجوی گزارش، موضوع یا کاربر…"><button id="searchButton">جست‌وجو</button></div>
+        <div class="explore-highlights" id="exploreHighlights"></div>
+        <div id="exploreFeed" class="feed-list"></div>
+      </section>
+
+      <section id="view-rooms" class="view">
+        <div class="page-heading"><div><p class="eyebrow">ارتباط زنده</p><h1>اتاق‌های گفتگو</h1><p>گفتگوهای عمومی بدون تأیید پیش از انتشار؛ گزارش و رسیدگی پس از مشاهده.</p></div></div>
+        <div class="chat-mode-switch">
+          <button id="roomsModeButton" class="selected">اتاق‌های عمومی</button>
+          <button id="directModeButton">پیام‌های خصوصی</button>
+        </div>
+        <div id="publicRoomsView" class="rooms-layout">
+          <aside class="rooms-list-panel"><h3>اتاق‌های بیرجند</h3><div id="roomsList" class="rooms-list"><div class="inline-empty">در حال بارگذاری اتاق‌ها…</div></div></aside>
+          <section class="chat-panel">
+            <header class="chat-header"><span class="room-icon">ب</span><div><b id="activeRoomTitle">یک اتاق را انتخاب کن</b><small id="activeRoomDescription">گفتگوی عمومی جامعهٔ اوج</small></div><button class="icon-button" id="roomInfo" title="اطلاعات اتاق">ⓘ</button></header>
+            <div id="chatMessages" class="chat-messages"><div class="inline-empty">برای شروع، یکی از اتاق‌ها را انتخاب کن.</div></div>
+            <form id="chatForm" class="chat-form"><label class="file-button" title="ارسال تصویر"><input id="chatImage" type="file" accept="image/*,video/*" hidden>＋</label><input id="chatText" maxlength="1200" placeholder="پیامت را بنویس…" autocomplete="off"><button type="submit" id="sendChatButton">ارسال</button></form>
+            <small class="chat-hint">پیام عمومی فوری نمایش داده می‌شود. از دکمهٔ گزارش برای اطلاع‌دادن تخلف استفاده کن.</small>
+          </section>
+        </div>
+        <div id="directMessagesView" class="rooms-layout direct-messages-layout" hidden>
+          <aside class="rooms-list-panel">
+            <div class="dm-list-heading"><h3>گفتگوهای خصوصی</h3><button id="newDirectConversation" class="text-button">＋ گفتگوی جدید</button></div>
+            <div id="directConversationsList" class="rooms-list"><div class="inline-empty">برای دیدن پیام‌های خصوصی وارد حساب شو.</div></div>
+          </aside>
+          <section class="chat-panel">
+            <header class="chat-header"><span class="room-icon">✉</span><div><b id="activeDirectTitle">پیام خصوصی</b><small id="activeDirectDescription">گفتگوی یک‌به‌یک</small></div><button id="directConversationInfo" class="icon-button" title="اطلاعات">ⓘ</button></header>
+            <div id="directMessages" class="chat-messages"><div class="inline-empty">یک گفتگو انتخاب کن یا گفتگوی جدید بساز.</div></div>
+            <form id="directMessageForm" class="chat-form"><label class="file-button" title="ارسال تصویر"><input id="directMessageFile" type="file" accept="image/*,video/*" hidden>＋</label><input id="directMessageText" maxlength="4000" placeholder="پیام خصوصی بنویس…" autocomplete="off"><button type="submit" id="sendDirectMessageButton">ارسال</button></form>
+            <small class="chat-hint">پیام‌ها فقط برای اعضای گفتگو قابل دسترسی‌اند. برای محتوای نامناسب گزارش ثبت کن.</small>
+          </section>
+        </div>
+      </section>
+
+      <section id="view-saved" class="view">
+        <div class="page-heading"><div><p class="eyebrow">مجموعهٔ شخصی</p><h1>ذخیره‌شده‌ها</h1><p>گزارش‌هایی که برای بعد نگه داشته‌ای.</p></div></div>
+        <div id="savedFeed" class="feed-list"><div class="inline-empty">برای دیدن ذخیره‌شده‌ها وارد حساب شو.</div></div>
+      </section>
+
+      <section id="view-profile" class="view">
+        <div class="page-heading"><div><p class="eyebrow">حساب من</p><h1>پروفایل کاربری</h1><p>هویت اجتماعی و سابقهٔ مشارکت تو در اوج.</p></div><button class="secondary-button" id="editProfile">ویرایش پروفایل</button></div>
+        <div id="profilePanel" class="profile-panel"><div class="inline-empty">برای مشاهدهٔ پروفایل وارد حساب شو.</div></div>
+        <div class="section-heading"><div><p class="eyebrow">مشارکت‌های من</p><h2>گزارش‌های منتشرشده</h2></div></div>
+        <div id="myPosts" class="feed-list"></div>
+      </section>
+
+      <section id="view-premium" class="view">
+        <div class="premium-hero"><div><p class="eyebrow">شخصی‌سازی بیشتر</p><h1>فروشگاه ظاهرهای اوج ✦</h1><p>قاب آواتار، پوستهٔ چت، استیکر و افکت‌های اختصاصی. تیک پرمیوم فقط پس از بررسی مدیر صادر می‌شود.</p><button class="premium-cta" id="requestPremium">درخواست عضویت پرمیوم</button></div><div class="premium-cloud">✧</div></div>
+        <div class="section-heading"><div><p class="eyebrow">قاب‌ها و پوسته‌ها</p><h2>کاتالوگ ظاهرها</h2></div><span class="premium-chip">FREE + PREMIUM</span></div>
+        <div id="cosmeticsGrid" class="cosmetics-grid"><div class="inline-empty">برای دریافت کاتالوگ به پایگاه دادهٔ آزمایشی متصل شو.</div></div>
+      </section>
+    </section>
+
+    <aside class="right-rail">
+      <section class="rail-card weather-mini">
+        <div class="rail-card-head"><span class="eyebrow">هواشناسی</span><span class="weather-icon">☀</span></div>
+        <h2 id="miniTemp">—°</h2><b>بیرجند</b><p id="miniWeatherText">اطلاعات هواشناسی در صفحهٔ اصلی</p>
+        <a href="./index.html">جزئیات وضعیت هوا ←</a>
+      </section>
+      <section class="rail-card">
+        <h3>نشان‌های قابل کسب</h3>
+        <div class="badge-mini"><span class="badge-icon blue">☂</span><span><b>دیده‌بان باران</b><small>گزارش بارش معتبر</small></span></div>
+        <div class="badge-mini"><span class="badge-icon gold">☼</span><span><b>چشم آسمان</b><small>مشارکت مستمر</small></span></div>
+        <div class="badge-mini"><span class="badge-icon sand">〰</span><span><b>نگهبان کویر</b><small>گزارش گردوغبار</small></span></div>
+      </section>
+      <section class="rail-card">
+        <h3>راهنمای جامعه</h3>
+        <p class="rail-copy">گزارش دقیق، رفتار محترمانه و رعایت حریم خصوصی، اوج را برای همه بهتر می‌کند.</p>
+        <button class="text-button" id="openReportHelp">قوانین و گزارش تخلف</button>
+      </section>
+      <section class="rail-card" id="adSlot" hidden></section>
+    </aside>
+  </main>
+
+  <nav class="mobile-nav">
+    <button class="active" data-view="feed">⌂<small>خانه</small></button>
+    <button data-view="explore">▦<small>اکسپلور</small></button>
+    <button class="mobile-create" id="mobileCreate">＋<small>گزارش</small></button>
+    <button data-view="rooms">◌<small>چت</small></button>
+    <button data-view="profile">♙<small>پروفایل</small></button>
+  </nav>
+
+  <div id="modalBackdrop" class="modal-backdrop" hidden>
+    <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <button class="modal-close" id="closeModal" aria-label="بستن">×</button>
+      <p class="eyebrow">اوج · بیرجند</p><h2 id="modalTitle">پنجره</h2><div id="modalContent"></div>
+    </section>
+  </div>
+  <div id="toast" class="toast" role="status"></div>
+
+  <footer class="app-footer"><span>اوج · برای مردم بیرجند، از آسمان بیرجند.</span><a href="./index.html">بازگشت به هواشناسی</a><a href="./admin.html">پنل مدیریت</a></footer>
+  <script type="module" src="./social-app.js"></script>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js").catch(()=>{}));}</script>
+</body>
+</html>
