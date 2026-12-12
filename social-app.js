@@ -1616,6 +1616,7 @@ function openEditProfile() {
       bio: String(data.bio ?? "").trim(),
       is_private: data.is_private === "true",
     };
+    const saveButton = $('button[type="submit"]', form);
     try {
       if (data.avatar_file instanceof File && data.avatar_file.size) {
         const avatar = await uploadMedia(data.avatar_file, "avatars");
@@ -1628,7 +1629,6 @@ function openEditProfile() {
       if (changes.display_name.length < 2 || changes.display_name.length > 40) {
         throw new Error("نام نمایشی باید بین ۲ تا ۴۰ نویسه باشد.");
       }
-      const saveButton = $('button[type="submit"]', form);
       saveButton.disabled = true;
       saveButton.textContent = "در حال ذخیره…";
       const { data: savedProfile, error } = await supabase
@@ -1651,6 +1651,8 @@ function openEditProfile() {
       updateAuthHeader();
       toast("نام و پروفایل با موفقیت ذخیره شد.");
     } catch (error) {
+      saveButton.disabled = false;
+      saveButton.textContent = "ذخیرهٔ تغییرات";
       toast(error.message || "به‌روزرسانی پروفایل انجام نشد.", true);
     }
   });
