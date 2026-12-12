@@ -54,6 +54,12 @@ function safeUrl(value) {
     return "";
   }
 }
+function cityOptionsMarkup(selectedId = "") {
+  const cities = typeof CITIES !== "undefined" ? CITIES : [];
+  return cities.filter(city => city.id !== "birjand").map(city =>
+    `<option value="${esc(city.name)}" ${selectedId === city.name ? "selected" : ""}>${esc(city.name)}</option>`
+  ).join("");
+}
 function initials(name) {
   const clean = String(name ?? "").trim();
   return clean ? clean.slice(0, 1) : "ا";
@@ -223,8 +229,9 @@ async function loadWeatherHub() {
 }
 function openWeatherObservationForm() {
   if (!requireAuth() || !requireBackend()) return;
-  openModal("ثبت مشاهدهٔ هوا در بیرجند", `
+  openModal("ثبت مشاهدهٔ هوا در خراسان جنوبی", `
     <form class="modal-form" id="weatherObservationForm">
+      <label>شهر<select name="city" required><option value="">شهر را انتخاب کن</option>${cityOptionsMarkup()}</select></label>
       <label>نوع مشاهده<select name="observation_type" required>
         <option value="rain">بارش</option><option value="snow">برف</option><option value="dust">گردوغبار</option><option value="wind">باد</option><option value="fog">مه</option><option value="heat">گرما</option><option value="cold">سرما</option><option value="storm">توفان</option><option value="hail">تگرگ</option><option value="other">سایر</option>
       </select></label>
@@ -252,7 +259,7 @@ function openWeatherObservationForm() {
       const toNumber = value => String(value ?? "").trim() === "" ? null : Number(value);
       const { error } = await supabase.from("weather_observations").insert({
         reporter_id: currentUser.id,
-        city: "بیرجند",
+        city: String(values.city ?? "").trim(),
         neighborhood: String(values.neighborhood ?? "").trim() || null,
         observation_type: values.observation_type,
         description: String(values.description ?? "").trim(),
@@ -584,8 +591,9 @@ function showFormError(form, message) {
 }
 function openComposer(prefill = "") {
   if (!requireAuth()) return;
-  openModal("ثبت گزارش در بیرجند", `
+  openModal("ثبت گزارش در خراسان جنوبی", `
     <form class="modal-form" id="postForm">
+      <label>شهر<select name="city" required><option value="">شهر را انتخاب کن</option>${cityOptionsMarkup()}</select></label>
       <label>عنوان<input name="title" minlength="3" maxlength="100" required placeholder="مثلاً آسمان نیمه‌ابری در محلهٔ شما"></label>
       <label>توضیحات<textarea name="body" maxlength="1500" placeholder="چه چیزی مشاهده کردی؟"></textarea></label>
       <label>نوع گزارش<select name="kind">
@@ -644,7 +652,7 @@ async function submitPost(event) {
       title,
       body: String(data.body ?? "").trim(),
       kind: String(data.kind || "general"),
-      city: "بیرجند",
+      city: String(data.city ?? "").trim(),
       location_label: String(data.location_label ?? "").trim() || null,
       visibility: String(data.visibility || "public"),
       media_path: media?.path ?? null,
