@@ -768,7 +768,18 @@ async function loadFeedPage(append = false, overrideKind = null, containerId = "
   if (isExplore) {
     query = query.eq("visibility", "public");
     const safeTerm = exploreTerm.replace(/[%,()]/g, " ").trim();
-    if (safeTerm) query = query.or(`title.ilike.%${safeTerm}%,body.ilike.%${safeTerm}%`);
+    const searchFilter = safeTerm
+      ? `or(title.ilike.%${safeTerm}%,body.ilike.%${safeTerm}%)`
+      : null;
+    const freeMediaFilter = !isPremiumAccount()
+      ? "or(media_type.is.null,media_type.neq.video)"
+      : null;
+    if (searchFilter && freeMediaFilter) {
+      query = query.or(`and(${freeMediaFilter},${searchFilter})`);
+    } else if (searchFilter || freeMediaFilter) {
+      const filter = searchFilter || freeMediaFilter;
+      query = query.or(filter.startsWith("or(") ? filter.slice(3, -1) : filter);
+    }
   }
   if (kind && kind !== "all") query = query.eq("kind", kind);
   const { data, error } = await query;
@@ -1667,15 +1678,12 @@ function cosmeticIcon(type) {
 async function equipCosmetic(id, catalog) {
   const item = catalog.find(entry => entry.id === id);
   if (!item || !requireAuth()) return;
-  const column = ({
-    avatar: "avatar_preset_slug",
-    avatar_frame: "avatar_frame_slug",
-    profile_theme: "profile_theme_slug",
-    chat_theme: "chat_theme_slug",
-    message_effect: "message_effect_slug",
-  })[item.cosmetic_type];
-  if (!column) return toast("این بسته هنوز انتخاب مستقیم ندارد.");
-  const { error } = await supabase.from("profiles").update({ [column]: item.slug }).eq("id", currentUser.id);
+  if (!["avatar", "avatar_frame", "profile_theme", "chat_theme", "message_effect"].includes(item.cosmetic_type)) {
+    return toast("این بسته هنوز انتخاب مستقیم ندارد.");
+  }
+  const { error } = await supabase.rpc("equip_profile_cosmetic", {
+    p_cosmetic_id: id,
+  });
   if (error) return toast(error.message, true);
   await loadMyProfile();
   toast("ظاهر انتخاب‌شده ذخیره شد.");
