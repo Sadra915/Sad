@@ -19,7 +19,7 @@ test("browser cannot update premium, trust, reputation or moderation profile fie
 
 test("video entitlements are restrictive on all publishing surfaces", () => {
   for (const table of ["posts", "stories", "chat_messages", "direct_messages"]) {
-    assert.match(migration, new RegExp(`CREATE POLICY "[^"]+" ON public\\.${table} AS RESTRICTIVE FOR INSERT`));
+    assert.match(migration, new RegExp(`CREATE POLICY "[^"]+"\\s+ON public\\.${table} AS RESTRICTIVE FOR INSERT`));
   }
   assert.match(migration, /premium_tick = true/);
   assert.match(migration, /premium_expires_at IS NULL OR p\.premium_expires_at > now\(\)/);
