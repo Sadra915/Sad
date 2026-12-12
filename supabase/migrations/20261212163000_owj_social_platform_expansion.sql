@@ -770,6 +770,21 @@ create trigger chat_messages_guard_social_content
 before insert or update on public.chat_messages
 for each row execute function private.guard_social_content();
 
+-- Achievement catalogue entries are upserted so trigger awards never depend on assumed seed IDs.
+insert into public.badges(id,title,description,icon,requirement,active)
+values
+ ('sky_eye','چشم آسمان','۱۰ گزارش هواشناسی که مدیر اعتبارسنجی کرده باشد','cloud-sun','{"verified_reports":10}'::jsonb,true),
+ ('gold_reporter','گزارشگر طلایی','۵۰ گزارش هواشناسی اعتبارسنجی‌شده','medal','{"verified_reports":50}'::jsonb,true),
+ ('rain_watcher','دیده‌بان باران','۵ گزارش بارش اعتبارسنجی‌شده','cloud-rain','{"kind":"rain","verified_reports":5}'::jsonb,true),
+ ('desert_guard','نگهبان کویر','۱۰ گزارش گردوغبار اعتبارسنجی‌شده','wind','{"kind":"dust","verified_reports":10}'::jsonb,true),
+ ('snow_hunter','شکارچی برف','۵ گزارش برف اعتبارسنجی‌شده','snowflake','{"kind":"snow","verified_reports":5}'::jsonb,true)
+on conflict (id) do update set
+  title = excluded.title,
+  description = excluded.description,
+  icon = excluded.icon,
+  requirement = excluded.requirement,
+  active = true;
+
 -- Weather badges reward moderator-verified reports; content remains public immediately.
 create or replace function private.award_weather_report_badges()
 returns trigger
