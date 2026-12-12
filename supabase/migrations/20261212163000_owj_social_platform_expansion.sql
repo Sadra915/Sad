@@ -1166,7 +1166,13 @@ with check (recipient_id = (select auth.uid()));
 
 -- Public rooms.
 create policy "room members authenticated read" on public.chat_room_members
-for select to authenticated using (true);
+for select to authenticated using (
+  private.is_admin()
+  or exists (
+    select 1 from public.chat_rooms r
+    where r.id = room_id and r.is_active
+  )
+);
 create policy "room members self join" on public.chat_room_members
 for insert to authenticated with check (
   user_id = (select auth.uid())
