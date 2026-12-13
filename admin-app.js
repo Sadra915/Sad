@@ -249,16 +249,16 @@ async function openUserActions(userId, displayName) {
   $("#userActionForm").addEventListener("submit", async event => {
     event.preventDefault();
     const formData = Object.fromEntries(new FormData(event.currentTarget));
+    const durationValue = Number(formData.duration_value || 0);
+    const durationFactor = ({hours:1,days:24,weeks:168,months:720})[formData.duration_unit] || 1;
+    const durationHours = durationValue > 0 ? durationValue * durationFactor : 0;
+    if (durationHours > 8760) return notice("حداکثر مدت قابل تنظیم ۳۶۵ روز است.", true);
     const { data, error } = await supabase.functions.invoke("admin-user-action", {
       body: {
         target_user_id: userId,
         target_type: "user",
         action: formData.action,
-        duration_hours: (() => {
-          const value = Number(formData.duration_value || 0);
-          const factor = ({hours:1,days:24,weeks:168,months:720})[formData.duration_unit] || 1;
-          return value > 0 ? Math.min(8760, value * factor) : 0;
-        })(),
+        duration_hours: durationHours,
         reason: String(formData.reason).trim(),
       },
     });
