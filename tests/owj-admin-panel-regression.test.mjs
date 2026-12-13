@@ -7,6 +7,7 @@ const social = await read("../social-app.js");
 const edge = await read("../supabase/functions/admin-user-action/index.ts");
 const html = await read("../admin.html");
 const sw = await read("../service-worker.js");
+const regressionMigration = await read("../supabase/migrations/20261213135000_owj_social_write_regressions.sql");
 
 test("badge award is verified against the persisted user_badges row", () => {
   assert.ok(admin.includes('typeof data?.badge_verified === "boolean"'));
@@ -31,4 +32,28 @@ test("admin only offers supported placement and renews expired campaigns", () =>
 test("admin and feed assets use the new cache versions", () => {
   assert.ok(html.includes("admin-app.js?v=20261213c"));
   assert.ok(sw.includes("owj-v34-live-ads-badges"));
+});
+
+test("JPEG stories use the media policy contract instead of a nonexistent allowed flag", () => {
+  const storyComposer = social.slice(social.indexOf("async function openStoryComposer"));
+  assert.ok(!storyComposer.includes("decision.allowed"));
+  assert.ok(storyComposer.includes("getMediaDecision(file, isPremiumAccount());"));
+  assert.ok(storyComposer.includes("catch (error)"));
+});
+
+test("post scoring can update reputation only from nested trusted trigger execution", () => {
+  assert.ok(regressionMigration.includes("pg_trigger_depth() <= 1"));
+  assert.ok(regressionMigration.includes("Trusted profile fields can only be changed by an administrator"));
+});
+
+test("anonymous poll visibility checks use a safe follow-status function", () => {
+  assert.ok(regressionMigration.includes("public.owj_is_following_user(p.author_id)"));
+  assert.ok(regressionMigration.includes("create policy \"post polls visible read\""));
+  assert.ok(regressionMigration.includes("create policy \"post poll options visible read\""));
+});
+
+test("admin actions reveal server-side failure details and validate suspension duration", () => {
+  assert.ok(admin.includes("error.context.clone().json()"));
+  assert.ok(admin.includes("برای تعلیق موقت، مقدار مدت را وارد کن."));
+  assert.ok(admin.includes("مرحله: "));
 });
