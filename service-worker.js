@@ -1,4 +1,4 @@
-const CACHE_VERSION = "owj-v39-ads-growth-onboarding";
+const CACHE_VERSION = "owj-v40-explore-studio";
 const SHELL_CACHE = CACHE_VERSION + "-shell";
 const DATA_CACHE = CACHE_VERSION + "-weather";
 const NATURE_MANIFEST_CACHE = "owj-nature-bot-manifest-v1";
