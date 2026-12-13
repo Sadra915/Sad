@@ -1674,6 +1674,68 @@ function openEditProfile() {
   });
 }
 
+
+async function loadLeague() {
+  const leaderboard = $("#leagueLeaderboard");
+  const progress = $("#leagueMyProgress");
+  const badgesPanel = $("#leagueBadges");
+  if (!backendReady()) {
+    if (leaderboard) leaderboard.innerHTML = '<div class="inline-empty">اتصال لیگ در دسترس نیست.</div>';
+    return;
+  }
+  const today = new Date();
+  const weekStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()));
+  weekStart.setUTCDate(weekStart.getUTCDate() - ((weekStart.getUTCDay() + 6) % 7));
+  const weekKey = weekStart.toISOString().slice(0, 10);
+  if (leaderboard) leaderboard.innerHTML = '<div class="loading-line">در حال دریافت رتبه‌بندی هفتگی…</div>';
+  const { data: scores, error } = await supabase.from("league_weekly_scores")
+    .select("user_id,points,contribution_count")
+    .eq("week_start", weekKey).order("points", { ascending: false }).limit(20);
+  if (error) {
+    if (leaderboard) leaderboard.innerHTML = '<div class="inline-empty">جدول لیگ بارگذاری نشد؛ اتصال را دوباره بررسی کن.</div>';
+    return;
+  }
+  const rows = scores ?? [];
+  const ids = [...new Set(rows.map(item => item.user_id))];
+  const { data: users } = ids.length
+    ? await supabase.from("profiles").select("id,display_name,username,blue_tick,premium_tick").in("id", ids)
+    : { data: [] };
+  const userMap = new Map((users ?? []).map(item => [item.id, item]));
+  const myRow = currentUser ? rows.find(item => item.user_id === currentUser.id) : null;
+  const myRank = currentUser ? rows.findIndex(item => item.user_id === currentUser.id) + 1 : 0;
+  if (progress) {
+    if (!currentUser) {
+      progress.innerHTML = '<article class="league-stat"><strong>—</strong><small>امتیاز هفتگی · برای دیدن پیشرفت وارد شو</small></article><article class="league-stat"><strong>۶</strong><small>سطح‌های لیگ</small></article><article class="league-stat"><strong>۲۸</strong><small>شهر در جامعهٔ اوج</small></article>';
+    } else {
+      await loadMyProfile();
+      progress.innerHTML = `
+        <article class="league-stat"><strong>${Number(myRow?.points ?? 0).toLocaleString("fa-IR")}</strong><small>امتیاز این هفته</small></article>
+        <article class="league-stat"><strong>${myRank ? "#" + myRank.toLocaleString("fa-IR") : "—"}</strong><small>جایگاه هفتگی در بین ۲۰ نفر اول</small></article>
+        <article class="league-stat"><strong>${Number(profile?.reputation ?? 0).toLocaleString("fa-IR")}</strong><small>اعتبار کلی حساب</small></article>`;
+    }
+  }
+  if (leaderboard) {
+    leaderboard.innerHTML = rows.map((item, index) => {
+      const user = userMap.get(item.user_id);
+      const name = user?.display_name || user?.username || "عضو اوج";
+      const marks = [user?.blue_tick ? " ✓" : "", user?.premium_tick ? " ✦" : ""].join("");
+      return `<article class="league-row"><span class="league-rank">${(index + 1).toLocaleString("fa-IR")}</span><span class="league-user"><b>${esc(name)}${marks}</b><small>@${esc(user?.username || "owj_member")} · ${Number(item.contribution_count || 0).toLocaleString("fa-IR")} مشارکت</small></span><strong class="league-points">${Number(item.points || 0).toLocaleString("fa-IR")} امتیاز</strong></article>`;
+    }).join("") || '<div class="inline-empty">هنوز امتیاز هفتگی ثبت نشده؛ اولین مشارکت مفید را انجام بده.</div>';
+  }
+  if (badgesPanel) {
+    if (!currentUser) {
+      badgesPanel.innerHTML = '<div class="inline-empty">برای دیدن نشان‌های خودت وارد حساب شو.</div>';
+    } else {
+      const { data: owned } = await supabase.from("user_badges").select("badge_id").eq("user_id", currentUser.id);
+      const badgeIds = [...new Set((owned ?? []).map(item => item.badge_id))];
+      const { data: badges } = badgeIds.length
+        ? await supabase.from("badges").select("id,title,description,icon").in("id", badgeIds).eq("active", true)
+        : { data: [] };
+      badgesPanel.innerHTML = (badges ?? []).map(item => `<article class="league-badge"><span>${esc(item.icon || "🏅")}</span><b>${esc(item.title)}</b><small>${esc(item.description || "نشان افتخار اوج")}</small></article>`).join("") || '<div class="inline-empty">هنوز نشانی نگرفته‌ای؛ با مشارکت مفید شروع کن.</div>';
+    }
+  }
+}
+
 async function openAccountRequest(type) {
   if (!requireAuth() || !requireBackend()) return;
   const title = type === "premium" ? "درخواست اوج پرمیوم" : type === "blue_tick" ? "درخواست تیک آبی" : "درخواست کاربر فعال";
