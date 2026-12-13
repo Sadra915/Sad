@@ -30,6 +30,11 @@ test("only fixed HTTPS Wikimedia Commons image URLs enter the gallery", () => {
   assert.match(bot, /maxlag: "5"/);
   assert.match(bot, /upload\.wikimedia\.org/);
   assert.match(bot, /isReusableLicense/);
+  assert.match(bot, /image\\/jpeg/);
+  assert.match(bot, /image\\/png/);
+  assert.match(bot, /image\\/webp/);
+  assert.match(bot, /symbol\\|icon\\|logo\\|flag/);
+  assert.match(social, /\\.\\(\\?:jpe\\?g\\|png\\|webp\\)\\$/);
   assert.match(bot, /safeLicenseUrl/);
   assert.match(social, /عکاس:/);
   assert.match(social, /مجوز:/);
