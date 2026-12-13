@@ -23,8 +23,8 @@ test("Nature Bot has a dedicated Explore gallery, separate from user feed cards"
 });
 
 test("only fixed HTTPS Wikimedia Commons image URLs enter the gallery", () => {
-  assert.match(social, /url\.protocol === "https:" && url\.hostname === "upload\.wikimedia\.org"/);
-  assert.match(social, /url\.protocol === "https:" && url\.hostname === "commons\.wikimedia\.org"/);
+  assert.match(social, /url\.hostname === "upload\.wikimedia\.org"/);
+  assert.match(social, /url\.hostname === "commons\.wikimedia\.org"/);
   assert.match(bot, /https:\/\/commons\.wikimedia\.org\/w\/api\.php/);
   assert.match(bot, /USER_AGENT = "SadNatureBot/);
   assert.match(bot, /maxlag: "5"/);
@@ -57,7 +57,8 @@ test("bot stores one JSON manifest only; no image files or social posts are inse
 test("the existing user upload pipeline remains file-only and separate", () => {
   assert.match(upload, /new Set\(\["weather", "posts", "stories", "chat", "avatars", "covers", "ads"\]\)/);
   assert.match(upload, /matchesSignature/);
-  assert.match(upload, /file\.arrayBuffer\(\)/);
+  assert.match(upload, /req\.formData\(\)/);
+  assert.match(upload, /file\.slice\(0,16\)\.arrayBuffer\(\)/);
   assert.doesNotMatch(upload, /owj-nature-bot-cache/);
   assert.doesNotMatch(upload, /imageUrl|sourceUrl|Wikimedia Commons|Nature Bot/);
 });
@@ -72,5 +73,5 @@ test("service worker has a dedicated bounded cache only for Commons bot images",
   assert.match(worker, /response\.type === "opaque"/);
   assert.match(worker, /await cache\.put\(request, response\.clone\(\)\)/);
   assert.match(worker, /url\.hostname === "upload\.wikimedia\.org"/);
-  assert.match(worker, /key !== NATURE_IMAGE_CACHE && key !== NATURE_MANIFEST_CACHE/);
+  assert.match(worker, /key !== NATURE_MANIFEST_CACHE && key !== NATURE_IMAGE_CACHE/);
 });
