@@ -14,6 +14,33 @@
 <script type="module" src="./launch-gate.js"></script>
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <style>html.launch-pending body{visibility:hidden!important}</style>
+
+<style>
+body,.panel,.stat,.sidebar,.back,.side-nav button,.queue-item,.ad-row,#adminModal section{transition:background-color .22s ease,color .22s ease,border-color .22s ease,box-shadow .22s ease}
+body.dark{background:#101f2b;color:#e5edf3;--muted:#9bb0bd;--line:#294353}
+body.dark .sidebar,body.dark .panel,body.dark .stat,body.dark #adminModal section{background:#1a3040;border-color:#2b485b;color:#e5edf3;box-shadow:0 12px 30px rgba(0,0,0,.18)}
+body.dark .brand,body.dark .side-bottom,body.dark .queue-item,body.dark .ad-row{border-color:#2b485b}
+body.dark .brand b,body.dark .top h1,body.dark .section-title h2,body.dark .stat strong,body.dark .queue-info b{color:#e5edf3}
+body.dark .brand small,body.dark .side-label,body.dark .section-title small,body.dark .stat small,body.dark .queue-info p,body.dark .queue-info small,body.dark .footnote,body.dark .activity-row p{color:#a7bdc8}
+body.dark .side-nav button{color:#adc1cc}
+body.dark .side-nav button.active,body.dark .side-nav button:hover,body.dark .tabs button.active{background:#29495d;color:#dcebf2}
+body.dark .back,body.dark .tabs button{background:#203b4d;border-color:#35566a;color:#c4d6df}
+body.dark input,body.dark textarea,body.dark select{background:#203b4d!important;border-color:#35566a!important;color:#e5edf3!important}
+body.dark .warning{background:#40372b;border-color:#66563c;color:#e6c58e}
+body.dark .preview{background:#423b2d;color:#e5c58b}
+body.dark .status{background:#29493f;color:#a8ddc1}
+body.dark .thumb{filter:brightness(.8)}
+body.dark .approve{background:#29483e;color:#b7dfca}
+body.dark .reject{background:#4b3335;color:#e7b4b1}
+body.dark .report{background:#4a4030;color:#e3c88e}
+body.dark #adminModal{background:rgba(3,12,20,.78)!important}
+body.dark #adminModal section{background:#1a3040!important;color:#e5edf3}
+body.dark #adminModal section p,body.dark #adminModal section small,body.dark #adminModal section label{color:#a7bdc8!important}
+@keyframes adminEnter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.stat,.panel{animation:adminEnter .42s ease both}
+.stat:nth-child(2){animation-delay:.04s}.stat:nth-child(3){animation-delay:.08s}.stat:nth-child(4){animation-delay:.12s}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
 </head>
 <body>
 <div class="layout">

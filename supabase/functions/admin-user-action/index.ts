@@ -18,12 +18,13 @@ const restrictionScopes: Record<string, string> = {
   restrict_post: "post",
   restrict_comment: "comment",
   restrict_chat: "chat",
+  restrict_social: "social",
   suspend: "account",
   ban: "account",
 };
 
 const moderatorActions = new Set([
-  "warn", "restrict_post", "restrict_comment", "restrict_chat",
+  "warn", "restrict_post", "restrict_comment", "restrict_chat", "restrict_social",
   "suspend", "ban", "restore", "hide_content", "remove_content", "resolve_report",
   "verify_weather_post", "unverify_weather_post",
   "verify_weather_observation", "unverify_weather_observation", "reject_weather_observation",
@@ -145,8 +146,6 @@ Deno.serve(async (req: Request) => {
     const isModerator = ["owner", "admin", "moderator"].includes(role);
     const isAdsManager = ["owner", "admin", "ads_manager"].includes(role);
 
-    // Protect the administrator hierarchy: moderators cannot act on staff,
-    // admins cannot act on owners or peer admins, and no one can target an owner.
     if (targetUserId) {
       const { data: targetStaff, error: targetStaffError } = await admin
         .from("admin_users")
@@ -277,7 +276,7 @@ Deno.serve(async (req: Request) => {
         scope: "account",
         reason,
         created_by: callerData.user.id,
-        expires_at: action === "suspend" ? expiresAt : null,
+        expires_at: action === "suspend" || (action === "ban" && durationHours > 0) ? expiresAt : null,
       });
       if (error) throw error;
       actionMetadata = { auth_ban_duration: banDuration, expires_at: expiresAt };

@@ -22,7 +22,7 @@ body.dark{--ink:#e7eff5;--muted:#9bb0bd;--line:#2a4355;--soft:#203746;background
 .alert-section{margin:28px 0}.weather-alerts-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}.weather-alert-card{border:1px solid var(--line);border-radius:16px;background:#fff;padding:15px;box-shadow:0 10px 28px rgba(34,75,99,.045)}.weather-alert-card .alert-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.weather-alert-card .alert-severity{font-size:9px;padding:5px 8px;border-radius:99px;background:#edf5f8;color:#5e8ca3}.weather-alert-card.severity-warning .alert-severity,.weather-alert-card.severity-emergency .alert-severity{background:#fff0eb;color:#bd7668}.weather-alert-card.severity-watch .alert-severity{background:#fff7e8;color:#ad8a4c}.weather-alert-card h3{font-size:13px;margin:0 0 7px;color:var(--ink)}.weather-alert-card p{font-size:10px;line-height:1.9;color:var(--muted);margin:0 0 10px;white-space:pre-wrap}.weather-alert-card small{font-size:8px;color:#99aab4}.weather-alert-empty{grid-column:1/-1;border:1px dashed #dce8ed;border-radius:15px;padding:17px;text-align:center;color:#8da2af;font-size:10px;background:#ffffffa8}
 
 
-/* Province directory, shared navigation icons and accessible dark mode. */
+
 .nav-icon{width:18px;height:18px;display:inline-block;flex:0 0 18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
 .desktop-nav a{display:inline-flex;align-items:center;gap:7px}
 .mobile-nav .nav-icon{width:21px;height:21px;flex-basis:21px}
@@ -48,11 +48,15 @@ body.dark .province-city-card,body.dark .live-entry-card,body.dark .community-en
 body.dark .province-city-name,body.dark .live-entry-card b,body.dark .community-entry-panel b{color:#e2edf4}
 body.dark .province-city-condition,body.dark .live-entry-card small,body.dark .community-entry-panel p{color:#a7bdc8}
 body.dark .live-entry-icon,body.dark .community-entry-symbol{background:#294b60;color:#b9dbe8}
+@keyframes weatherAurora{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+@keyframes weatherPulse{0%,100%{box-shadow:0 0 0 0 rgba(92,170,156,.12)}50%{box-shadow:0 0 0 9px rgba(92,170,156,0)}}
+.weather-hero{background-size:180% 180%;animation:weatherAurora 16s ease infinite}.quick-icon{animation:weatherPulse 5s ease-in-out infinite}.province-city-card,.live-entry-card,.community-entry-panel{transition:transform .25s ease,box-shadow .25s ease}.province-city-card:hover,.live-entry-card:hover,.community-entry-panel:hover{transform:translateY(-3px);box-shadow:0 16px 35px rgba(30,75,100,.12)}
+@media(prefers-reduced-motion:reduce){.weather-hero,.quick-icon{animation:none!important}.province-city-card,.live-entry-card,.community-entry-panel{transition:none!important}}
 @media(max-width:1100px){.province-city-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:760px){.province-city-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.province-city-card{padding:10px}.live-entry-grid{grid-template-columns:1fr}.live-entry-card{flex-direction:row;align-items:center}.live-entry-card small{margin-right:auto}.community-entry-panel{align-items:flex-start;flex-wrap:wrap}.community-entry-button{margin-right:54px}.desktop-nav .nav-icon{width:16px;height:16px}}
 
 
-/* Dark theme completion: cards, weather panels, overlays and typography. */
+
 body.dark{--card:#1d394b;--card-soft:#203e51;--line:#2b4a5d;--ink:#e5eef4;--muted:#a6bbc7}
 body.dark .weather-hero{background:linear-gradient(135deg,#203f52,#1b3445 62%,#263d52);border-color:#315468;color:#e5eef4}
 body.dark .weather-hero h1,body.dark .weather-hero h2,body.dark .hero-copy h2,body.dark .temperature-line strong,body.dark .welcome-row h1{color:#eaf3f7}

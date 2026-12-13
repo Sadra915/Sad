@@ -1,10 +1,3 @@
-/**
- * config.js
- * شهرها، تنظیمات کلی، endpointها و آستانه‌های هشدار.
- * این فایل باید همیشه قبل از تمام ماژول‌های دیگر بارگذاری شود.
- *
- * منبع داده هواشناسی/کیفیت هوا: Open-Meteo (رایگان، بدون نیاز به کلید یا اشتراک)
- */
 const CONFIG = {
   OPEN_METEO_FORECAST: "https://api.open-meteo.com/v1/forecast",
   OPEN_METEO_AIR_QUALITY: "https://air-quality-api.open-meteo.com/v1/air-quality",
@@ -50,7 +43,6 @@ const CITIES = [
   { id: "khusf",     name: "خوسف",     lat: 32.7614, lon: 58.8977 },
   { id: "sarayan",   name: "سرایان",   lat: 33.8593, lon: 58.5236 },
   { id: "zirkuh",    name: "زیرکوه",   lat: 33.1725, lon: 59.9027 },
-  // فهرست کامل شهرها و مناطق منتخب خراسان جنوبی، همراه با بیرجند.
     { id: "arian-shahr", name: "آرین‌شهر", lat: 33.33147, lon: 59.22934 },
     { id: "asadieh", name: "اسدیه", lat: 32.91389, lon: 60.01498 },
     { id: "ayask", name: "آیسک", lat: 33.88667, lon: 58.36903 },
@@ -87,3 +79,4 @@ const AQI_INFO = {
 function getAqiInfo(aqi) {
   return AQI_INFO[aqi] || { label: "—", color: "#7f8c8d", healthTip: "" };
 }
+window.OWJ_CITIES = CITIES;

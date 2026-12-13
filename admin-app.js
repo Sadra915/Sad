@@ -78,6 +78,20 @@ function roleLabel(role) {
 
 function installAdminControls() {
   const actions = $(".top-actions");
+  if (actions && !$("#adminThemeToggle")) {
+    const theme = document.createElement("button");
+    theme.id = "adminThemeToggle";
+    theme.className = "back";
+    theme.type = "button";
+    theme.textContent = localStorage.getItem("owj-admin-theme") === "dark" ? "☀ روشن" : "☾ تیره";
+    document.body.classList.toggle("dark", localStorage.getItem("owj-admin-theme") === "dark");
+    theme.addEventListener("click", () => {
+      const dark = document.body.classList.toggle("dark");
+      localStorage.setItem("owj-admin-theme", dark ? "dark" : "light");
+      theme.textContent = dark ? "☀ روشن" : "☾ تیره";
+    });
+    actions.prepend(theme);
+  }
   if (actions && !$("#loginButton")) {
     const button = document.createElement("button");
     button.id = "loginButton";
@@ -203,26 +217,48 @@ async function searchUsers(event) {
   $$("[data-user-actions]").forEach(button => button.addEventListener("click", () =>
     openUserActions(button.dataset.userActions, button.dataset.userName)));
 }
-function openUserActions(userId, displayName) {
+async function openUserActions(userId, displayName) {
   if (!requireRole(["owner","admin"])) return;
   showModal("مدیریت " + displayName, `
     <form id="userActionForm" style="display:grid;gap:10px;font:10px Vazirmatn">
       <label>اقدام<select name="action" style="display:block;width:100%;padding:10px;border:1px solid #e3edf1;border-radius:10px">
-        <option value="warn">اخطار</option><option value="restrict_post">محدودیت انتشار</option><option value="restrict_comment">محدودیت دیدگاه</option><option value="restrict_chat">محدودیت چت</option><option value="suspend">تعلیق موقت حساب</option><option value="ban">بن دائمی</option><option value="restore">رفع محدودیت/بن</option><option value="grant_blue_tick">اعطای تیک آبی</option><option value="revoke_blue_tick">لغو تیک آبی</option><option value="grant_premium">اعطای پرمیوم</option><option value="revoke_premium">لغو پرمیوم</option><option value="grant_active_user">اعطای نشان کاربر فعال</option><option value="revoke_active_user">لغو نشان کاربر فعال</option>
+        <option value="warn">اخطار</option><option value="restrict_post">محدودیت انتشار</option><option value="restrict_comment">محدودیت دیدگاه</option><option value="restrict_chat">محدودیت چت</option><option value="restrict_social">محدودیت تعامل اجتماعی</option><option value="suspend">تعلیق موقت حساب</option><option value="ban">بن حساب (دائمی یا مدت‌دار)</option><option value="restore">رفع تمام محدودیت‌ها و بن</option><option value="grant_blue_tick">اعطای تیک آبی</option><option value="revoke_blue_tick">لغو تیک آبی</option><option value="grant_premium">اعطای پرمیوم</option><option value="revoke_premium">لغو پرمیوم</option><option value="grant_active_user">اعطای نشان کاربر فعال</option><option value="revoke_active_user">لغو نشان کاربر فعال</option>
       </select></label>
-      <label>مدت محدودیت (ساعت، برای تعلیق موقت)<input type="number" min="1" max="8760" name="duration_hours" placeholder="مثلاً 24" style="display:block;width:100%;padding:10px;border:1px solid #e3edf1;border-radius:10px"></label>
+      <label>مدت اقدام<select name="duration_unit" style="display:block;width:100%;padding:10px;border:1px solid #e3edf1;border-radius:10px"><option value="hours">ساعت</option><option value="days" selected>روز</option><option value="weeks">هفته</option><option value="months">ماه (۳۰ روز)</option></select></label>
+      <label>مقدار مدت<input type="number" min="1" max="365" name="duration_value" placeholder="خالی = دائمی (برای بن/پرمیوم)" style="display:block;width:100%;padding:10px;border:1px solid #e3edf1;border-radius:10px"></label>
+      <small style="color:#8da0ab;line-height:1.8">برای تعلیق، مدت الزامی است. بن و پرمیوم می‌توانند دائمی باشند یا در زمان تعیین‌شده منقضی شوند. تعامل اجتماعی شامل پسندیدن، دنبال‌کردن و رأی‌دادن است.</small>
       <label>دلیل اقدام (اجباری)<textarea name="reason" minlength="5" maxlength="1000" required style="display:block;width:100%;padding:10px;border:1px solid #e3edf1;border-radius:10px"></textarea></label>
       <button class="modal-submit">ثبت اقدام و تاریخچه</button>
     </form>`);
+  const restrictionHost = document.createElement("div");
+  restrictionHost.id = "userRestrictionStatus";
+  restrictionHost.className = "footnote";
+  restrictionHost.textContent = "در حال دریافت محدودیت‌های فعال…";
+  $("#adminModalBody").prepend(restrictionHost);
+  const { data: activeRestrictions, error: restrictionError } = await supabase.from("user_restrictions")
+    .select("id,scope,reason,expires_at,created_at").eq("user_id", userId)
+    .is("revoked_at", null).order("created_at", { ascending: false }).limit(12);
+  if (restrictionHost.isConnected) {
+    const labels = {account:"بن کامل حساب",post:"محدودیت انتشار",comment:"محدودیت دیدگاه",chat:"محدودیت گفتگو",social:"محدودیت تعامل اجتماعی",advertising:"محدودیت تبلیغات"};
+    restrictionHost.innerHTML = restrictionError
+      ? "وضعیت محدودیت‌ها قابل دریافت نیست."
+      : (activeRestrictions ?? []).filter(item => !item.expires_at || new Date(item.expires_at) > new Date()).map(item =>
+        `<div style="padding:8px;margin:5px 0;border-radius:9px;background:#fff3e8;color:#946d48"><b>${escapeHtml(labels[item.scope] || item.scope)}</b> · ${item.expires_at ? "تا " + escapeHtml(new Date(item.expires_at).toLocaleString("fa-IR")) : "بدون تاریخ پایان"}<small style="display:block">${escapeHtml(item.reason)}</small></div>`
+      ).join("") || "محدودیت فعالی برای این حساب ثبت نشده است.";
+  }
   $("#userActionForm").addEventListener("submit", async event => {
     event.preventDefault();
     const formData = Object.fromEntries(new FormData(event.currentTarget));
+    const durationValue = Number(formData.duration_value || 0);
+    const durationFactor = ({hours:1,days:24,weeks:168,months:720})[formData.duration_unit] || 1;
+    const durationHours = durationValue > 0 ? durationValue * durationFactor : 0;
+    if (durationHours > 8760) return notice("حداکثر مدت قابل تنظیم ۳۶۵ روز است.", true);
     const { data, error } = await supabase.functions.invoke("admin-user-action", {
       body: {
         target_user_id: userId,
         target_type: "user",
         action: formData.action,
-        duration_hours: Number(formData.duration_hours || 0),
+        duration_hours: durationHours,
         reason: String(formData.reason).trim(),
       },
     });
@@ -230,6 +266,8 @@ function openUserActions(userId, displayName) {
     closeModal();
     notice("اقدام مدیریتی ثبت شد.");
     await loadDashboard();
+    const searchForm = $("#adminUserSearchForm");
+    if (searchForm) await searchUsers({ preventDefault() {}, currentTarget: searchForm });
   });
 }
 

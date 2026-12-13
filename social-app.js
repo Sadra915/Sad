@@ -169,6 +169,7 @@ function switchView(view) {
   if (view === "saved") loadSaved();
   if (view === "profile") loadProfileView();
   if (view === "premium") loadCosmetics();
+  if (view === "league") loadLeague();
   if (view === "explore") loadExplore();
   const savedPosition = viewScrollPositions.get(view) ?? 0;
   requestAnimationFrame(() => window.scrollTo({ top: savedPosition, behavior: "auto" }));
@@ -321,6 +322,7 @@ function wireNavigation() {
   $("#weatherReportButton")?.addEventListener("click", openWeatherObservationForm);
   $("#addStory").addEventListener("click", openStoryComposer);
   $("#requestPremium").addEventListener("click", () => openAccountRequest("premium"));
+  $("#requestBlueTick")?.addEventListener("click", () => openAccountRequest("blue_tick"));
   $("#editProfile").addEventListener("click", openEditProfile);
   $("#feedFilters").addEventListener("click", event => {
     const button = event.target.closest("[data-kind]");
@@ -594,7 +596,6 @@ async function uploadMedia(file, folder) {
         if (payload?.error) message = String(payload.error);
       }
     } catch {
-      // Keep the SDK error when the response body is not JSON.
     }
     throw new Error(message);
   }
@@ -1672,10 +1673,79 @@ function openEditProfile() {
   });
 }
 
+
+async function loadLeague() {
+  const leaderboard = $("#leagueLeaderboard");
+  const progress = $("#leagueMyProgress");
+  const badgesPanel = $("#leagueBadges");
+  if (!backendReady()) {
+    if (leaderboard) leaderboard.innerHTML = '<div class="inline-empty">اتصال لیگ در دسترس نیست.</div>';
+    return;
+  }
+  const today = new Date();
+  const weekStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()));
+  weekStart.setUTCDate(weekStart.getUTCDate() - ((weekStart.getUTCDay() + 6) % 7));
+  const weekKey = weekStart.toISOString().slice(0, 10);
+  if (leaderboard) leaderboard.innerHTML = '<div class="loading-line">در حال دریافت رتبه‌بندی هفتگی…</div>';
+  const { data: scores, error } = await supabase.from("league_weekly_scores")
+    .select("user_id,points,contribution_count")
+    .eq("week_start", weekKey).order("points", { ascending: false }).limit(20);
+  if (error) {
+    if (leaderboard) leaderboard.innerHTML = '<div class="inline-empty">جدول لیگ بارگذاری نشد؛ اتصال را دوباره بررسی کن.</div>';
+    return;
+  }
+  const rows = scores ?? [];
+  const ids = [...new Set(rows.map(item => item.user_id))];
+  const { data: users } = ids.length
+    ? await supabase.from("profiles").select("id,display_name,username,blue_tick,premium_tick").in("id", ids)
+    : { data: [] };
+  const userMap = new Map((users ?? []).map(item => [item.id, item]));
+  const myRow = currentUser ? rows.find(item => item.user_id === currentUser.id) : null;
+  const myRank = currentUser ? rows.findIndex(item => item.user_id === currentUser.id) + 1 : 0;
+  if (progress) {
+    if (!currentUser) {
+      progress.innerHTML = '<article class="league-stat"><strong>—</strong><small>امتیاز هفتگی · برای دیدن پیشرفت وارد شو</small></article><article class="league-stat"><strong>۶</strong><small>سطح‌های لیگ</small></article><article class="league-stat"><strong>۲۸</strong><small>شهر در جامعهٔ اوج</small></article>';
+    } else {
+      await loadMyProfile();
+      progress.innerHTML = `
+        <article class="league-stat"><strong>${Number(myRow?.points ?? 0).toLocaleString("fa-IR")}</strong><small>امتیاز این هفته</small></article>
+        <article class="league-stat"><strong>${myRank ? "#" + myRank.toLocaleString("fa-IR") : "—"}</strong><small>جایگاه هفتگی در بین ۲۰ نفر اول</small></article>
+        <article class="league-stat"><strong>${Number(profile?.reputation ?? 0).toLocaleString("fa-IR")}</strong><small>اعتبار کلی حساب</small></article>`;
+    }
+  }
+  if (leaderboard) {
+    leaderboard.innerHTML = rows.map((item, index) => {
+      const user = userMap.get(item.user_id);
+      const name = user?.display_name || user?.username || "عضو اوج";
+      const marks = [user?.blue_tick ? " ✓" : "", user?.premium_tick ? " ✦" : ""].join("");
+      return `<article class="league-row"><span class="league-rank">${(index + 1).toLocaleString("fa-IR")}</span><span class="league-user"><b>${esc(name)}${marks}</b><small>@${esc(user?.username || "owj_member")} · ${Number(item.contribution_count || 0).toLocaleString("fa-IR")} مشارکت</small></span><strong class="league-points">${Number(item.points || 0).toLocaleString("fa-IR")} امتیاز</strong></article>`;
+    }).join("") || '<div class="inline-empty">هنوز امتیاز هفتگی ثبت نشده؛ اولین مشارکت مفید را انجام بده.</div>';
+  }
+  if (badgesPanel) {
+    if (!currentUser) {
+      badgesPanel.innerHTML = '<div class="inline-empty">برای دیدن نشان‌های خودت وارد حساب شو.</div>';
+    } else {
+      const { data: owned } = await supabase.from("user_badges").select("badge_id").eq("user_id", currentUser.id);
+      const badgeIds = [...new Set((owned ?? []).map(item => item.badge_id))];
+      const { data: badges } = badgeIds.length
+        ? await supabase.from("badges").select("id,title,description,icon").in("id", badgeIds).eq("active", true)
+        : { data: [] };
+      badgesPanel.innerHTML = (badges ?? []).map(item => `<article class="league-badge"><span>${esc(item.icon || "🏅")}</span><b>${esc(item.title)}</b><small>${esc(item.description || "نشان افتخار اوج")}</small></article>`).join("") || '<div class="inline-empty">هنوز نشانی نگرفته‌ای؛ با مشارکت مفید شروع کن.</div>';
+    }
+  }
+}
+
 async function openAccountRequest(type) {
   if (!requireAuth() || !requireBackend()) return;
   const title = type === "premium" ? "درخواست اوج پرمیوم" : type === "blue_tick" ? "درخواست تیک آبی" : "درخواست کاربر فعال";
   const requestType = type;
+  const { data: existingRequests } = await supabase.from("account_requests")
+    .select("id,status,created_at").eq("user_id", currentUser.id).eq("request_type", requestType)
+    .order("created_at", { ascending: false }).limit(1);
+  const existing = existingRequests?.[0];
+  if (existing?.status === "pending") return toast("درخواست قبلی هنوز در صف بررسی مدیر است.");
+  if (type === "premium" && profile?.premium_tick && (!profile.premium_expires_at || new Date(profile.premium_expires_at) > new Date())) return toast("حساب تو هم‌اکنون پرمیوم فعال دارد.");
+  if (type === "blue_tick" && profile?.blue_tick) return toast("تیک آبی از قبل برای حسابت فعال است.");
   openModal(title, `
     <form class="modal-form" id="accountRequestForm">
       <label>دلیل درخواست<textarea name="reason" minlength="5" maxlength="1000" required placeholder="دربارهٔ فعالیت و دلیل درخواستت توضیح بده…"></textarea></label>
@@ -1696,7 +1766,77 @@ async function openAccountRequest(type) {
   });
 }
 
+
+async function loadWeatherWatchlist() {
+  const panel = $("#weatherWatchlist");
+  const select = $("#watchlistCity");
+  const form = $("#weatherWatchlistForm");
+  if (!panel || !select || !form) return;
+  const cities = Array.isArray(window.OWJ_CITIES) ? window.OWJ_CITIES : [];
+  select.innerHTML = '<option value="">شهر را انتخاب کن</option>' + cities.map(city =>
+    `<option value="${esc(city.id)}">${esc(city.name)}</option>`
+  ).join("");
+  if (!requireBackend()) {
+    panel.innerHTML = '<div class="inline-empty">اتصال شهرهای ذخیره‌شده در دسترس نیست.</div>';
+    return;
+  }
+  if (!currentUser) {
+    panel.innerHTML = '<div class="inline-empty">برای ذخیره و مدیریت شهرها وارد حساب شو.</div>';
+    form.hidden = true;
+    return;
+  }
+  form.hidden = false;
+  const [{ data: saved, error }, { data: ownProfile }] = await Promise.all([
+    supabase.from("weather_saved_places").select("id,label,city,is_default,created_at").eq("user_id", currentUser.id).order("created_at", { ascending: true }),
+    supabase.from("profiles").select("premium_tick,premium_expires_at").eq("id", currentUser.id).maybeSingle(),
+  ]);
+  if (error) {
+    panel.innerHTML = '<div class="inline-empty">فهرست شهرها بارگذاری نشد.</div>';
+    return;
+  }
+  const activePremium = !!ownProfile?.premium_tick && (!ownProfile.premium_expires_at || new Date(ownProfile.premium_expires_at) > new Date());
+  const limit = activePremium ? 20 : 3;
+  const items = saved ?? [];
+  panel.innerHTML = `
+    <div class="watchlist-meter"><span>${items.length.toLocaleString("fa-IR")} از ${limit.toLocaleString("fa-IR")} شهر ذخیره‌شده</span><span>${activePremium ? "پرمیوم فعال" : "حساب عادی"}</span></div>
+    <div class="watchlist-progress"><i style="width:${Math.min(100, items.length / limit * 100)}%"></i></div>
+    <div class="watchlist-list">${items.map(item => `<article class="watchlist-item"><span>📍</span><b>${esc(item.label || item.city)}</b>${item.is_default ? '<small>پیش‌فرض</small>' : ""}<button type="button" data-remove-watchlist="${esc(item.id)}" aria-label="حذف ${esc(item.city)}">×</button></article>`).join("") || '<div class="inline-empty">هنوز شهری ذخیره نکرده‌ای.</div>'}</div>`;
+  select.disabled = items.length >= limit;
+  form.querySelector("button[type=submit]").disabled = items.length >= limit;
+  form.querySelector("button[type=submit]").textContent = items.length >= limit ? "ظرفیت تکمیل است" : "افزودن شهر +";
+  $$("[data-remove-watchlist]", panel).forEach(button => button.addEventListener("click", async () => {
+    const { error: removeError } = await supabase.from("weather_saved_places").delete().eq("id", button.dataset.removeWatchlist).eq("user_id", currentUser.id);
+    if (removeError) return toast(removeError.message, true);
+    toast("شهر از فهرستت حذف شد.");
+    await loadWeatherWatchlist();
+  }));
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const city = cities.find(item => item.id === select.value);
+    if (!city) return toast("یک شهر معتبر انتخاب کن.", true);
+    const { error: insertError } = await supabase.from("weather_saved_places").insert({
+      user_id: currentUser.id,
+      label: city.name,
+      city: city.name,
+      latitude: city.lat,
+      longitude: city.lon,
+      country: "ایران",
+      timezone: "Asia/Tehran",
+      is_default: false,
+    });
+    if (insertError) {
+      const message = insertError.code === "23505" ? "این شهر قبلاً ذخیره شده است."
+        : insertError.code === "23514" ? (activePremium ? "سقف ۲۰ شهر ذخیره‌شده تکمیل شده است." : "حساب عادی تا ۳ شهر می‌تواند ذخیره کند؛ پرمیوم تا ۲۰ شهر را پشتیبانی می‌کند.")
+        : insertError.message;
+      return toast(message, true);
+    }
+    toast("شهر به فهرست موردعلاقه‌ها اضافه شد.");
+    await loadWeatherWatchlist();
+  };
+}
+
 async function loadCosmetics() {
+  await loadWeatherWatchlist();
   if (!backendReady()) {
     $("#cosmeticsGrid").innerHTML = '<div class="inline-empty">فروشگاه ظاهرها در دسترس نیست؛ اتصال دیتابیس را بررسی کن.</div>';
     return;
@@ -1908,7 +2048,7 @@ async function init() {
     $("#roomsList").innerHTML = '<div class="inline-empty">اتصال بخش گفتگو برقرار نیست؛ وضعیت سرویس را بررسی کن.</div>';
   }
   const requestedView = new URLSearchParams(location.search).get("view");
-  if (["feed","explore","weather","rooms","saved","profile","premium"].includes(requestedView)) {
+  if (["feed","explore","weather","rooms","saved","profile","premium","league"].includes(requestedView)) {
     switchView(requestedView);
   }
 }

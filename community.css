@@ -5,7 +5,7 @@
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 body.dark{background:#152d3c;color:#e5eef3;--ink:#e5eef3;--muted:#9bb0bd;--line:#294657;--soft:#1d3b4d;--shadow:0 12px 35px rgba(0,0,0,.15)}body.dark .app-header{background:rgba(20,46,61,.92);border-color:#2b4758}body.dark .rail-card,body.dark .stories-panel,body.dark .composer-card,body.dark .post-card,body.dark .rooms-list-panel,body.dark .chat-panel,body.dark .profile-panel,body.dark .cosmetic-card,body.dark .modal-card{background:#1d394b;border-color:#2d4d60;color:#e5eef3}body.dark .current-city,body.dark .premium-hero{background:linear-gradient(135deg,#29495c,#33465a);border-color:#36556a}body.dark .current-city h2,body.dark .page-heading h1,body.dark .section-heading h2,body.dark .feed-toolbar h2,body.dark .post-title,body.dark .post-author-meta b,body.dark .rail-card h3,body.dark .profile-meta h2,body.dark .cosmetic-card b{color:#e0edf3}body.dark .page-heading p:not(.eyebrow),body.dark .post-body,body.dark .profile-bio{color:#afc2cd}body.dark .composer-trigger,body.dark .comment-form input,body.dark .search-bar,body.dark .search-bar input,body.dark .chat-form input,body.dark .modal-form input,body.dark .modal-form textarea,body.dark .modal-form select{background:#203e51;border-color:#36576a;color:#e5eef3}body.dark .chat-messages{background:#183243}body.dark .chat-bubble{background:#24475a;border-color:#33586e;color:#e0ebf1}body.dark .chat-message.mine .chat-bubble{background:#2b5266}body.dark .inline-empty{background:#1d3a4b;border-color:#3a5b6d;color:#aac0cd}body.dark .post-actions{border-color:#345366}body.dark .post-actions button{color:#b0c5d0}body.dark .profile-cover{filter:brightness(.7)}body.dark .mobile-nav{background:rgba(22,48,64,.96);border-color:#2d4a5c}body.dark .mobile-nav button{color:#abc0cb}body.dark .mobile-nav .mobile-create{background:#558ea8;color:#fff}body.dark .app-footer{border-color:#2c4a5c;color:#9fb3be}
 
-/* User-selected avatar frames and Premium chat presentation */
+
 .avatar[class*="frame-frame-sunrise"]{box-shadow:0 0 0 3px #f3d9a1,0 0 0 5px #fff8e9,0 3px 12px rgba(205,157,83,.25)}
 .avatar[class*="frame-frame-rain"]{box-shadow:0 0 0 3px #80c4dc,0 0 0 5px #eaf8fc,0 3px 14px rgba(86,159,195,.24)}
 .avatar[class*="preset-avatar-default"]{background:linear-gradient(135deg,#d9eff6,#f5e8dc)}
@@ -35,7 +35,7 @@ body.dark .follow-user{background:#294b60;border-color:#3a5d72;color:#c4dbe6}
 body.dark .follow-user.following{background:#294a44;border-color:#385e53;color:#b1d5c6}
 
 
-/* Weather intelligence hub and interactive polls */
+
 .weather-hub-panel{background:var(--card,#fff);border:1px solid var(--line,#e3edf1);border-radius:20px;padding:18px;margin:16px 0;box-shadow:0 10px 30px rgba(43,83,101,.05)}
 .weather-alert-list,.weather-observations-list{display:grid;gap:10px}
 .weather-alert{display:flex;gap:12px;align-items:flex-start;padding:13px;border-radius:14px;background:var(--soft,#f4f8fa);border:1px solid var(--line,#e3edf1)}
@@ -62,14 +62,22 @@ body.dark .follow-user.following{background:#294a44;border-color:#385e53;color:#
 
 .dm-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.dm-actions .text-button{white-space:nowrap}
 
-/* Small additions to the existing OWJ visual system. */
+
 .comment-meta{display:block;color:#9aaab4;font-size:7px;line-height:1.6;margin:3px 0 2px}
 #exploreFilters{max-width:100%;margin:12px 0 15px}
 #exploreFilters button{font-size:8px}
 @media(prefers-reduced-motion:reduce){.post-card,.view{animation:none!important}}
 
+.league-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}.league-stat,.league-panel{background:var(--card,#fff);border:1px solid var(--line);border-radius:18px;padding:15px;box-shadow:var(--shadow)}.league-stat strong{display:block;font-size:23px;color:var(--sky-deep)}.league-stat small{font-size:8px;color:var(--muted)}.league-panel{margin:14px 0}.league-row{display:grid;grid-template-columns:36px 1fr auto;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);animation:leagueReveal .45s both}.league-row:last-child{border-bottom:0}.league-rank{width:32px;height:32px;border-radius:11px;background:var(--soft);display:grid;place-items:center;font-weight:800;color:var(--sky-deep)}.league-row:nth-child(1) .league-rank{background:#fff2d8;color:#bd8a38}.league-row:nth-child(2) .league-rank{background:#edf1f4;color:#758b9a}.league-row:nth-child(3) .league-rank{background:#f7e9df;color:#ad7c60}.league-user b{display:block;font-size:10px}.league-user small{font-size:8px;color:var(--muted)}.league-points{font-size:11px;font-weight:800;color:var(--sky-deep)}.league-badges{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:9px}.league-badge{padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--soft);text-align:center}.league-badge span{font-size:24px;display:block;margin-bottom:5px}.league-badge b{display:block;font-size:9px}.league-badge small{display:block;font-size:7px;color:var(--muted);line-height:1.6}.league-rules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:10px 0}.league-rules>div{display:flex;align-items:center;gap:9px;padding:11px;border-radius:12px;background:var(--soft)}.league-rules b{font-size:16px;color:var(--teal)}.league-rules span{font-size:8px;color:var(--muted)}.premium-benefits{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:15px 0}.premium-benefits article{display:grid;gap:5px;padding:14px;border:1px solid var(--line);border-radius:15px;background:var(--card);box-shadow:var(--shadow)}.premium-benefits article>span{font-size:22px}.premium-benefits b{font-size:9px}.premium-benefits small{font-size:7px;line-height:1.7;color:var(--muted)}.premium-hero .secondary-button{margin-right:7px;background:rgba(255,255,255,.7);color:#688ca1;border:1px solid rgba(255,255,255,.6)}
+@keyframes leagueReveal{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes cardHoverFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+.post-card,.league-panel,.cosmetic-card{transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease}.post-card:hover,.league-panel:hover,.cosmetic-card:hover{transform:translateY(-2px);box-shadow:0 18px 38px rgba(34,75,99,.12)}
+.view.active .page-heading{animation:fadeUp .42s ease both}.view.active .stories-panel,.view.active .composer-card{animation:fadeUp .5s ease both}
+body.dark .league-stat,body.dark .league-panel,body.dark .premium-benefits article{background:#1d394b;border-color:#2d4d60;color:#e5eef3}body.dark .league-user b{color:#e5eef3}body.dark .league-rules>div,body.dark .league-badge{background:#203e51;border-color:#36576a}body.dark .league-rules span,body.dark .league-badge small{color:#aec1cb}
+@media(max-width:720px){.league-summary{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.league-stat{padding:10px}.league-stat strong{font-size:18px}.league-stat small{font-size:7px}.premium-benefits{grid-template-columns:repeat(2,minmax(0,1fr))}.league-row{grid-template-columns:32px 1fr auto}.league-rules{grid-template-columns:1fr}}
 
-/* Cohesive province-wide social UI and clean icon navigation. */
+
+
 .nav-icon{width:17px;height:17px;display:inline-block;flex:0 0 17px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
 .nav-link{display:inline-flex;align-items:center;gap:7px}
 .left-rail [data-view]{display:flex;align-items:center;gap:9px}
@@ -81,7 +89,7 @@ body.dark .city-filter-label select{background:#203e51;border-color:#36576a;colo
 @media(max-width:720px){.feed-toolbar{gap:10px}.city-filter-label{width:100%;justify-content:space-between}.city-filter-label select{max-width:70%;flex:1}.mobile-nav .nav-icon{width:20px;height:20px}}
 
 
-/* Fill missing dark-mode surfaces and text states throughout the social app. */
+
 body.dark .app-grid,body.dark .main-content{color:#e5eef3}
 body.dark .right-rail .rail-note,body.dark .rail-note,body.dark .rail-card,body.dark .stories-panel,body.dark .composer-card,body.dark .feed-toolbar,body.dark .weather-hub-panel,body.dark .rooms-list-panel,body.dark .chat-panel,body.dark .profile-panel,body.dark .post-card,body.dark .premium-hero{background-color:#1d394b;border-color:#2d4d60;color:#e5eef3}
 body.dark .stories-panel h2,body.dark .feed-toolbar h2,body.dark .section-heading h2,body.dark .page-heading h1,body.dark .rail-card h2,body.dark .rail-card h3,body.dark .weather-alert b,body.dark .weather-observation b{color:#e5eef3}
@@ -100,3 +108,5 @@ body.dark .weather-verified-label{background:#234c43;color:#b9e2cd}
 body.dark .premium-chip{background:#403955;color:#d9c9f0}
 body.dark .cosmetic-card button,body.dark .room-option.active,body.dark .direct-conversation.active{background:#294b60;color:#d9ebf2}
 body.dark .app-footer{border-color:#2c4a5c;color:#9fb3be}
+
+.watchlist-form{display:grid;grid-template-columns:1fr auto;gap:8px;margin:12px 0}.watchlist-form select{min-width:0;padding:10px;border:1px solid var(--line);border-radius:11px;background:var(--card);color:var(--ink);font:inherit;font-size:9px}.watchlist-form button{white-space:nowrap}.watchlist-meter{display:flex;justify-content:space-between;gap:8px;font-size:8px;color:var(--muted);margin:10px 0 6px}.watchlist-progress{height:6px;border-radius:99px;background:var(--soft);overflow:hidden}.watchlist-progress i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#5fa7bb,#64b59c);transition:width .35s ease}.watchlist-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:7px;margin-top:12px}.watchlist-item{display:flex;align-items:center;gap:7px;padding:9px 10px;border:1px solid var(--line);border-radius:11px;background:var(--soft);font-size:9px}.watchlist-item b{flex:1}.watchlist-item small{font-size:7px;color:var(--teal)}.watchlist-item button{border:0;background:transparent;color:#c77f7f;font-size:17px;line-height:1}.watchlist-item button:hover{transform:scale(1.15)}body.dark .watchlist-form select{background:#203e51;border-color:#36576a;color:#e5eef3}body.dark .watchlist-item{background:#203e51;border-color:#36576a;color:#e5eef3}.watchlist-panel{overflow:hidden}@media(max-width:520px){.watchlist-form{grid-template-columns:1fr}.watchlist-form button{width:100%}}
