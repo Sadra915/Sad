@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
 const migration = await read("../supabase/migrations/20261213075140_owj_leagues_watchlist_and_social_restrictions.sql");
-const restrictionMigration = await read("../supabase/migrations/20261213081000_owj_complete_account_restriction_write_gates.sql");
+const restrictionMigration = await read("../supabase/migrations/20261213082239_owj_complete_account_restriction_write_gates.sql");
 const edge = await read("../supabase/functions/admin-user-action/index.ts");
 const admin = await read("../admin-app.js");
 const community = await read("../community.html");
