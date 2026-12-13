@@ -4,6 +4,13 @@ import { readFile } from "node:fs/promises";
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
 const admin = await read("../admin-app.js");
 const social = await read("../social-app.js");
+const ads = await read("../ads.js");
+const analytics = await read("../analytics.js");
+const home = await read("../home.html");
+const homeJs = await read("../home.js");
+const community = await read("../community.html");
+const migration = await read("../supabase/migrations/20261213144025_owj_site_growth_analytics.sql");
+const eventFunction = await read("../supabase/functions/record-site-event/index.ts");
 const edge = await read("../supabase/functions/admin-user-action/index.ts");
 const html = await read("../admin.html");
 const sw = await read("../service-worker.js");
@@ -24,15 +31,19 @@ test("ads render in short feeds instead of requiring five posts", () => {
 
 test("admin only offers supported placement and renews expired campaigns", () => {
   assert.ok(admin.includes('option value="feed_inline"'));
-  assert.ok(!admin.includes('option value="home_banner"'));
+  assert.ok(admin.includes('option value="home_banner"'));
+  assert.ok(admin.includes('option value="weather_panel"'));
+  assert.ok(admin.includes('option value="explore_featured"'));
+  assert.ok(admin.includes('name="creative_image" type="file"'));
+  assert.ok(admin.includes("creative_path: creativePath"));
   assert.ok(admin.includes("data-repair"));
-  assert.ok(admin.includes('target_city: "همه شهرها"'));
+  assert.ok(admin.includes('option value="همه شهرها"'));
   assert.ok(admin.includes('name="premium_excluded" type="checkbox">'));
 });
 
 test("admin and feed assets use the new cache versions", () => {
-  assert.ok(html.includes("admin-app.js?v=20261213f"));
-  assert.ok(sw.includes("owj-v38-owner-self-actions"));
+  assert.ok(html.includes("admin-app.js?v=20261213g"));
+  assert.ok(sw.includes("owj-v39-ads-growth-onboarding"));
 });
 
 test("JPEG stories use the media policy contract instead of a nonexistent allowed flag", () => {
@@ -94,4 +105,37 @@ test("admin moderation failures expose server stage and database detail to the p
   assert.ok(admin.includes("async function adminActionFailure(data, error, fallback)"));
   assert.ok(admin.includes("failure?.stage ? \"مرحله: \" + failure.stage"));
   assert.ok(admin.includes("failure?.detail || \"\""));
+});
+
+
+test("admin campaign reactivation preserves placement and audience settings", () => {
+  const block = admin.slice(admin.indexOf("async function loadCampaigns()"), admin.indexOf("async function compressAdImage()"));
+  assert.ok(block.includes("status: \"approved\""));
+  assert.ok(!block.includes('placement: "feed_inline"'));
+  assert.ok(!block.includes('target_city: "همه شهرها"'));
+  assert.ok(block.includes("campaign.creative_path"));
+});
+
+test("advertising inventory renders all non-feed placements on public pages", () => {
+  for (const id of ["ad-home-banner","ad-weather-panel","ad-explore-featured"]) {
+    assert.ok(home.includes('id="' + id + '"'));
+    assert.ok(community.includes('id="' + id + '"'));
+  }
+  for (const placement of ["home_banner","weather_panel","explore_featured"]) assert.ok(ads.includes(placement));
+  assert.ok(ads.includes("createSignedUrl(campaign.creative_path"));
+  assert.ok(ads.includes('record-ad-event'));
+});
+
+test("growth analytics captures page views and signup funnel without storing personal data", () => {
+  assert.ok(analytics.includes('track("page_view")'));
+  assert.ok(analytics.includes("utm_source: cleanUtm"));
+  assert.ok(eventFunction.includes('from("site_events")'));
+  assert.ok(migration.includes("session_id uuid not null"));
+  assert.doesNotMatch(migration, /\\b(?:ip_address|email|user_id)\\s+(?:uuid|text|varchar|inet)\\b/i);
+});
+
+test("new visitor CTA opens signup mode directly", () => {
+  assert.ok(homeJs.includes('community.html?signup=1'));
+  assert.ok(social.includes('query.get("signup") === "1"'));
+  assert.ok(social.includes('track("signup_completed"'));
 });

@@ -29,3 +29,11 @@ test("direct authenticated Storage uploads and replacements are disabled",()=>{
   assert.match(migration,/DROP POLICY IF EXISTS "owj media owner upload"/);
   assert.match(migration,/DROP POLICY IF EXISTS "owj media own replace"/);
 });
+
+
+test("advertising uploads require owner, admin or ads_manager and images only", () => {
+  assert.match(source, /"covers", "ads"/);
+  assert.match(source, /select\("user_id,role"\)/);
+  assert.match(source, /canManageAds/);
+  assert.match(source, /folder==="ads" && !file\.type\.toLowerCase\(\)\.startsWith\("image\/"\)/);
+});

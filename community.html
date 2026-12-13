@@ -34,12 +34,13 @@
     <div class="header-actions">
       <span id="connectionBadge" class="connection-badge offline">آماده‌سازی</span>
       <button id="themeToggle" class="icon-button" aria-label="تغییر پوسته">☼</button>
-      <button id="authButton" class="auth-button">ورود / ثبت‌نام</button>
+      <button id="authButton" class="auth-button" data-owj-cta="community_auth">ورود / ثبت‌نام</button>
       <button id="profileButton" class="profile-button" hidden><span class="avatar mini-avatar" id="headerAvatar">ا</span><span id="headerName">پروفایل</span></button>
     </div>
   </header>
 
   <div id="stagingWarning" class="staging-warning" role="status" hidden>اتصال به سرویس برقرار نیست. وضعیت اینترنت را بررسی کن.</div>
+  <div id="ad-home-banner" class="owj-ad-mount owj-ad-mount-community" aria-label="تبلیغ حمایت‌شده"></div>
 
   <main class="app-grid">
     <aside class="left-rail">
@@ -147,6 +148,7 @@
           <div class="section-heading"><div><p class="eyebrow">اطلاعیه‌های مدیریت</p><h2>هشدارهای هواشناسی</h2></div><span class="premium-chip">به‌روزرسانی زنده</span></div>
           <div id="weatherAlertList" class="weather-alert-list"><div class="inline-empty">در حال دریافت هشدارها…</div></div>
         </section>
+        <div id="ad-weather-panel" class="owj-ad-mount owj-ad-mount-community" aria-label="تبلیغ حمایت‌شده"></div>
         <section class="weather-hub-panel">
           <div class="section-heading"><div><p class="eyebrow">گزارش‌های جامعه</p><h2>مشاهدات تأییدشده</h2></div><span class="weather-verified-label">✓ اعتبارسنجی‌شده</span></div>
           <div id="weatherObservationsList" class="weather-observations-list"><div class="inline-empty">در حال دریافت گزارش‌ها…</div></div>
@@ -166,6 +168,7 @@
           <button data-explore-kind="storm">طوفان</button>
         </div>
         <div class="explore-highlights" id="exploreHighlights"></div>
+        <div id="ad-explore-featured" class="owj-ad-mount" aria-label="تبلیغ حمایت‌شده"></div>
         <div id="exploreFeed" class="feed-list"></div>
         <button id="loadMoreExplore" class="load-more" hidden>نمایش مطالب بیشتر</button>
       </section>
@@ -268,6 +271,8 @@
 
   <footer class="app-footer"><span>اوج · برای مردم خراسان جنوبی، از آسمان استان.</span><a href="./home.html">بازگشت به هواشناسی</a><a href="./admin.html">پنل مدیریت</a></footer>
   <script src="./config.js"></script>
+  <script type="module" src="./analytics.js"></script>
+  <script type="module" src="./ads.js"></script>
   <script type="module" src="./social-app.js"></script>
 <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js").catch(()=>{}));}</script>
 </body>

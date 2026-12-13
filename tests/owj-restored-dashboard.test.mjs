@@ -50,7 +50,7 @@ test("weather requests are batched to avoid a province-wide request burst", () =
 });
 
 test("service worker caches all modules required by the restored dashboard", () => {
-  assert.ok(sw.includes('const CACHE_VERSION = "owj-v38-owner-self-actions";'));
+  assert.ok(sw.includes('const CACHE_VERSION = "owj-v39-ads-growth-onboarding";'));
   for (const asset of ["style-2.css", "weathercodes.js", "state.js", "dust.js", "advice.js", "alerts.js", "ui.js", "map.js", "charts.js", "effects.js", "app.js"]) {
     assert.ok(sw.includes(asset), "service worker does not cache " + asset);
   }

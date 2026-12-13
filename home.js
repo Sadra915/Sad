@@ -145,7 +145,7 @@
   function openModal(key) {
     const routes = {
       report: "./community.html?view=feed",
-      profile: "./community.html?view=profile",
+      profile: "./community.html?signup=1",
       badges: "./community.html?view=premium",
       premiumRequest: "./community.html?view=premium",
     };
