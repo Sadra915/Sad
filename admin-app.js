@@ -78,6 +78,20 @@ function roleLabel(role) {
 
 function installAdminControls() {
   const actions = $(".top-actions");
+  if (actions && !$("#adminThemeToggle")) {
+    const theme = document.createElement("button");
+    theme.id = "adminThemeToggle";
+    theme.className = "back";
+    theme.type = "button";
+    theme.textContent = localStorage.getItem("owj-admin-theme") === "dark" ? "☀ روشن" : "☾ تیره";
+    document.body.classList.toggle("dark", localStorage.getItem("owj-admin-theme") === "dark");
+    theme.addEventListener("click", () => {
+      const dark = document.body.classList.toggle("dark");
+      localStorage.setItem("owj-admin-theme", dark ? "dark" : "light");
+      theme.textContent = dark ? "☀ روشن" : "☾ تیره";
+    });
+    actions.prepend(theme);
+  }
   if (actions && !$("#loginButton")) {
     const button = document.createElement("button");
     button.id = "loginButton";
@@ -208,9 +222,11 @@ function openUserActions(userId, displayName) {
   showModal("مدیریت " + displayName, `
     <form id="userActionForm" style="display:grid;gap:10px;font:10px Vazirmatn">
       <label>اقدام<select name="action" style="display:block;width:100%;padding:10px;border:1px solid #e3edf1;border-radius:10px">
-        <option value="warn">اخطار</option><option value="restrict_post">محدودیت انتشار</option><option value="restrict_comment">محدودیت دیدگاه</option><option value="restrict_chat">محدودیت چت</option><option value="suspend">تعلیق موقت حساب</option><option value="ban">بن دائمی</option><option value="restore">رفع محدودیت/بن</option><option value="grant_blue_tick">اعطای تیک آبی</option><option value="revoke_blue_tick">لغو تیک آبی</option><option value="grant_premium">اعطای پرمیوم</option><option value="revoke_premium">لغو پرمیوم</option><option value="grant_active_user">اعطای نشان کاربر فعال</option><option value="revoke_active_user">لغو نشان کاربر فعال</option>
+        <option value="warn">اخطار</option><option value="restrict_post">محدودیت انتشار</option><option value="restrict_comment">محدودیت دیدگاه</option><option value="restrict_chat">محدودیت چت</option><option value="restrict_social">محدودیت تعامل اجتماعی</option><option value="suspend">تعلیق موقت حساب</option><option value="ban">بن حساب (دائمی یا مدت‌دار)</option><option value="restore">رفع تمام محدودیت‌ها و بن</option><option value="grant_blue_tick">اعطای تیک آبی</option><option value="revoke_blue_tick">لغو تیک آبی</option><option value="grant_premium">اعطای پرمیوم</option><option value="revoke_premium">لغو پرمیوم</option><option value="grant_active_user">اعطای نشان کاربر فعال</option><option value="revoke_active_user">لغو نشان کاربر فعال</option>
       </select></label>
-      <label>مدت محدودیت (ساعت، برای تعلیق موقت)<input type="number" min="1" max="8760" name="duration_hours" placeholder="مثلاً 24" style="display:block;width:100%;padding:10px;border:1px solid #e3edf1;border-radius:10px"></label>
+      <label>مدت اقدام<select name="duration_unit" style="display:block;width:100%;padding:10px;border:1px solid #e3edf1;border-radius:10px"><option value="hours">ساعت</option><option value="days" selected>روز</option><option value="weeks">هفته</option><option value="months">ماه (۳۰ روز)</option></select></label>
+      <label>مقدار مدت<input type="number" min="1" max="365" name="duration_value" placeholder="خالی = دائمی (برای بن/پرمیوم)" style="display:block;width:100%;padding:10px;border:1px solid #e3edf1;border-radius:10px"></label>
+      <small style="color:#8da0ab;line-height:1.8">برای تعلیق، مدت الزامی است. بن و پرمیوم می‌توانند دائمی باشند یا در زمان تعیین‌شده منقضی شوند. تعامل اجتماعی شامل پسندیدن، دنبال‌کردن و رأی‌دادن است.</small>
       <label>دلیل اقدام (اجباری)<textarea name="reason" minlength="5" maxlength="1000" required style="display:block;width:100%;padding:10px;border:1px solid #e3edf1;border-radius:10px"></textarea></label>
       <button class="modal-submit">ثبت اقدام و تاریخچه</button>
     </form>`);
@@ -222,7 +238,11 @@ function openUserActions(userId, displayName) {
         target_user_id: userId,
         target_type: "user",
         action: formData.action,
-        duration_hours: Number(formData.duration_hours || 0),
+        duration_hours: (() => {
+          const value = Number(formData.duration_value || 0);
+          const factor = ({hours:1,days:24,weeks:168,months:720})[formData.duration_unit] || 1;
+          return value > 0 ? Math.min(8760, value * factor) : 0;
+        })(),
         reason: String(formData.reason).trim(),
       },
     });
@@ -230,6 +250,8 @@ function openUserActions(userId, displayName) {
     closeModal();
     notice("اقدام مدیریتی ثبت شد.");
     await loadDashboard();
+    const searchForm = $("#adminUserSearchForm");
+    if (searchForm) await searchUsers({ preventDefault() {}, currentTarget: searchForm });
   });
 }
 
