@@ -7,7 +7,7 @@ const social = await read("../social-app.js");
 const edge = await read("../supabase/functions/admin-user-action/index.ts");
 const html = await read("../admin.html");
 const sw = await read("../service-worker.js");
-const regressionMigration = await read("../supabase/migrations/20261213135000_owj_social_write_regressions.sql");
+const regressionMigration = await read("../supabase/migrations/20261213133827_owj_social_write_regressions.sql");
 
 test("badge award is verified against the persisted user_badges row", () => {
   assert.ok(admin.includes('typeof data?.badge_verified === "boolean"'));
