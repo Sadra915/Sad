@@ -114,7 +114,7 @@ function safeImageUrl(value: unknown): string | null {
       url.protocol !== "https:" ||
       url.hostname !== "upload.wikimedia.org" ||
       !url.pathname.startsWith("/wikipedia/commons/") ||
-      !/\\.(?:jpe?g|png|webp)$/i.test(url.pathname)
+      !/\.(?:jpe?g|png|webp)$/i.test(url.pathname)
     ) return null;
     return url.href;
   } catch {
@@ -163,7 +163,7 @@ function isValidNatureImage(value: unknown): value is NatureImage {
 }
 
 function natureBotPhotoTextAllowed(value: string): boolean {
-  return !/\\b(?:symbol|icon|logo|flag|map|chart|diagram|clipart|coat of arms|weather symbol)\\b/i.test(value);
+  return !/\b(?:symbol|icon|logo|flag|map|chart|diagram|clipart|coat of arms|weather symbol)\b/i.test(value);
 }
 
 function isReusableLicense(value: string): boolean {
@@ -263,7 +263,7 @@ function toNatureImage(page: Record<string, unknown>): NatureImage | null {
 
   const plainTitle = title.replace(/^File:/i, "").replace(/_/g, " ").trim();
   const description = htmlToText(ext.ImageDescription?.value || ext.ObjectName?.value, 280);
-  if (/\\b(?:symbol|icon|logo|flag|map|chart|diagram|clipart|coat of arms|weather symbol)\\b/i.test(`${plainTitle} ${description}`)) {
+  if (/\b(?:symbol|icon|logo|flag|map|chart|diagram|clipart|coat of arms|weather symbol)\b/i.test(`${plainTitle} ${description}`)) {
     return null;
   }
   return {
