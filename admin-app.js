@@ -760,8 +760,8 @@ async function loadWeatherVerificationQueue() {
   }));
   const rows = [...observationRows, ...postRows];
   panel.innerHTML = rows.join("") || '<p class="footnote">گزارش هواشناسیِ جدیدی برای اعتبارسنجی وجود ندارد.</p>';
-  $$("[data-verify-weather]", panel).forEach(button => button.addEventListener("click", () =>
-    verifyWeatherPost(button.dataset.verifyWeather, button.dataset.authorId)));
+  $("[data-verify-weather]", panel).forEach(button => button.addEventListener("click", () =>
+    verifyWeatherPost(button.dataset.verifyWeather, button.dataset.authorId, button)));
   $$("[data-review-observation]", panel).forEach(button => button.addEventListener("click", () =>
     reviewWeatherObservation(button.dataset.reviewObservation, button.dataset.reviewAction)));
 }
@@ -785,23 +785,50 @@ async function reviewWeatherObservation(observationId, action) {
   await loadWeatherVerificationQueue();
   await loadModerationHistory();
 }
-async function verifyWeatherPost(postId, authorId) {
+async function verifyWeatherPost(postId, authorId, button) {
   if (!requireRole(["owner","admin","moderator"])) return;
-  const reason = prompt("دلیل تأیید گزارش (برای سابقهٔ مدیریتی):", "گزارش از نظر محتوای هواشناسی بررسی شد.");
-  if (!reason || reason.trim().length < 5) return;
-  const { data, error } = await supabase.functions.invoke("admin-user-action", {
-    body: {
-      target_user_id: authorId,
-      target_type: "post",
-      target_id: postId,
-      action: "verify_weather_post",
-      reason: reason.trim(),
-    },
-  });
-  if (error || !data?.success) return notice(await adminActionFailure(data, error, "تأیید گزارش انجام نشد."), true);
-  notice("گزارش اعتبارسنجی شد؛ نشان‌های واجد شرایط به‌روزرسانی می‌شوند.");
-  await loadWeatherVerificationQueue();
-  await loadModerationHistory();
+  if (!postId || !authorId) return notice("شناسهٔ پست یا صاحب گزارش ناقص است؛ صف را تازه‌سازی کن.", true);
+  if (button?.disabled) return;
+  if (authorId === adminUser?.id) {
+    return notice("برای حفظ استقلال بررسی، مالک نمی‌تواند گزارش خودش را تأیید کند؛ مالک دیگری باید آن را بررسی کند.", true);
+  }
+  const originalLabel = button?.textContent || "تأیید پست";
+  if (button) { button.disabled = true; button.textContent = "در حال تأیید…"; }
+  try {
+    const { data, error } = await supabase.functions.invoke("admin-user-action", {
+      body: {
+        target_user_id: authorId,
+        target_type: "post",
+        target_id: postId,
+        action: "verify_weather_post",
+        reason: "گزارش از نظر محتوای هواشناسی بررسی شد؛ نتیجه توسط ناظر ثبت شد.",
+      },
+    });
+    if (error || !data?.success) {
+      notice(await adminActionFailure(data, error, "تأیید گزارش انجام نشد."), true);
+      return;
+    }
+    const { data: verifiedPost, error: verifyError } = await supabase.from("posts")
+      .select("id,author_id,weather_verified,weather_verified_by")
+      .eq("id", postId).maybeSingle();
+    if (verifyError) {
+      notice("درخواست به سرور رسید، اما خواندن نتیجه از دیتابیس ناموفق بود: " + verifyError.message, true);
+      return;
+    }
+    if (!verifiedPost || verifiedPost.author_id !== authorId || verifiedPost.weather_verified !== true ||
+        verifiedPost.weather_verified_by !== adminUser.id) {
+      notice("سرور درخواست را پذیرفت، اما وضعیت اعتبارسنجی در دیتابیس تأیید نشد. صف را دوباره بررسی کن.", true);
+      return;
+    }
+    notice("گزارش هواشناسی با موفقیت تأیید شد و نتیجه در دیتابیس ثبت شد. نشان‌های واجد شرایط هم به‌روزرسانی شدند.");
+    await loadWeatherVerificationQueue();
+    await loadModerationHistory();
+  } finally {
+    if (button && button.isConnected) {
+      button.disabled = false;
+      button.textContent = originalLabel;
+    }
+  }
 }
 
 async function loadModerationHistory() {
