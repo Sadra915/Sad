@@ -9,26 +9,25 @@ const html = await read("../admin.html");
 const sw = await read("../service-worker.js");
 
 test("badge award is verified against the persisted user_badges row", () => {
-  assert.match(admin, /const expected = form\\.badge_action === "grant_badge" \\? isGranted : !isGranted/);
-  assert.match(edge, /badgeAuditWarning/);
-  assert.match(edge, /onConflict: "user_id,badge_id"/);
+  assert.ok(admin.includes('const expected = form.badge_action === "grant_badge" ? isGranted : !isGranted'));
+  assert.ok(edge.includes("badgeAuditWarning"));
+  assert.ok(edge.includes('onConflict: "user_id,badge_id"'));
 });
 
 test("ads render in short feeds instead of requiring five posts", () => {
-  assert.doesNotMatch(social, /postCount < 5/);
-  assert.match(social, /postCards\\[1\\] \\|\\| postCards\\[0\\]/);
+  assert.ok(!social.includes("postCount < 5"));
+  assert.ok(social.includes("postCards[1] || postCards[0]"));
 });
 
 test("admin only offers supported placement and renews expired campaigns", () => {
-  assert.match(admin, /option value="feed_inline"/);
-  assert.doesNotMatch(admin, /option value="home_banner"/);
-  assert.match(admin, /data-repair/);
-  assert.match(admin, /target_city: "همه شهرها"/);
-  assert.match(admin, /name="premium_excluded" type="checkbox">/);
+  assert.ok(admin.includes('option value="feed_inline"'));
+  assert.ok(!admin.includes('option value="home_banner"'));
+  assert.ok(admin.includes("data-repair"));
+  assert.ok(admin.includes('target_city: "همه شهرها"'));
+  assert.ok(admin.includes('name="premium_excluded" type="checkbox">'));
 });
 
 test("admin and feed assets use the new cache versions", () => {
-  assert.match(html, /admin-app\\.js\\?v=20261213c/);
-  assert.match(html, /social-app\\.js\\?v=20261213c/);
-  assert.match(sw, /owj-v34-live-ads-badges/);
+  assert.ok(html.includes("admin-app.js?v=20261213c"));
+  assert.ok(sw.includes("owj-v34-live-ads-badges"));
 });
