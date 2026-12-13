@@ -8,6 +8,7 @@ const edge = await read("../supabase/functions/admin-user-action/index.ts");
 const html = await read("../admin.html");
 const sw = await read("../service-worker.js");
 const regressionMigration = await read("../supabase/migrations/20261213133827_owj_social_write_regressions.sql");
+const secureFollowMigration = await read("../supabase/migrations/20261213134106_owj_secure_follow_status.sql");
 
 test("badge award is verified against the persisted user_badges row", () => {
   assert.ok(admin.includes('typeof data?.badge_verified === "boolean"'));
@@ -47,7 +48,9 @@ test("post scoring can update reputation only from nested trusted trigger execut
 });
 
 test("anonymous poll visibility checks use a safe follow-status function", () => {
-  assert.ok(regressionMigration.toLowerCase().includes("public.owj_is_following_user(p.author_id)"));
+  assert.ok(secureFollowMigration.toLowerCase().includes("private.owj_is_following_user(p.author_id)"));
+  assert.ok(secureFollowMigration.includes("GRANT USAGE ON SCHEMA private TO anon"));
+  assert.ok(secureFollowMigration.includes("DROP FUNCTION public.owj_is_following_user(uuid)"));
   assert.ok(regressionMigration.toLowerCase().includes("create policy \"post polls visible read\""));
   assert.ok(regressionMigration.toLowerCase().includes("create policy \"post poll options visible read\""));
 });
