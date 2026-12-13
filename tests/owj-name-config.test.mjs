@@ -10,6 +10,7 @@ const edgeFiles = [
   "../supabase/functions/admin-user-action/index.ts",
   "../supabase/functions/admin-user-search/index.ts",
   "../supabase/functions/owj-media-upload/index.ts",
+  "../supabase/functions/record-site-event/index.ts",
 ];
 
 test("all optional legacy frontend modules use the canonical OWJ runtime config", async () => {
