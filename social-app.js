@@ -194,6 +194,7 @@ async function loadStyleStudio() {
     </div>`;
   if (selectedPanel) selectedPanel.innerHTML = (selectedItems ?? []).map(item => `<span class="studio-selected-chip">${esc(item.name)}</span>`).join("") || '<span class="studio-selected-chip">هنوز ظاهری انتخاب نکرده‌ای</span>';
   $("#studioOpenShop")?.addEventListener("click", () => switchView("premium"));
+  $("#studioShopCta")?.addEventListener("click", () => switchView("premium"));
   $("#studioEditProfile")?.addEventListener("click", openEditProfile);
   $("#studioRefresh")?.addEventListener("click", loadStyleStudio);
 }
