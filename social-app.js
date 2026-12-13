@@ -1210,7 +1210,7 @@ async function loadRooms() {
     <button class="room-option ${room.id === activeRoomId ? "active" : ""}" data-room-id="${esc(room.id)}">
       <span class="room-icon">${esc(initials(room.title))}</span><span><b>${esc(room.title)}</b><small>${esc(room.city || "خراسان جنوبی")}</small></span><span>›</span>
     </button>`).join("") || '<div class="inline-empty">اتاق فعالی موجود نیست.</div>';
-  $(".room-option").forEach(button => button.addEventListener("click", () => selectRoom(button.dataset.roomId)));
+  document.querySelectorAll(".room-option").forEach(button => button.addEventListener("click", () => selectRoom(button.dataset.roomId)));
   if (!activeRoomId && data?.length) {
     // Open the room with the most recent published message so existing
     // conversations are visible on first load instead of opening an empty
