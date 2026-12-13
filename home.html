@@ -4,6 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#eff7fb">
+  <meta name="description" content="اوج؛ هواشناسی زندهٔ خراسان جنوبی، هشدارهای محلی، گزارش مردم و گفت‌وگوی شهرها.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="اوج">
+  <meta property="og:title" content="اوج | هواشناسی و جامعهٔ خراسان جنوبی">
+  <meta property="og:description" content="وضعیت هوا را ببین، از محله‌ات گزارش بده و با مردم شهرهای خراسان جنوبی گفت‌وگو کن.">
+  <meta property="og:url" content="https://sadra915.github.io/home.html">
+  <meta property="og:image" content="https://sadra915.github.io/Iogo.jpg">
+  <meta name="twitter:card" content="summary_large_image">
   <title>اوج | هواشناسی هوشمند خراسان جنوبی</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/vazirmatn@33.0.3/Vazirmatn-font-face.css">
@@ -34,7 +42,7 @@
     <div class="top-actions">
       <span class="preview-pill"><i></i> هواشناسی زنده</span>
       <button class="icon-button" id="themeToggle" aria-label="تغییر پوسته" title="تغییر پوسته">☼</button><a class="profile-button admin-link" href="./admin.html">پنل مدیریت</a>
-      <button class="profile-button" id="openProfile"><span class="avatar avatar-small">س</span><span>حساب کاربری</span></button>
+      <button class="profile-button" id="openProfile" data-owj-cta="header_join"><span class="avatar avatar-small">س</span><span>ورود / عضویت رایگان</span></button>
     </div>
   </header>
 
@@ -43,6 +51,8 @@
       <div><p class="eyebrow">حال‌وهوای شهر شما</p><h1>سلام به خراسان جنوبی <span class="wave">☀️</span></h1><p class="subline">همه‌چیز از آسمان شهر شروع می‌شود.</p></div>
       <div class="date-chip"><span class="date-dot"></span><span id="localClock">در حال دریافت زمان…</span></div>
     </section>
+
+    <div id="ad-home-banner" class="owj-ad-mount" aria-label="تبلیغ حمایت‌شده"></div>
 
     <section id="weather" class="weather-layout">
       <article class="weather-hero">
@@ -61,6 +71,7 @@
         <article class="mini-weather-card"><div class="mini-card-head"><span>احتمال بارش</span><span class="metric-icon violet">☂</span></div><strong id="rainChance">—%</strong><small>در نزدیک‌ترین ساعت</small><div class="meter"><i id="rainBar"></i></div></article>
         <article class="mini-weather-card"><div class="mini-card-head"><span>کیفیت هوا</span><span class="metric-icon green">✳</span></div><strong id="airQuality">—</strong><small id="airQualityNote">شاخص کیفیت هوای منطقه</small><div class="meter"><i id="airBar"></i></div></article>
       </div>
+      <div id="ad-weather-panel" class="owj-ad-mount owj-ad-mount-weather" aria-label="تبلیغ حمایت‌شده"></div>
     </section>
 
     <section class="quick-actions" aria-label="دسترسی سریع">
@@ -98,6 +109,7 @@
       <div class="main-column">
         <section id="weatherAlerts" class="section-block alert-section"><div class="section-heading"><div><p class="eyebrow">هشدارهای محلی</p><h2>اطلاعیه‌های مهم هواشناسی</h2><p class="section-subtitle">هشدارهای منتشرشده و تأییدشده برای شهرهای استان.</p></div><span class="premium-label">LIVE ALERTS</span></div><div id="weatherAlertsList" class="weather-alerts-grid"><div class="weather-alert-empty">در حال دریافت هشدارها…</div></div></section>
 
+        <div id="ad-explore-featured" class="owj-ad-mount" aria-label="تبلیغ حمایت‌شده"></div>
         <section id="explore" class="section-block feed-section">
           <div class="section-heading"><div><p class="eyebrow">جامعهٔ زندهٔ اوج</p><h2>اکسپلور خراسان جنوبی</h2><p class="section-subtitle">پست‌ها، عکس‌ها، ویدئوهای پرمیوم و گزارش‌های شهرهای استان.</p></div><a class="text-button" href="./community.html?view=explore">رفتن به اکسپلور ←</a></div>
           <div class="live-entry-grid">
@@ -176,6 +188,8 @@
   <script src="./api.js"></script>
   <script src="./home.js"></script>
   <script type="module" src="./weather-alerts.js"></script>
+  <script type="module" src="./analytics.js"></script>
+  <script type="module" src="./ads.js"></script>
 <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js").catch(()=>{}));}</script>
 </body>
 </html>
