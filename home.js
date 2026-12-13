@@ -2,7 +2,7 @@
   const $ = (selector, root = document) => root.querySelector(selector);
   let city = PROVINCE_CITIES.find(item => item.id === (localStorage.getItem("owj_weather_city") || "qayen")) || PROVINCE_CITIES.find(item => item.id === "qayen");
   let weatherChart = null;
-  let currentWeatherData = null;
+  let currentWeatherData = null;\n  let weatherRequestId = 0;
   const labels = {
     0: "آسمان صاف", 1: "عمدتاً صاف", 2: "نیمه‌ابری", 3: "ابری",
     45: "مه‌آلود", 48: "مه یخ‌زن", 51: "نم‌نم باران", 53: "بارش ریز",
@@ -108,17 +108,17 @@
     }
     if (status) status.textContent = "به‌روزرسانی شهرها تکمیل شد";
   }
-  const metricNames={temperature_2m_max:["حداکثر دما","°C"],temperature_2m_min:["حداقل دما","°C"],precipitation_sum:["مجموع بارش","mm"],precipitation_probability_max:["احتمال بارش","%"],wind_speed_10m_max:["بیشینه سرعت باد","km/h"],wind_gusts_10m_max:["بیشینه تندباد","km/h"],uv_index_max:["شاخص UV",""],snowfall_sum:["بارش برف","cm"]};
+  const metricNames={relative_humidity_2m:["رطوبت ساعتی","%"],pressure_msl:["فشار هوا","hPa"],cloud_cover:["پوشش ابر","%"],wind_speed_10m:["سرعت باد","km/h"],wind_direction_10m:["جهت باد","°"],dew_point_2m:["نقطه شبنم","°C"],visibility:["دید افقی","m"],uv_index:["شاخص UV",""],temperature_2m_max:["حداکثر دما","°C"],temperature_2m_min:["حداقل دما","°C"],precipitation_sum:["مجموع بارش","mm"],precipitation_probability_max:["احتمال بارش","%"],wind_speed_10m_max:["بیشینه سرعت باد","km/h"],wind_gusts_10m_max:["بیشینه تندباد","km/h"],uv_index_max:["شاخص UV",""],snowfall_sum:["بارش برف","cm"]};
   function renderWeatherExplorer(data) {
     const daily=data?.forecast?.daily,hourly=data?.forecast?.hourly;if(!daily?.time?.length)return;
     const range=$("#weatherRangeSelect")?.value||"daily",metric=$("#weatherMetricSelect")?.value||"temperature_2m_max";
-    const hourlyField={temperature_2m_max:"temperature_2m",temperature_2m_min:"temperature_2m",precipitation_sum:"precipitation_probability",precipitation_probability_max:"precipitation_probability",wind_speed_10m_max:"wind_speed_10m",wind_gusts_10m_max:"wind_speed_10m",uv_index_max:"uv_index",snowfall_sum:"snow_depth"};
+    const hourlyField={temperature_2m_max:"temperature_2m",temperature_2m_min:"temperature_2m",precipitation_sum:"precipitation_probability",precipitation_probability_max:"precipitation_probability",wind_speed_10m_max:"wind_speed_10m",wind_gusts_10m_max:"wind_speed_10m",uv_index_max:"uv_index",snowfall_sum:"snow_depth",relative_humidity_2m:"relative_humidity_2m",pressure_msl:"pressure_msl",cloud_cover:"cloud_cover",wind_speed_10m:"wind_speed_10m",wind_direction_10m:"wind_direction_10m",dew_point_2m:"dew_point_2m",visibility:"visibility",uv_index:"uv_index"};
     const field=range==="hourly"?(hourlyField[metric]||"temperature_2m"):metric,source=range==="hourly"?hourly:daily,count=range==="hourly"?24:7;
     const times=(source?.time||[]).slice(0,count),values=(source?.[field]||[]).slice(0,count),meta=metricNames[metric]||["وضعیت هوا",""];
     put("weatherChartTitle",meta[0]+(range==="hourly"?" · ۲۴ ساعت آینده":" · ۷ روز آینده"));put("weatherChartUnit",meta[1]);
     const labels=times.map(t=>range==="hourly"?new Date(t).toLocaleTimeString("fa-IR",{hour:"2-digit",timeZone:"Asia/Tehran"}):new Date(t+"T12:00:00").toLocaleDateString("fa-IR",{weekday:"short",timeZone:"Asia/Tehran"}));
     const canvas=$("#homeWeatherChart");if(canvas&&typeof Chart!=="undefined"){weatherChart?.destroy();weatherChart=new Chart(canvas.getContext("2d"),{type:"line",data:{labels,datasets:[{label:meta[0],data:values,borderColor:"#4c9fba",backgroundColor:"rgba(76,159,186,.14)",fill:true,tension:.34,pointRadius:3,borderWidth:2.5}]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:"index",intersect:false},plugins:{legend:{display:false},tooltip:{rtl:true}},scales:{x:{ticks:{font:{family:"Vazirmatn"}},grid:{display:false}},y:{ticks:{font:{family:"Vazirmatn"}}}}}});}
-    const c=data.forecast.current,h=data.forecast.hourly,metrics=[["دما",c.temperature_2m,"°C"],["دمای محسوس",c.apparent_temperature,"°C"],["رطوبت",c.relative_humidity_2m,"%"],["باد",c.wind_speed_10m,"km/h"],["فشار",c.pressure_msl,"hPa"],["ابرناکی",c.cloud_cover,"%"],["نقطه شبنم",h?.dew_point_2m?.[0],"°C"],["دید افقی",h?.visibility?.[0],"m"],["UV",h?.uv_index?.[0],""],["PM2.5",data.airQuality?.current?.pm2_5,"µg/m³"],["PM10",data.airQuality?.current?.pm10,"µg/m³"],["بارش",c.precipitation,"mm"]];
+    const c=data.forecast.current,h=data.forecast.hourly,metrics=[["دما",c.temperature_2m,"°C"],["دمای محسوس",c.apparent_temperature,"°C"],["رطوبت",c.relative_humidity_2m,"%"],["باد",c.wind_speed_10m,"km/h"],["فشار",c.pressure_msl,"hPa"],["ابرناکی",c.cloud_cover,"%"],["نقطه شبنم",h?.dew_point_2m?.[0],"°C"],["دید افقی",h?.visibility?.[0],"m"],["UV",h?.uv_index?.[0],""],["جهت باد",c.wind_direction_10m,"°"],["PM2.5",data.airQuality?.current?.pm2_5,"µg/m³"],["PM10",data.airQuality?.current?.pm10,"µg/m³"],["بارش",c.precipitation,"mm"]];
     const grid=$("#weatherMetricGrid");if(grid)grid.innerHTML=metrics.map(([n,v,u])=>`<article class="weather-metric"><small>${n}</small><b>${v==null?"—":Number(v).toLocaleString("fa-IR",{maximumFractionDigits:1})}<i>${u}</i></b></article>`).join("");
     const weekly=$("#weatherSevenDay");if(weekly)weekly.innerHTML=daily.time.slice(0,7).map((day,i)=>`<article class="weather-day"><b>${new Date(day+"T12:00:00").toLocaleDateString("fa-IR",{weekday:"long"})}</b><span>${icons(daily.weather_code?.[i]??0)}</span><strong>${Math.round(daily.temperature_2m_max?.[i]??0)}° <small>/ ${Math.round(daily.temperature_2m_min?.[i]??0)}°</small></strong><small>بارش ${daily.precipitation_probability_max?.[i]??0}% · ${Number(daily.precipitation_sum?.[i]??0).toLocaleString("fa-IR",{maximumFractionDigits:1})} mm</small></article>`).join("");
   }
@@ -126,7 +126,7 @@
     const selected=PROVINCE_CITIES.find(item=>item.id===id);if(!selected)return;
     city=selected;localStorage.setItem("owj_weather_city",id);
     const select=$("#weatherCitySelect");if(select)select.value=id;
-    put("weatherCityLabel",city.name);put("weatherDescription","در حال دریافت اطلاعات…");await loadWeather();
+    put("weatherCityLabel",city.name);put("weatherHeroCity",city.name);put("weatherHeroCityFooter",city.name+"، خراسان جنوبی");put("weatherDescription","در حال دریافت اطلاعات…");await loadWeather();
   }
   function setupWeatherSelectors() {
     const select=$("#weatherCitySelect");if(select){select.innerHTML=PROVINCE_CITIES.map(item=>`<option value="${item.id}">${item.name}</option>`).join("");select.value=city.id;select.addEventListener("change",()=>selectWeatherCity(select.value));}
