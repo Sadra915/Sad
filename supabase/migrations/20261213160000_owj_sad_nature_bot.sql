@@ -2,8 +2,7 @@
 -- No image bytes or social posts are written to the database or Storage.
 
 CREATE EXTENSION IF NOT EXISTS pg_cron;
-CREATE SCHEMA IF NOT EXISTS net;
-CREATE EXTENSION IF NOT EXISTS pg_net WITH SCHEMA net;
+CREATE EXTENSION IF NOT EXISTS pg_net;
 
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 VALUES (
@@ -17,8 +16,6 @@ ON CONFLICT (id) DO UPDATE SET
   public = true,
   file_size_limit = 1048576,
   allowed_mime_types = ARRAY['application/json']::text[];
-
-COMMENT ON TABLE storage.buckets IS 'Storage bucket list; owj-nature-bot-cache stores only the single JSON manifest, never photo files.';
 
 CREATE TABLE IF NOT EXISTS private.owj_nature_bot_runtime (
   singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
