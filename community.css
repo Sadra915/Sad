@@ -5,7 +5,7 @@
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 body.dark{background:#152d3c;color:#e5eef3;--ink:#e5eef3;--muted:#9bb0bd;--line:#294657;--soft:#1d3b4d;--shadow:0 12px 35px rgba(0,0,0,.15)}body.dark .app-header{background:rgba(20,46,61,.92);border-color:#2b4758}body.dark .rail-card,body.dark .stories-panel,body.dark .composer-card,body.dark .post-card,body.dark .rooms-list-panel,body.dark .chat-panel,body.dark .profile-panel,body.dark .cosmetic-card,body.dark .modal-card{background:#1d394b;border-color:#2d4d60;color:#e5eef3}body.dark .current-city,body.dark .premium-hero{background:linear-gradient(135deg,#29495c,#33465a);border-color:#36556a}body.dark .current-city h2,body.dark .page-heading h1,body.dark .section-heading h2,body.dark .feed-toolbar h2,body.dark .post-title,body.dark .post-author-meta b,body.dark .rail-card h3,body.dark .profile-meta h2,body.dark .cosmetic-card b{color:#e0edf3}body.dark .page-heading p:not(.eyebrow),body.dark .post-body,body.dark .profile-bio{color:#afc2cd}body.dark .composer-trigger,body.dark .comment-form input,body.dark .search-bar,body.dark .search-bar input,body.dark .chat-form input,body.dark .modal-form input,body.dark .modal-form textarea,body.dark .modal-form select{background:#203e51;border-color:#36576a;color:#e5eef3}body.dark .chat-messages{background:#183243}body.dark .chat-bubble{background:#24475a;border-color:#33586e;color:#e0ebf1}body.dark .chat-message.mine .chat-bubble{background:#2b5266}body.dark .inline-empty{background:#1d3a4b;border-color:#3a5b6d;color:#aac0cd}body.dark .post-actions{border-color:#345366}body.dark .post-actions button{color:#b0c5d0}body.dark .profile-cover{filter:brightness(.7)}body.dark .mobile-nav{background:rgba(22,48,64,.96);border-color:#2d4a5c}body.dark .mobile-nav button{color:#abc0cb}body.dark .mobile-nav .mobile-create{background:#558ea8;color:#fff}body.dark .app-footer{border-color:#2c4a5c;color:#9fb3be}
 
-/* User-selected avatar frames and Premium chat presentation */
+
 .avatar[class*="frame-frame-sunrise"]{box-shadow:0 0 0 3px #f3d9a1,0 0 0 5px #fff8e9,0 3px 12px rgba(205,157,83,.25)}
 .avatar[class*="frame-frame-rain"]{box-shadow:0 0 0 3px #80c4dc,0 0 0 5px #eaf8fc,0 3px 14px rgba(86,159,195,.24)}
 .avatar[class*="preset-avatar-default"]{background:linear-gradient(135deg,#d9eff6,#f5e8dc)}
@@ -35,7 +35,7 @@ body.dark .follow-user{background:#294b60;border-color:#3a5d72;color:#c4dbe6}
 body.dark .follow-user.following{background:#294a44;border-color:#385e53;color:#b1d5c6}
 
 
-/* Weather intelligence hub and interactive polls */
+
 .weather-hub-panel{background:var(--card,#fff);border:1px solid var(--line,#e3edf1);border-radius:20px;padding:18px;margin:16px 0;box-shadow:0 10px 30px rgba(43,83,101,.05)}
 .weather-alert-list,.weather-observations-list{display:grid;gap:10px}
 .weather-alert{display:flex;gap:12px;align-items:flex-start;padding:13px;border-radius:14px;background:var(--soft,#f4f8fa);border:1px solid var(--line,#e3edf1)}
@@ -62,7 +62,7 @@ body.dark .follow-user.following{background:#294a44;border-color:#385e53;color:#
 
 .dm-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.dm-actions .text-button{white-space:nowrap}
 
-/* Small additions to the existing OWJ visual system. */
+
 .comment-meta{display:block;color:#9aaab4;font-size:7px;line-height:1.6;margin:3px 0 2px}
 #exploreFilters{max-width:100%;margin:12px 0 15px}
 #exploreFilters button{font-size:8px}
@@ -77,7 +77,7 @@ body.dark .league-stat,body.dark .league-panel,body.dark .premium-benefits artic
 @media(max-width:720px){.league-summary{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.league-stat{padding:10px}.league-stat strong{font-size:18px}.league-stat small{font-size:7px}.premium-benefits{grid-template-columns:repeat(2,minmax(0,1fr))}.league-row{grid-template-columns:32px 1fr auto}.league-rules{grid-template-columns:1fr}}
 
 
-/* Cohesive province-wide social UI and clean icon navigation. */
+
 .nav-icon{width:17px;height:17px;display:inline-block;flex:0 0 17px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
 .nav-link{display:inline-flex;align-items:center;gap:7px}
 .left-rail [data-view]{display:flex;align-items:center;gap:9px}
@@ -89,7 +89,7 @@ body.dark .city-filter-label select{background:#203e51;border-color:#36576a;colo
 @media(max-width:720px){.feed-toolbar{gap:10px}.city-filter-label{width:100%;justify-content:space-between}.city-filter-label select{max-width:70%;flex:1}.mobile-nav .nav-icon{width:20px;height:20px}}
 
 
-/* Fill missing dark-mode surfaces and text states throughout the social app. */
+
 body.dark .app-grid,body.dark .main-content{color:#e5eef3}
 body.dark .right-rail .rail-note,body.dark .rail-note,body.dark .rail-card,body.dark .stories-panel,body.dark .composer-card,body.dark .feed-toolbar,body.dark .weather-hub-panel,body.dark .rooms-list-panel,body.dark .chat-panel,body.dark .profile-panel,body.dark .post-card,body.dark .premium-hero{background-color:#1d394b;border-color:#2d4d60;color:#e5eef3}
 body.dark .stories-panel h2,body.dark .feed-toolbar h2,body.dark .section-heading h2,body.dark .page-heading h1,body.dark .rail-card h2,body.dark .rail-card h3,body.dark .weather-alert b,body.dark .weather-observation b{color:#e5eef3}
