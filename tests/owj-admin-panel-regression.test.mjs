@@ -42,7 +42,7 @@ test("admin only offers supported placement and renews expired campaigns", () =>
 });
 
 test("admin and feed assets use the new cache versions", () => {
-  assert.ok(html.includes("admin-app.js?v=20261213g"));
+  assert.ok(html.includes("admin-app.js?v=20261213h"));
   assert.ok(sw.includes("owj-v40-social-premium-studio"));
 });
 
