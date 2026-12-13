@@ -156,6 +156,7 @@ function requireAuth() {
 }
 
 function openModal(title, html) {
+  $(".modal-card")?.classList.remove("explore-detail-dialog", "explore-profile-dialog");
   $("#modalTitle").textContent = title;
   $("#modalContent").innerHTML = html;
   $("#modalBackdrop").hidden = false;
@@ -1026,9 +1027,9 @@ async function renderPost(post, author, likes, liked, comments, commentProfiles 
     <article class="post-card" data-post-id="${esc(post.id)}" data-author-id="${esc(post.author_id)}">
       <header class="post-author">
         ${avatar}
-        \${isExploreDetail
-          ? `<button type="button" class="post-author-meta post-author-profile" data-explore-profile="\${esc(post.author_id)}"><b>\${esc(author?.display_name || author?.username || "کاربر اوج")} \${ticksMarkup(author)}</b><small>@\${esc(author?.username || "owj_user")} · \${dateMetaMarkup(post.published_at || post.created_at, post.edited_at)}</small></button>`
-          : `<div class="post-author-meta"><b>\${esc(author?.display_name || author?.username || "کاربر اوج")} \${ticksMarkup(author)}</b><small>@\${esc(author?.username || "owj_user")} · \${dateMetaMarkup(post.published_at || post.created_at, post.edited_at)}</small></div>`}
+        ${isExploreDetail
+          ? `<button type="button" class="post-author-meta post-author-profile" data-explore-profile="${esc(post.author_id)}"><b>${esc(author?.display_name || author?.username || "کاربر اوج")} ${ticksMarkup(author)}</b><small>@${esc(author?.username || "owj_user")} · ${dateMetaMarkup(post.published_at || post.created_at, post.edited_at)}</small></button>`
+          : `<div class="post-author-meta"><b>${esc(author?.display_name || author?.username || "کاربر اوج")} ${ticksMarkup(author)}</b><small>@${esc(author?.username || "owj_user")} · ${dateMetaMarkup(post.published_at || post.created_at, post.edited_at)}</small></div>`}
         ${!isOwnPost ? `<button class="follow-user ${isFollowing ? "following" : ""}" data-user-id="${esc(post.author_id)}">${isFollowing ? "دنبال می‌کنی" : "دنبال‌کردن"}</button>` : ""}
         <button class="more-button" data-report-type="post" data-report-id="${esc(post.id)}" aria-label="گزارش پست">•••</button>
       </header>
@@ -1047,7 +1048,7 @@ async function renderPost(post, author, likes, liked, comments, commentProfiles 
       </div>
       <div class="comment-preview">
         ${commentsHtml}
-        \${post.comments_enabled === false ? '<p class="modal-hint">دیدگاه‌گذاری برای این پست غیرفعال است.</p>' : `<form class="comment-form" data-post-id="\${esc(post.id)}"><input name="body" maxlength="1000" placeholder="دیدگاهت را بنویس…" required><button>ارسال</button></form>`}
+        ${post.comments_enabled === false ? '<p class="modal-hint">دیدگاه‌گذاری برای این پست غیرفعال است.</p>' : `<form class="comment-form" data-post-id="${esc(post.id)}"><input name="body" maxlength="1000" placeholder="دیدگاهت را بنویس…" required><button>ارسال</button></form>`}
       </div>
     </article>`;
 }
@@ -2256,28 +2257,28 @@ function exploreSafeSearchTerm(value) {
 }
 function exploreSkeletonMarkup() {
   return Array.from({length: 8}, (_, index) =>
-    `<div class="explore-skeleton skeleton-\${index % 4}" aria-hidden="true"></div>`
+    `<div class="explore-skeleton skeleton-${index % 4}" aria-hidden="true"></div>`
   ).join("");
 }
 async function renderExploreCard(post, author, likes = 0) {
   const mediaUrl = post.media_path ? await signedUrl(post.media_path) : "";
   let mediaMarkup = "";
   if (mediaUrl && post.media_type === "video") {
-    mediaMarkup = `<video class="explore-card-video" src="\${esc(safeUrl(mediaUrl))}" muted playsinline preload="metadata"></video><span class="explore-video-badge">▶ ویدئو</span>`;
+    mediaMarkup = `<video class="explore-card-video" src="${esc(safeUrl(mediaUrl))}" muted playsinline preload="metadata"></video><span class="explore-video-badge">▶ ویدئو</span>`;
   } else if (mediaUrl) {
-    mediaMarkup = `<img class="explore-card-image" src="\${esc(safeUrl(mediaUrl))}" alt="\${esc(post.title || "تصویر پست")}" loading="lazy" decoding="async">`;
+    mediaMarkup = `<img class="explore-card-image" src="${esc(safeUrl(mediaUrl))}" alt="${esc(post.title || "تصویر پست")}" loading="lazy" decoding="async">`;
   } else {
-    mediaMarkup = `<div class="explore-text-art"><span>☁</span><b>\${esc(kindLabel(post.kind))}</b></div>`;
+    mediaMarkup = `<div class="explore-text-art"><span>☁</span><b>${esc(kindLabel(post.kind))}</b></div>`;
   }
   const displayName = author?.display_name || author?.username || "کاربر اوج";
   const title = post.title || post.body || "پست بدون عنوان";
   const snippet = post.body && post.title ? post.body : "";
-  return `<article class="explore-card" data-explore-post="\${esc(post.id)}">
-    <button class="explore-card-open" type="button" data-explore-post="\${esc(post.id)}" aria-label="نمایش پست \${esc(title)}">
-      <span class="explore-card-media \${mediaUrl ? "" : "text-only"}">\${mediaMarkup}</span>
-      <span class="explore-card-copy"><span class="explore-card-kind">\${esc(kindLabel(post.kind))}</span><b>\${esc(title)}</b>\${snippet ? `<small>\${esc(snippet.slice(0,110))}\${snippet.length>110?"…":""}</small>` : ""}</span>
+  return `<article class="explore-card" data-explore-post="${esc(post.id)}">
+    <button class="explore-card-open" type="button" data-explore-post="${esc(post.id)}" aria-label="نمایش پست ${esc(title)}">
+      <span class="explore-card-media ${mediaUrl ? "" : "text-only"}">${mediaMarkup}</span>
+      <span class="explore-card-copy"><span class="explore-card-kind">${esc(kindLabel(post.kind))}</span><b>${esc(title)}</b>${snippet ? `<small>${esc(snippet.slice(0,110))}${snippet.length>110?"…":""}</small>` : ""}</span>
     </button>
-    <div class="explore-card-meta"><button type="button" data-explore-profile="\${esc(post.author_id)}">\${esc(displayName)}</button><span>♥ \${Number(likes).toLocaleString("fa-IR")}</span></div>
+    <div class="explore-card-meta"><button type="button" data-explore-profile="${esc(post.author_id)}">${esc(displayName)}</button><span>♥ ${Number(likes).toLocaleString("fa-IR")}</span></div>
   </article>`;
 }
 function renderExploreHashtags(posts) {
@@ -2285,13 +2286,13 @@ function renderExploreHashtags(posts) {
   if (!host) return;
   const counts = new Map();
   for (const post of posts) {
-    const text = `\${post.title || ""} \${post.body || ""}`;
+    const text = `${post.title || ""} ${post.body || ""}`;
     for (const tag of text.match(/#[\p{L}\d_]{2,30}/gu) || []) counts.set(tag,(counts.get(tag)||0)+1);
   }
   const tags = [...counts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,12);
   host.innerHTML = tags.length
     ? `<span class="explore-hashtag-label">موضوعات واقعی پست‌ها</span>` + tags.map(([tag,count]) =>
-        `<button type="button" data-explore-tag="\${esc(tag)}">\${esc(tag)} <small>\${count.toLocaleString("fa-IR")}</small></button>`
+        `<button type="button" data-explore-tag="${esc(tag)}">${esc(tag)} <small>${count.toLocaleString("fa-IR")}</small></button>`
       ).join("")
     : "";
 }
@@ -2313,6 +2314,13 @@ async function loadExploreGallery(append = false) {
     grid.innerHTML = exploreSkeletonMarkup();
   }
   try {
+    if (exploreContentFilter === "videos" && !isPremiumAccount()) {
+      grid.innerHTML = '<div class="explore-empty-state"><span>▶</span><b>ویدئوها در اوج پرمیوم</b><p>برای مشاهدهٔ ویدئوهای کاربران، دسترسی پرمیوم لازم است.</p><button type="button" class="secondary-button" id="openExplorePremium">مشاهدهٔ امکانات پرمیوم</button></div>';
+      $("#openExplorePremium")?.addEventListener("click",()=>switchView("premium"));
+      $("#loadMoreExplore").hidden = true;
+      exploreGalleryItems = [];
+      return;
+    }
     let query = supabase.from("posts")
       .select("id,author_id,title,body,kind,city,location_label,media_path,media_type,media_size_bytes,status,visibility,comments_enabled,view_count,created_at,published_at,edited_at")
       .eq("status", "approved").is("deleted_at", null).eq("visibility", "public");
@@ -2321,7 +2329,7 @@ async function loadExploreGallery(append = false) {
     if (exploreContentFilter === "images") query = query.eq("media_type", "image").not("media_path", "is", null);
     if (exploreContentFilter === "videos") query = query.eq("media_type", "video").not("media_path", "is", null);
     if (!isPremiumAccount() && exploreContentFilter !== "videos") query = query.or("media_type.is.null,media_type.neq.video");
-    if (term) query = query.or(`title.ilike.%\${term}%,body.ilike.%\${term}%`);
+    if (term) query = query.or(`title.ilike.%${term}%,body.ilike.%${term}%`);
     query = query.order(exploreContentFilter === "popular" ? "view_count" : "published_at",{ascending:false})
       .range(offset,offset+EXPLORE_PAGE_SIZE-1);
     const {data,error}=await query;
@@ -2335,7 +2343,7 @@ async function loadExploreGallery(append = false) {
     exploreGalleryOffset=offset+posts.length;
     renderExploreHashtags(exploreGalleryItems);
     if(!exploreGalleryItems.length){
-      grid.innerHTML=`<div class="explore-empty-state"><span>⌕</span><b>محتوایی پیدا نشد</b><p>\${term?"با این عبارت نتیجه‌ای در پست‌های عمومی پیدا نکردیم.":"هنوز پست عمومی واجد شرایطی برای این فیلتر وجود ندارد."}</p><button type="button" class="secondary-button" id="retryExploreGallery">تلاش دوباره</button></div>`;
+      grid.innerHTML=`<div class="explore-empty-state"><span>⌕</span><b>محتوایی پیدا نشد</b><p>${term?"با این عبارت نتیجه‌ای در پست‌های عمومی پیدا نکردیم.":"هنوز پست عمومی واجد شرایطی برای این فیلتر وجود ندارد."}</p><button type="button" class="secondary-button" id="retryExploreGallery">تلاش دوباره</button></div>`;
       $("#retryExploreGallery")?.addEventListener("click",()=>loadExploreGallery(false));
       $("#loadMoreExplore").hidden=true;
       return;
@@ -2356,7 +2364,7 @@ async function loadExploreGallery(append = false) {
   }catch(error){
     console.error("Explore gallery:",error);
     if(!append&&!exploreGalleryItems.length){
-      grid.innerHTML=`<div class="explore-empty-state error"><span>!</span><b>دریافت اکسپلور ناموفق بود</b><p>\${esc(error.message||"خطا در دریافت اطلاعات.")}</p><button type="button" class="secondary-button" id="retryExploreGallery">تلاش دوباره</button></div>`;
+      grid.innerHTML=`<div class="explore-empty-state error"><span>!</span><b>دریافت اکسپلور ناموفق بود</b><p>${esc(error.message||"خطا در دریافت اطلاعات.")}</p><button type="button" class="secondary-button" id="retryExploreGallery">تلاش دوباره</button></div>`;
       $("#retryExploreGallery")?.addEventListener("click",()=>loadExploreGallery(false));
     }else toast("بارگذاری مطالب بیشتر انجام نشد.",true);
   }finally{
@@ -2377,14 +2385,14 @@ async function loadExplorePeople(termValue) {
   host.innerHTML='<div class="loading-line">در حال جست‌وجوی کاربران…</div>';
   const {data,error}=await supabase.from("profiles")
     .select("id,username,display_name,bio,avatar_path,blue_tick,premium_tick,premium_expires_at,admin_tick,active_user,reputation,avatar_frame_slug,is_private")
-    .or(`username.ilike.%\${term}%,display_name.ilike.%\${term}%`).limit(8);
+    .or(`username.ilike.%${term}%,display_name.ilike.%${term}%`).limit(8);
   if(requestVersion!==explorePeopleRequestVersion)return;
   if(error){host.innerHTML='<div class="explore-people-message">جست‌وجوی کاربران در حال حاضر در دسترس نیست.</div>';return;}
   const users=data||[];
   if(!users.length){host.innerHTML='<div class="explore-people-message">کاربری با این عبارت پیدا نشد.</div>';return;}
-  const rows=await Promise.all(users.map(async user=>`<button class="explore-user-hit" type="button" data-explore-profile="\${esc(user.id)}">
-    \${await avatarMarkup(user,"explore-user-avatar")}
-    <span><b>\${esc(user.display_name||user.username||"کاربر اوج")} \${ticksMarkup(user)}</b><small>@\${esc(user.username||"بدون‌نام‌کاربری")}</small></span><i>نمایش پروفایل ←</i>
+  const rows=await Promise.all(users.map(async user=>`<button class="explore-user-hit" type="button" data-explore-profile="${esc(user.id)}">
+    ${await avatarMarkup(user,"explore-user-avatar")}
+    <span><b>${esc(user.display_name||user.username||"کاربر اوج")} ${ticksMarkup(user)}</b><small>@${esc(user.username||"بدون‌نام‌کاربری")}</small></span><i>نمایش پروفایل ←</i>
   </button>`));
   if(requestVersion!==explorePeopleRequestVersion)return;
   host.innerHTML=rows.join("");
@@ -2408,6 +2416,7 @@ async function openExplorePostDetail(postId) {
   const {data:post,error}=await supabase.from("posts")
     .select("id,author_id,title,body,kind,city,location_label,media_path,media_type,media_size_bytes,status,visibility,comments_enabled,view_count,created_at,published_at,edited_at")
     .eq("id",postId).eq("status","approved").is("deleted_at",null).eq("visibility","public").maybeSingle();
+  if(post?.media_type==="video"&&!isPremiumAccount()){closeModal();toast("نمایش ویدئو به دسترسی پرمیوم نیاز دارد.",true);return;}
   if(error||!post){$("#modalContent").innerHTML='<div class="explore-empty-state"><b>این پست در دسترس نیست</b><p>ممکن است حذف شده یا دسترسی نمایش آن تغییر کرده باشد.</p></div>';return;}
   const [likesResult,commentsResult,myLikeResult,profiles]=await Promise.all([
     supabase.from("post_likes").select("post_id,user_id").eq("post_id",post.id),
@@ -2429,11 +2438,11 @@ async function openExplorePostDetail(postId) {
   $("#modalTitle").textContent=post.title||"جزئیات پست";
   $("#modalContent").innerHTML=`<div class="explore-detail-shell">
     <nav class="explore-detail-navigation" aria-label="جابجایی بین پست‌ها">
-      <button type="button" data-explore-nav="prev" \${prevId?"":"disabled"}>پست قبلی</button>
-      <span>\${cardsIndex>=0?`\${(cardsIndex+1).toLocaleString("fa-IR")} از \${exploreGalleryItems.length.toLocaleString("fa-IR")}`:"نمایش پست"}</span>
-      <button type="button" data-explore-nav="next" \${nextId?"":"disabled"}>پست بعدی</button>
+      <button type="button" data-explore-nav="prev" ${prevId?"":"disabled"}>پست قبلی</button>
+      <span>${cardsIndex>=0?`${(cardsIndex+1).toLocaleString("fa-IR")} از ${exploreGalleryItems.length.toLocaleString("fa-IR")}`:"نمایش پست"}</span>
+      <button type="button" data-explore-nav="next" ${nextId?"":"disabled"}>پست بعدی</button>
     </nav>
-    <div class="explore-detail-card">\${rendered}</div>
+    <div class="explore-detail-card">${rendered}</div>
   </div>`;
   const content=$("#modalContent");
   wirePostActions(content);
@@ -2458,20 +2467,20 @@ async function openExplorePublicProfile(userId) {
     supabase.from("posts").select("id",{count:"exact",head:true}).eq("author_id",userId).eq("status","approved").is("deleted_at",null).eq("visibility","public"),
     supabase.from("user_follows").select("follower_id",{count:"exact",head:true}).eq("followed_id",userId),
     supabase.from("user_follows").select("followed_id",{count:"exact",head:true}).eq("follower_id",userId),
-    supabase.from("posts").select("id,author_id,title,body,kind,city,location_label,media_path,media_type,media_size_bytes,status,visibility,comments_enabled,view_count,created_at,published_at,edited_at").eq("author_id",userId).eq("status","approved").is("deleted_at",null).eq("visibility","public").order("published_at",{ascending:false}).limit(9)
+    supabase.from("posts").select("id,author_id,title,body,kind,city,location_label,media_path,media_type,media_size_bytes,status,visibility,comments_enabled,view_count,created_at,published_at,edited_at").eq("author_id",userId).eq("status","approved").is("deleted_at",null).eq("visibility","public").or("media_type.is.null,media_type.neq.video").order("published_at",{ascending:false}).limit(9)
   ]);
   const avatar=await avatarMarkup(user,"explore-profile-avatar");
   const profilePosts=await Promise.all((postsResult.data||[]).map(post=>renderExploreCard(post,user,0)));
   const followControl=currentUser&&currentUser.id!==userId
-    ?`<button type="button" class="secondary-button explore-profile-follow \${following?"following":""}" data-explore-follow="\${esc(userId)}">\${following?"دنبال می‌کنی":"دنبال‌کردن"}</button>`:"";
+    ?`<button type="button" class="secondary-button explore-profile-follow ${following?"following":""}" data-explore-follow="${esc(userId)}">${following?"دنبال می‌کنی":"دنبال‌کردن"}</button>`:"";
   $("#modalTitle").textContent=user.display_name||user.username||"پروفایل";
   $("#modalContent").innerHTML=`<section class="explore-public-profile">
     <div class="explore-profile-cover"></div>
-    <div class="explore-profile-heading">\${avatar}<div><h2>\${esc(user.display_name||user.username||"کاربر اوج")} \${ticksMarkup(user)}</h2><small>@\${esc(user.username||"بدون‌نام‌کاربری")}</small></div>\${followControl}</div>
-    <p class="explore-profile-bio">\${esc(user.bio||"این کاربر هنوز توضیحی برای پروفایلش ثبت نکرده است.")}</p>
-    <div class="explore-profile-stats"><span><b>\${Number(postsCount.count||0).toLocaleString("fa-IR")}</b><small>پست عمومی</small></span><span><b>\${Number(followers.count||0).toLocaleString("fa-IR")}</b><small>دنبال‌کننده</small></span><span><b>\${Number(followingCount.count||0).toLocaleString("fa-IR")}</b><small>دنبال‌شونده</small></span></div>
+    <div class="explore-profile-heading">${avatar}<div><h2>${esc(user.display_name||user.username||"کاربر اوج")} ${ticksMarkup(user)}</h2><small>@${esc(user.username||"بدون‌نام‌کاربری")}</small></div>${followControl}</div>
+    <p class="explore-profile-bio">${esc(user.bio||"این کاربر هنوز توضیحی برای پروفایلش ثبت نکرده است.")}</p>
+    <div class="explore-profile-stats"><span><b>${Number(postsCount.count||0).toLocaleString("fa-IR")}</b><small>پست عمومی</small></span><span><b>${Number(followers.count||0).toLocaleString("fa-IR")}</b><small>دنبال‌کننده</small></span><span><b>${Number(followingCount.count||0).toLocaleString("fa-IR")}</b><small>دنبال‌شونده</small></span></div>
     <h3>پست‌های عمومی</h3>
-    <div class="explore-profile-posts">\${profilePosts.join("")||'<div class="inline-empty">هنوز پست عمومی قابل نمایشی وجود ندارد.</div>'}</div>
+    <div class="explore-profile-posts">${profilePosts.join("")||'<div class="inline-empty">هنوز پست عمومی قابل نمایشی وجود ندارد.</div>'}</div>
   </section>`;
   const content=$("#modalContent");
   wireExploreActionSurface(content);
