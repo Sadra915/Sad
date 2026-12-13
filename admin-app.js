@@ -65,6 +65,7 @@ async function ensureAdmin() {
   }
   adminUser = user;
   adminRole = row.role;
+  initSecurityCenter();
   $("#loginButton").textContent = "خروج از پنل";
   $("#loginButton").dataset.mode = "logout";
   $(".top h1").textContent = (row.display_title || "مدیر اوج") + " 👋";
@@ -664,6 +665,50 @@ function injectLivePanels() {
     if (title) title.querySelector("small")?.replaceChildren(document.createTextNode("گزارش‌های واقعی پس از اتصال"));
   }
 }
+
+const SECURITY_FINDINGS = [
+  {id:"direct-messages",level:"passed",title:"حریم خصوصی پیام‌های مستقیم",status:"کنترل عضویت تأیید شد",detail:"در جدول direct_messages، سیاست خواندن پیام‌ها فقط private.is_conversation_member را می‌پذیرد؛ جدول conversation_members نیز خواندن اعضا را به اعضای همان گفتگو یا مدیر محدود می‌کند.",evidence:"بررسی زنده Policyهای RLS در دیتابیس تولیدی"},
+  {id:"chat-rooms",level:"review",title:"دسترسی خواندن پیام‌های اتاق‌ها",status:"نیازمند تعیین عمومی یا خصوصی بودن اتاق‌ها",detail:"سیاست‌های anon و authenticated پیام‌های تأییدشدهٔ اتاق‌های فعال را می‌خوانند. جدول chat_rooms در حال حاضر ستون is_private یا visibility ندارد؛ اگر اتاق خصوصی مدنظر است، این دسترسی باید به عضویت محدود شود.",evidence:"RLS chat_messages و ساختار chat_rooms بررسی شد؛ نشت DM از این مورد به‌تنهایی اثبات نمی‌شود."},
+  {id:"profiles-grants",level:"review",title:"مجوز خواندن جدول profiles",status:"مجوز مستقیم برای هر دو نقش وجود ندارد",detail:"در بررسی زنده، has_table_privilege برای anon و authenticated هر دو false بود. این با گزارش قبلی مبنی بر خواندن پروفایل توسط anon مغایرت دارد و ممکن است علت خطای برنامه باشد؛ پیش از اعطای GRANT باید مسیر API، schema و محیط آزمایش بازتولید شود تا فیلدهای حساس ناخواسته عمومی نشوند.",evidence:"بررسی مستقیم مجوز جدول و نقش‌ها در دیتابیس تولیدی"},
+  {id:"moderation-columns",level:"critical",title:"نمایش ستون‌های مدیریتی پست‌ها",status:"دسترسی ستونی تأیید شد",detail:"نقش‌های anon و authenticated در حال حاضر مجوز SELECT روی moderation_note، moderated_by و moderated_at در public.posts دارند. بهتر است فید عمومی از View امن با ستون‌های مجاز استفاده کند و ستون‌های مدیریتی از دسترس عمومی خارج شوند.",evidence:"has_column_privilege برای هر سه ستون در دیتابیس تولیدی true بود"},
+  {id:"metadata-role",level:"review",title:"اعتماد به user_metadata برای نقش مدیریتی",status:"اسکن کامل مخزن لازم است",detail:"در social-app.js ارجاعی به user_metadata، raw_user_meta_data یا is_admin پیدا نشد؛ این به‌تنهایی نبود استفاده در تمام فایل‌ها و Edge Functionها را ثابت نمی‌کند. مرجع مجوز باید admin_users یا app_metadata مورداعتماد سرور باشد.",evidence:"بررسی فایل social-app.js؛ بررسی کل مخزن هنوز تکمیل نشده"},
+  {id:"idor",level:"review",title:"آزمون IDOR روی پروفایل و پست دیگران",status:"نتیجه قطعی ثبت نشده",detail:"پاسخ 204 خالی به‌تنهایی موفقیت یا شکست UPDATE/DELETE را مشخص نمی‌کند. باید با return=representation و خواندن مجدد همان رکورد در حساب مجازِ آزمایشی، بدون دستکاری داده واقعی، بررسی شود.",evidence:"نیازمند اجرای سناریوی کنترل‌شده با دو حساب آزمایشی"},
+  {id:"auth-rate-limit",level:"review",title:"محدودیت تلاش ورود و ثبت‌نام",status:"نیازمند بررسی تنظیمات Auth",detail:"تعداد تلاش‌های ناموفق گزارش‌شده به‌تنهایی ثابت نمی‌کند brute-force عملی است. تنظیمات rate limit، CAPTCHA و محدودیت ثبت‌نام باید در Supabase Auth بررسی و مستند شوند.",evidence:"تنظیمات فعلی Auth در این بررسی خوانده نشده‌اند"},
+  {id:"stored-xss",level:"review",title:"آزمون XSS ذخیره‌شده",status:"نیازمند بازتولید کنترل‌شده",detail:"وجود payload در داده به‌تنهایی اجرای XSS را ثابت نمی‌کند. باید در محیط آزمایشی، خروجی DOM و رفتار مرورگر بررسی شود؛ از اجرای payload مخرب روی کاربران واقعی خودداری شود.",evidence:"تست مرورگر end-to-end در این نوبت اجرا نشده"},
+  {id:"storage",level:"passed",title:"دسترسی عمومی باکت رسانه",status:"خصوصی بودن باکت قبلاً ثبت شده",detail:"باکت owj-media خصوصی تنظیم شده است. این موضوع به‌تنهایی امنیت تمام مسیرهای آپلود و signed URL را ثابت نمی‌کند؛ بررسی جداگانهٔ مجوز آپلود و انقضای لینک‌ها باقی است.",evidence:"وضعیت باکت؛ آزمون کامل آپلود و signed URL هنوز لازم است"},
+  {id:"auth-password",level:"review",title:"محافظت در برابر رمزهای افشاشده",status:"هشدار Supabase فعال است",detail:"بررسی امنیت Supabase هشدار می‌دهد leaked password protection غیرفعال است. آن را در تنظیمات Auth فعال کنید.",evidence:"Security issue زنده: auth_leaked_password_protection"}
+];
+function renderSecurityFindings(filter="all") {
+  const host=$("#securityFindings");
+  if(!host)return;
+  const items=SECURITY_FINDINGS.filter(item=>filter==="all"||(filter==="critical"&&item.level==="critical")||(filter==="review"&&item.level==="review")||(filter==="passed"&&item.level==="passed"));
+  const labels={critical:"خطر بالا",review:"نیازمند بررسی",passed:"کنترل تأییدشده"};
+  host.innerHTML=items.map(item=>`
+    <article class="security-finding">
+      <div><h3>${escapeHtml(item.title)}</h3><p><b>${escapeHtml(item.status)}:</b> ${escapeHtml(item.detail)}</p><small>شاهد: ${escapeHtml(item.evidence)}</small></div>
+      <span class="security-status ${item.level}">${labels[item.level]}</span>
+    </article>`).join("")||'<p class="footnote">موردی در این فیلتر نیست.</p>';
+}
+function initSecurityCenter() {
+  const nav=$("#securityNav");
+  if(nav)nav.hidden=!["owner","admin"].includes(adminRole);
+  const section=$("#security");
+  if(section)section.hidden=!["owner","admin"].includes(adminRole);
+  if(!["owner","admin"].includes(adminRole))return;
+  if(section?.dataset.initialized==="true")return;
+  if(section)section.dataset.initialized="true";
+  const counts={critical:SECURITY_FINDINGS.filter(x=>x.level==="critical").length,review:SECURITY_FINDINGS.filter(x=>x.level==="review").length,passed:SECURITY_FINDINGS.filter(x=>x.level==="passed").length};
+  $("#securityCriticalCount").textContent=String(counts.critical);
+  $("#securityReviewCount").textContent=String(counts.review);
+  $("#securityPassedCount").textContent=String(counts.passed);
+  $("#securityFilters")?.querySelectorAll("[data-security-filter]").forEach(button=>button.addEventListener("click",()=>{
+    $("#securityFilters").querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===button));
+    renderSecurityFindings(button.dataset.securityFilter);
+  }));
+  $("#securityRefresh")?.addEventListener("click",()=>{renderSecurityFindings($("#securityFilters .active")?.dataset.securityFilter||"all");notice("گزارش امنیتی بازخوانی شد؛ برای وضعیت تازهٔ دیتابیس بررسی مجدد لازم است.");});
+  renderSecurityFindings();
+}
+
 async function initAdminApp() {
   installAdminControls();
   injectLivePanels();
@@ -678,7 +723,7 @@ async function initAdminApp() {
   const { data } = await supabase.auth.getSession();
   if (data.session) {
     const valid = await ensureAdmin();
-    if (valid) await loadDashboard();
+    if (valid) { initSecurityCenter(); await loadDashboard(); }
   }
   supabase.auth.onAuthStateChange((_event, session) => {
     if (!session) {
