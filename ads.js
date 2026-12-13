@@ -3,9 +3,20 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 (() => {
   const config = window.OWJ_CONFIG ?? {};
   if (!config.supabaseUrl || !config.publishableKey) return;
-  const supabase = createClient(config.supabaseUrl, config.publishableKey, {
-    auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: true },
-  });
+  let supabase = window.OWJ_SUPABASE ?? null;
+  const onCommunity = /community\.html$/.test(location.pathname);
+  if (!supabase && onCommunity) {
+    window.addEventListener("owj:supabase-ready", () => {
+      supabase = window.OWJ_SUPABASE ?? null;
+      if (supabase) init();
+    }, { once: true });
+    return;
+  }
+  if (!supabase) {
+    supabase = createClient(config.supabaseUrl, config.publishableKey, {
+      auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: true },
+    });
+  }
   const targets = {
     home_banner: "#ad-home-banner",
     weather_panel: "#ad-weather-panel",
