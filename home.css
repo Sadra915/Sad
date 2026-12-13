@@ -48,6 +48,10 @@ body.dark .province-city-card,body.dark .live-entry-card,body.dark .community-en
 body.dark .province-city-name,body.dark .live-entry-card b,body.dark .community-entry-panel b{color:#e2edf4}
 body.dark .province-city-condition,body.dark .live-entry-card small,body.dark .community-entry-panel p{color:#a7bdc8}
 body.dark .live-entry-icon,body.dark .community-entry-symbol{background:#294b60;color:#b9dbe8}
+@keyframes weatherAurora{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+@keyframes weatherPulse{0%,100%{box-shadow:0 0 0 0 rgba(92,170,156,.12)}50%{box-shadow:0 0 0 9px rgba(92,170,156,0)}}
+.weather-hero{background-size:180% 180%;animation:weatherAurora 16s ease infinite}.quick-icon{animation:weatherPulse 5s ease-in-out infinite}.province-city-card,.live-entry-card,.community-entry-panel{transition:transform .25s ease,box-shadow .25s ease}.province-city-card:hover,.live-entry-card:hover,.community-entry-panel:hover{transform:translateY(-3px);box-shadow:0 16px 35px rgba(30,75,100,.12)}
+@media(prefers-reduced-motion:reduce){.weather-hero,.quick-icon{animation:none!important}.province-city-card,.live-entry-card,.community-entry-panel{transition:none!important}}
 @media(max-width:1100px){.province-city-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:760px){.province-city-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.province-city-card{padding:10px}.live-entry-grid{grid-template-columns:1fr}.live-entry-card{flex-direction:row;align-items:center}.live-entry-card small{margin-right:auto}.community-entry-panel{align-items:flex-start;flex-wrap:wrap}.community-entry-button{margin-right:54px}.desktop-nav .nav-icon{width:16px;height:16px}}
 
