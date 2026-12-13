@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
 const ads = await read("../ads.js");
 const analytics = await read("../analytics.js");
+const social = await read("../social-app.js");
 const endpoint = await read("../supabase/functions/record-site-event/index.ts");
 const migration = await read("../supabase/migrations/20261213144025_owj_site_growth_analytics.sql");
 const upload = await read("../supabase/functions/owj-media-upload/index.ts");
@@ -19,7 +20,7 @@ test("site growth events store session attribution and conversion funnel data wi
   assert.match(endpoint, /Event rate limit exceeded/);
   assert.doesNotMatch(endpoint, /cf_connecting_ip|x-forwarded-for|user-agent/i);
   assert.match(analytics, /track\("page_view"\)/);
-  assert.match(analytics, /signup_completed/);
+  assert.match(social, /track\("signup_completed"/);
 });
 
 test("non-feed ad placements load approved campaign creatives and log visible impressions", () => {
