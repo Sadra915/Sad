@@ -1210,8 +1210,24 @@ async function loadRooms() {
     <button class="room-option ${room.id === activeRoomId ? "active" : ""}" data-room-id="${esc(room.id)}">
       <span class="room-icon">${esc(initials(room.title))}</span><span><b>${esc(room.title)}</b><small>${esc(room.city || "خراسان جنوبی")}</small></span><span>›</span>
     </button>`).join("") || '<div class="inline-empty">اتاق فعالی موجود نیست.</div>';
-  $$(".room-option").forEach(button => button.addEventListener("click", () => selectRoom(button.dataset.roomId)));
-  if (!activeRoomId && data?.length) selectRoom(data[0].id);
+  $(".room-option").forEach(button => button.addEventListener("click", () => selectRoom(button.dataset.roomId)));
+  if (!activeRoomId && data?.length) {
+    // Open the room with the most recent published message so existing
+    // conversations are visible on first load instead of opening an empty
+    // alphabetically-first room.
+    const { data: latestMessage } = await supabase.from("chat_messages")
+      .select("room_id")
+      .in("room_id", data.map(room => room.id))
+      .eq("status", "approved")
+      .is("deleted_at", null)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const latestRoom = data.find(room => room.id === latestMessage?.room_id);
+    const configuredCity = String(window.OWJ_CONFIG?.city ?? "").trim();
+    const preferredCityRoom = data.find(room => room.city === configuredCity);
+    selectRoom(latestRoom?.id || preferredCityRoom?.id || data[0].id);
+  }
 }
 async function selectRoom(roomId) {
   activeRoomId = roomId;
