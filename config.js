@@ -87,3 +87,4 @@ const AQI_INFO = {
 function getAqiInfo(aqi) {
   return AQI_INFO[aqi] || { label: "—", color: "#7f8c8d", healthTip: "" };
 }
+window.OWJ_CITIES = CITIES;
