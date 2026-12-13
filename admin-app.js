@@ -217,7 +217,7 @@ async function searchUsers(event) {
   $$("[data-user-actions]").forEach(button => button.addEventListener("click", () =>
     openUserActions(button.dataset.userActions, button.dataset.userName)));
 }
-function openUserActions(userId, displayName) {
+async function openUserActions(userId, displayName) {
   if (!requireRole(["owner","admin"])) return;
   showModal("مدیریت " + displayName, `
     <form id="userActionForm" style="display:grid;gap:10px;font:10px Vazirmatn">
@@ -230,6 +230,22 @@ function openUserActions(userId, displayName) {
       <label>دلیل اقدام (اجباری)<textarea name="reason" minlength="5" maxlength="1000" required style="display:block;width:100%;padding:10px;border:1px solid #e3edf1;border-radius:10px"></textarea></label>
       <button class="modal-submit">ثبت اقدام و تاریخچه</button>
     </form>`);
+  const restrictionHost = document.createElement("div");
+  restrictionHost.id = "userRestrictionStatus";
+  restrictionHost.className = "footnote";
+  restrictionHost.textContent = "در حال دریافت محدودیت‌های فعال…";
+  $("#adminModalBody").prepend(restrictionHost);
+  const { data: activeRestrictions, error: restrictionError } = await supabase.from("user_restrictions")
+    .select("id,scope,reason,expires_at,created_at").eq("user_id", userId)
+    .is("revoked_at", null).order("created_at", { ascending: false }).limit(12);
+  if (restrictionHost.isConnected) {
+    const labels = {account:"بن کامل حساب",post:"محدودیت انتشار",comment:"محدودیت دیدگاه",chat:"محدودیت گفتگو",social:"محدودیت تعامل اجتماعی",advertising:"محدودیت تبلیغات"};
+    restrictionHost.innerHTML = restrictionError
+      ? "وضعیت محدودیت‌ها قابل دریافت نیست."
+      : (activeRestrictions ?? []).filter(item => !item.expires_at || new Date(item.expires_at) > new Date()).map(item =>
+        `<div style="padding:8px;margin:5px 0;border-radius:9px;background:#fff3e8;color:#946d48"><b>${escapeHtml(labels[item.scope] || item.scope)}</b> · ${item.expires_at ? "تا " + escapeHtml(new Date(item.expires_at).toLocaleString("fa-IR")) : "بدون تاریخ پایان"}<small style="display:block">${escapeHtml(item.reason)}</small></div>`
+      ).join("") || "محدودیت فعالی برای این حساب ثبت نشده است.";
+  }
   $("#userActionForm").addEventListener("submit", async event => {
     event.preventDefault();
     const formData = Object.fromEntries(new FormData(event.currentTarget));
