@@ -32,7 +32,7 @@ test("admin only offers supported placement and renews expired campaigns", () =>
 
 test("admin and feed assets use the new cache versions", () => {
   assert.ok(html.includes("admin-app.js?v=20261213f"));
-  assert.ok(sw.includes("owj-v38-owner-self-actions"));
+  assert.ok(sw.includes("owj-v39-social-premium-studio"));
 });
 
 test("JPEG stories use the media policy contract instead of a nonexistent allowed flag", () => {
@@ -94,4 +94,15 @@ test("admin moderation failures expose server stage and database detail to the p
   assert.ok(admin.includes("async function adminActionFailure(data, error, fallback)"));
   assert.ok(admin.includes("failure?.stage ? \"مرحله: \" + failure.stage"));
   assert.ok(admin.includes("failure?.detail || \"\""));
+});
+
+
+test("weather post verification sends no prompt, binds author and checks persisted server state", () => {
+  const verifier = admin.slice(admin.indexOf("async function verifyWeatherPost("), admin.indexOf("async function loadModerationHistory("));
+  assert.ok(verifier.includes('action: "verify_weather_post"'));
+  assert.ok(verifier.includes("گزارش از نظر محتوای هواشناسی بررسی شد"));
+  assert.ok(verifier.includes('select("id,author_id,weather_verified,weather_verified_by")'));
+  assert.ok(verifier.includes("verifiedPost.weather_verified !== true"));
+  assert.ok(!verifier.includes("prompt("));
+  assert.ok(edge.includes("post.author_id !== targetUserId"));
 });
