@@ -2075,6 +2075,8 @@ async function init() {
     supabase = createClient(CFG.supabaseUrl, CFG.publishableKey, {
       auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: true },
     });
+    window.OWJ_SUPABASE = supabase;
+    window.dispatchEvent(new Event("owj:supabase-ready"));
     setConnection(true, "اتصال آماده");
     const { data } = await supabase.auth.getSession();
     session = data.session;
