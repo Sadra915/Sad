@@ -4,6 +4,8 @@ const DATA_CACHE = CACHE_VERSION + "-weather";
 const NATURE_MANIFEST_CACHE = "owj-nature-bot-manifest-v1";
 const NATURE_IMAGE_CACHE = "owj-nature-bot-images-v1";
 const NATURE_IMAGE_CACHE_LIMIT = 90;
+const NATURE_IMAGE_CACHE_MAX_AGE = 30 * 24 * 60 * 60 * 1000;
+const NATURE_IMAGE_CACHE_META_URL = new URL("./__owj_nature_bot_cache_index__.json", self.location.href).href;
 const SHELL_FILES = [
   "./","./index.html","./home.html","./dashboard.html",
   "./home.css","./style-2.css","./config.js","./weathercodes.js","./state.js","./api.js","./dust.js","./advice.js","./alerts.js","./ui.js","./map.js","./charts.js","./effects.js","./app.js","./home.js","./weather-alerts.js","./community.html","./community.css","./social-app.js","./media-policy.mjs","./ads.js","./analytics.js",
@@ -28,25 +30,59 @@ async function natureManifestNetworkFirst(request) {
   );
 }
 
+async function readNatureImageIndex(cache) {
+  try {
+    const response = await cache.match(NATURE_IMAGE_CACHE_META_URL);
+    return response ? await response.json() : {};
+  } catch {
+    return {};
+  }
+}
+async function writeNatureImageIndex(cache, index) {
+  await cache.put(
+    NATURE_IMAGE_CACHE_META_URL,
+    new Response(JSON.stringify(index), {
+      headers: {"Content-Type": "application/json", "Cache-Control": "no-store"}
+    })
+  );
+}
+async function pruneNatureImageCache(cache, index) {
+  const cutoff = Date.now() - NATURE_IMAGE_CACHE_MAX_AGE;
+  for (const [url, usedAt] of Object.entries(index)) {
+    if (!Number.isFinite(Number(usedAt)) || Number(usedAt) < cutoff) {
+      await cache.delete(url);
+      delete index[url];
+    }
+  }
+  const leastRecent = Object.entries(index).sort((a, b) => Number(a[1]) - Number(b[1]));
+  while (leastRecent.length > NATURE_IMAGE_CACHE_LIMIT) {
+    const [oldestUrl] = leastRecent.shift();
+    await cache.delete(oldestUrl);
+    delete index[oldestUrl];
+  }
+  await writeNatureImageIndex(cache, index);
+}
 async function natureImageCacheFirst(request) {
   const cache = await caches.open(NATURE_IMAGE_CACHE);
-  const cached = await cache.match(request);
-  if (cached) {
-    // Refresh insertion order so the 90-image cap approximates LRU.
+  const index = await readNatureImageIndex(cache);
+  let cached = await cache.match(request);
+  if (cached && Date.now() - Number(index[request.url] || 0) <= NATURE_IMAGE_CACHE_MAX_AGE) {
+    index[request.url] = Date.now();
     await cache.delete(request);
     await cache.put(request, cached.clone());
+    await pruneNatureImageCache(cache, index);
     return cached;
   }
+  if (cached) await cache.delete(request);
+  delete index[request.url];
+
   try {
     const response = await fetch(request);
     // Wikimedia images may return opaque no-cors responses. Cache.put supports them.
     if (response.ok || response.type === "opaque") {
       await cache.put(request, response.clone());
-      const keys = await cache.keys();
-      while (keys.length > NATURE_IMAGE_CACHE_LIMIT) {
-        const oldest = keys.shift();
-        if (oldest) await cache.delete(oldest);
-      }
+      index[request.url] = Date.now();
+      await pruneNatureImageCache(cache, index);
     }
     return response;
   } catch {
@@ -76,7 +112,7 @@ self.addEventListener("fetch", event => {
     event.respondWith(natureManifestNetworkFirst(request));
     return;
   }
-  if (request.destination === "image" && url.hostname === "upload.wikimedia.org" && url.pathname.startsWith("/wikipedia/commons/") && request.referrer.includes("/community.html")) {
+  if (request.destination === "image" && url.hostname === "upload.wikimedia.org" && url.pathname.startsWith("/wikipedia/commons/")) {
     event.respondWith(natureImageCacheFirst(request));
     return;
   }
