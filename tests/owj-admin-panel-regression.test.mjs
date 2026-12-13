@@ -9,7 +9,8 @@ const html = await read("../admin.html");
 const sw = await read("../service-worker.js");
 
 test("badge award is verified against the persisted user_badges row", () => {
-  assert.ok(admin.includes('const expected = form.badge_action === "grant_badge" ? isGranted : !isGranted'));
+  assert.ok(admin.includes('typeof data?.badge_verified === "boolean"'));
+  assert.ok(edge.includes("badge_verified: badgeVerified"));
   assert.ok(edge.includes("badgeAuditWarning"));
   assert.ok(edge.includes('onConflict: "user_id,badge_id"'));
 });
