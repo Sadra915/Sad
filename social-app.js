@@ -1804,7 +1804,7 @@ async function loadWeatherWatchlist() {
   select.disabled = items.length >= limit;
   form.querySelector("button[type=submit]").disabled = items.length >= limit;
   form.querySelector("button[type=submit]").textContent = items.length >= limit ? "ظرفیت تکمیل است" : "افزودن شهر +";
-  $("[data-remove-watchlist]", panel).forEach(button => button.addEventListener("click", async () => {
+  $$("[data-remove-watchlist]", panel).forEach(button => button.addEventListener("click", async () => {
     const { error: removeError } = await supabase.from("weather_saved_places").delete().eq("id", button.dataset.removeWatchlist).eq("user_id", currentUser.id);
     if (removeError) return toast(removeError.message, true);
     toast("شهر از فهرستت حذف شد.");
