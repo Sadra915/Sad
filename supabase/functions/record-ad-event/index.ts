@@ -60,10 +60,10 @@ Deno.serve(async (req: Request) => {
     const now = new Date();
     const { data: campaign, error: campaignError } = await admin
       .from("ad_campaigns")
-      .select("id,placement,target_city,status,starts_at,ends_at,daily_impression_cap")
+      .select("id,placement,target_city,status,starts_at,ends_at,daily_impression_cap,premium_excluded")
       .eq("id", campaignId)
       .eq("placement", placement)
-      .eq("target_city", "بیرجند")
+      .in("target_city", ["بیرجند", "همه شهرها"])
       .eq("status", "approved")
       .maybeSingle();
 
@@ -71,6 +71,15 @@ Deno.serve(async (req: Request) => {
         (campaign.starts_at && new Date(campaign.starts_at) > now) ||
         (campaign.ends_at && new Date(campaign.ends_at) <= now)) {
       return json(404, { error: "Ad campaign is not active" });
+    }
+
+    if (viewerId && campaign.premium_excluded) {
+      const { data: viewerProfile, error: viewerProfileError } = await admin
+        .from("profiles").select("premium_tick,premium_expires_at").eq("id", viewerId).maybeSingle();
+      if (viewerProfileError) return json(500, { error: "Could not verify ad eligibility" });
+      const premiumActive = !!(viewerProfile?.premium_tick &&
+        (!viewerProfile.premium_expires_at || new Date(viewerProfile.premium_expires_at) > now));
+      if (premiumActive) return json(200, { recorded: false, reason: "premium_excluded" });
     }
 
     if (eventType === "impression" && campaign.daily_impression_cap) {

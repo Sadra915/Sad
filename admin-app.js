@@ -232,6 +232,41 @@ async function openUserActions(userId, displayName) {
       <label>دلیل اقدام (اجباری)<textarea name="reason" minlength="5" maxlength="1000" required style="display:block;width:100%;padding:10px;border:1px solid #e3edf1;border-radius:10px"></textarea></label>
       <button class="modal-submit">ثبت اقدام و تاریخچه</button>
     </form>`);
+  const badgeHost = document.createElement("section");
+  badgeHost.id = "adminBadgeHost";
+  badgeHost.style.cssText = "border-top:1px solid #e8eff2;margin-top:14px;padding-top:12px";
+  badgeHost.innerHTML = '<b style="font:700 11px Vazirmatn">اعطای نشان اختصاصی</b><p class="footnote">در حال دریافت فهرست نشان‌ها…</p>';
+  $("#adminModalBody").append(badgeHost);
+  const [badgeResult, ownedBadgeResult] = await Promise.all([
+    supabase.from("badges").select("id,title,icon,active").order("title"),
+    supabase.from("user_badges").select("badge_id").eq("user_id", userId),
+  ]);
+  if (badgeHost.isConnected) {
+    if (badgeResult.error) badgeHost.innerHTML = '<p class="footnote">فهرست نشان‌ها بارگذاری نشد.</p>';
+    else {
+      const owned = new Set((ownedBadgeResult.data || []).map(item => item.badge_id));
+      badgeHost.innerHTML = `
+        <form id="adminBadgeForm" style="display:grid;gap:8px;margin-top:9px;font:10px Vazirmatn">
+          <label>نشان<select name="badge_id" required style="display:block;width:100%;padding:10px;border:1px solid #e3edf1;border-radius:10px">
+            ${(badgeResult.data || []).map(item => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.icon || "✦")} ${escapeHtml(item.title)} ${owned.has(item.id) ? "· اعطا شده" : ""}${item.active ? "" : " · غیرفعال"}</option>`).join("")}
+          </select></label>
+          <label>عملیات<select name="badge_action" style="display:block;width:100%;padding:10px;border:1px solid #e3edf1;border-radius:10px"><option value="grant_badge">اعطای نشان</option><option value="revoke_badge">لغو نشان</option></select></label>
+          <label>دلیل ثبت<textarea name="badge_reason" required minlength="5" maxlength="1000" style="display:block;width:100%;padding:10px;border:1px solid #e3edf1;border-radius:10px"></textarea></label>
+          <button class="modal-submit" type="submit">ثبت نشان</button>
+        </form>`;
+      $("#adminBadgeForm")?.addEventListener("submit", async event => {
+        event.preventDefault();
+        if (!requireRole(["owner","admin"])) return;
+        const form = Object.fromEntries(new FormData(event.currentTarget));
+        const { data, error } = await supabase.functions.invoke("admin-user-action", {
+          body: { target_user_id: userId, target_type: "user", action: form.badge_action, badge_id: form.badge_id, reason: String(form.badge_reason).trim() },
+        });
+        if (error || !data?.success) return notice(data?.error || "اعطای نشان انجام نشد.", true);
+        notice(form.badge_action === "grant_badge" ? "نشان با موفقیت اعطا شد." : "نشان لغو شد.");
+        await openUserActions(userId, displayName);
+      });
+    }
+  }
   const restrictionHost = document.createElement("div");
   restrictionHost.id = "userRestrictionStatus";
   restrictionHost.className = "footnote";
@@ -290,11 +325,12 @@ async function loadReportQueue() {
     <article class="queue-item" data-report-id="${escapeHtml(report.id)}">
       <div class="thumb text">⚑</div>
       <div class="queue-info"><b>${escapeHtml(report.target_type)} · ${escapeHtml(report.reason)}</b><p>${escapeHtml(report.details || "بدون توضیح تکمیلی")}</p><small>${escapeHtml(report.tracking_code)} · ${escapeHtml(new Date(report.created_at).toLocaleString("fa-IR"))} · ${escapeHtml(report.status)}</small></div>
-      <div class="actions"><button class="approve" data-hide-report="${escapeHtml(report.id)}" data-target-type="${escapeHtml(report.target_type)}" data-target-id="${escapeHtml(report.target_id)}" data-reported-user="${escapeHtml(report.reported_user_id || "")}">مخفی‌سازی</button><button class="report" data-resolve-report="${escapeHtml(report.id)}">بستن</button></div>
+      <div class="actions"><button class="approve" data-hide-report="${escapeHtml(report.id)}" data-target-type="${escapeHtml(report.target_type)}" data-target-id="${escapeHtml(report.target_id)}" data-reported-user="${escapeHtml(report.reported_user_id || "")}">مخفی‌سازی</button>${["post","comment","story","chat_message","direct_message","advertisement"].includes(report.target_type) ? `<button class="reject" data-remove-report="${escapeHtml(report.id)}" data-target-type="${escapeHtml(report.target_type)}" data-target-id="${escapeHtml(report.target_id)}" data-reported-user="${escapeHtml(report.reported_user_id || "")}">حذف محتوا</button>` : ""}<button class="report" data-resolve-report="${escapeHtml(report.id)}">بستن</button></div>
     </article>`).join("");
   $$("[data-hide-report]").forEach(button => button.addEventListener("click", () =>
     moderateReportedContent(button.dataset.hideReport, button.dataset.targetType, button.dataset.targetId, button.dataset.reportedUser)));
-  $$("[data-resolve-report]").forEach(button => button.addEventListener("click", () => resolveReport(button.dataset.resolveReport, "resolved")));
+  $("[data-resolve-report]").forEach(button => button.addEventListener("click", () => resolveReport(button.dataset.resolveReport, "resolved")));
+  $("[data-remove-report]").forEach(button => button.addEventListener("click", () => removeReportedContent(button.dataset.removeReport, button.dataset.targetType, button.dataset.targetId, button.dataset.reportedUser)));
 }
 async function moderateReportedContent(reportId, targetType, targetId, targetUserId) {
   if (!requireRole(["owner","admin","moderator"])) return;
@@ -311,6 +347,17 @@ async function moderateReportedContent(reportId, targetType, targetId, targetUse
   });
   if (error || !data?.success) return notice(data?.error || "مخفی‌سازی انجام نشد.", true);
   await resolveReport(reportId, "resolved", "محتوا پس از بررسی مخفی شد.");
+}
+async function removeReportedContent(reportId, targetType, targetId, targetUserId) {
+  if (!requireRole(["owner","admin"])) return;
+  if (!confirm("این محتوا از دسترس کاربران خارج و به‌صورت حذف‌شده علامت‌گذاری می‌شود. ادامه می‌دهی؟")) return;
+  const reason = prompt("دلیل حذف را برای سابقهٔ مدیریتی بنویس:");
+  if (!reason || reason.trim().length < 5) return;
+  const { data, error } = await supabase.functions.invoke("admin-user-action", {
+    body: { target_user_id: targetUserId || null, target_type: targetType, target_id: targetId, action: "remove_content", reason: reason.trim() },
+  });
+  if (error || !data?.success) return notice(data?.error || "حذف محتوا انجام نشد.", true);
+  await resolveReport(reportId, "resolved", "محتوا پس از بررسی مدیر حذف شد: " + reason.trim());
 }
 async function resolveReport(reportId, reportStatus, reason = "گزارش بررسی شد.") {
   if (!requireRole(["owner","admin","moderator"])) return;
@@ -392,14 +439,26 @@ async function loadCampaigns() {
   const panel = $("#campaignList");
   if (!panel || !adminUser) return;
   const { data, error } = await supabase.from("ad_campaigns")
-    .select("id,title,body,placement,status,target_city,starts_at,ends_at,created_at")
+    .select("id,title,body,placement,status,target_city,starts_at,ends_at,daily_impression_cap,total_budget,premium_excluded,created_at")
     .order("created_at", { ascending: false }).limit(30);
   if (error) {
     panel.innerHTML = '<p class="footnote">دسترسی تبلیغات محدود است یا داده‌ای موجود نیست.</p>';
     return;
   }
-  panel.innerHTML = (data ?? []).map(campaign => `
-    <div class="ad-row"><span><b>${escapeHtml(campaign.title)}</b><small style="display:block;color:#9aaab4">${escapeHtml(campaign.placement)} · ${escapeHtml(campaign.target_city)} · ${escapeHtml(campaign.status)}</small></span><span><button class="back" data-toggle-ad="${escapeHtml(campaign.id)}" data-state="${escapeHtml(campaign.status)}">${campaign.status === "approved" ? "توقف" : "فعال‌سازی"}</button></span></div>`).join("") || '<p class="footnote">کمپینی ثبت نشده است.</p>';
+  const campaignIds = (data || []).map(item => item.id);
+  const eventResult = campaignIds.length ? await supabase.from("ad_events").select("campaign_id,event_type").in("campaign_id", campaignIds) : { data: [], error: null };
+  const eventCounts = new Map();
+  (eventResult.data || []).forEach(event => {
+    const current = eventCounts.get(event.campaign_id) || { impressions: 0, clicks: 0 };
+    if (event.event_type === "impression") current.impressions++;
+    if (event.event_type === "click") current.clicks++;
+    eventCounts.set(event.campaign_id, current);
+  });
+  panel.innerHTML = (data ?? []).map(campaign => {
+    const metrics = eventCounts.get(campaign.id) || { impressions: 0, clicks: 0 };
+    const ctr = metrics.impressions ? (metrics.clicks / metrics.impressions * 100).toFixed(1) : "0.0";
+    return `
+    <div class="ad-row"><span><b>${escapeHtml(campaign.title)}</b><small style="display:block;color:#9aaab4">${escapeHtml(campaign.placement)} · ${escapeHtml(campaign.target_city)} · ${escapeHtml(campaign.status)}<br>نمایش: ${metrics.impressions.toLocaleString("fa-IR")} · کلیک: ${metrics.clicks.toLocaleString("fa-IR")} · CTR: ${ctr}%<br>سقف روزانه: ${campaign.daily_impression_cap ?? "—"} · بودجه ثبت‌شده: ${campaign.total_budget ?? "—"} · ${campaign.premium_excluded ? "بدون نمایش به پرمیوم" : "نمایش برای همه"}</small></span><span><button class="back" data-toggle-ad="${escapeHtml(campaign.id)}" data-state="${escapeHtml(campaign.status)}">${campaign.status === "approved" ? "توقف" : "فعال‌سازی"}</button></span></div>`; }).join("") || '<p class="footnote">کمپینی ثبت نشده است.</p>';
   $$("[data-toggle-ad]").forEach(button => button.addEventListener("click", async () => {
     if (!requireRole(["owner","admin","ads_manager"])) return;
     const next = button.dataset.state === "approved" ? "paused" : "approved";
@@ -418,7 +477,7 @@ function openNewCampaign() {
       <label>عنوان<input name="title" required minlength="3" maxlength="120" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"></label>
       <label>متن تبلیغ<textarea name="body" maxlength="500" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"></textarea></label>
       <label>پیوند مقصد<input name="destination_url" type="url" placeholder="https://" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"></label>
-      <label>جایگاه<select name="placement" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"><option value="home_banner">بنر صفحهٔ اصلی</option><option value="feed_inline">بین پست‌های اکسپلور</option><option value="weather_panel">پنل هواشناسی</option><option value="explore_featured">اکسپلور ویژه</option></select></label>
+      <label>جایگاه<select name="placement" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"><option value="home_banner">بنر صفحهٔ اصلی</option><option value="feed_inline">بین پست‌های اکسپلور</option><option value="weather_panel">پنل هواشناسی</option><option value="explore_featured">اکسپلور ویژه</option></select></label>\n      <label>محدوده نمایش<select name="target_city" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"><option value="بیرجند">بیرجند</option><option value="همه شهرها">همه شهرها</option></select></label>\n      <label>بودجه کل کمپین<input name="total_budget" type="number" min="0" step="1000" placeholder="اختیاری" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"></label>\n      <label style="display:flex;align-items:center;gap:8px"><input name="premium_excluded" type="checkbox" checked> عدم نمایش به کاربران پرمیوم</label>
       <label>شروع<input name="starts_at" type="datetime-local" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"></label>
       <label>پایان<input name="ends_at" type="datetime-local" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"></label>
       <label>سقف نمایش روزانه<input name="daily_impression_cap" type="number" min="1" placeholder="بدون سقف" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"></label>
@@ -433,18 +492,18 @@ function openNewCampaign() {
       body: String(form.body || "").trim(),
       destination_url: String(form.destination_url || "").trim() || null,
       placement: form.placement,
-      target_city: "بیرجند",
+      target_city: form.target_city || "بیرجند",
       status: "approved",
       starts_at: form.starts_at ? new Date(form.starts_at).toISOString() : new Date().toISOString(),
       ends_at: form.ends_at ? new Date(form.ends_at).toISOString() : null,
-      daily_impression_cap: form.daily_impression_cap ? Number(form.daily_impression_cap) : null,
+      daily_impression_cap: form.daily_impression_cap ? Number(form.daily_impression_cap) : null,\n      total_budget: form.total_budget ? Number(form.total_budget) : null,\n      premium_excluded: form.premium_excluded === "on",
       reviewed_by: adminUser.id,
       reviewed_at: new Date().toISOString(),
       review_note: "ایجاد و تأیید توسط مدیر.",
     });
     if (error) return notice(error.message, true);
     closeModal();
-    notice("کمپین ساخته شد.");
+    notice("کمپین ساخته شد. بودجه فقط به‌عنوان سقف/برآورد ثبت شده و اتصال پرداخت یا محاسبه هزینه هنوز فعال نیست.");
     await loadCampaigns();
     await loadDashboard();
   });
