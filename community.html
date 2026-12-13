@@ -29,10 +29,12 @@
       <button class="nav-link" data-view="weather"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .4-8 6 6 0 0 0-11.6 1A3.5 3.5 0 0 0 7 18z"/><path d="m9 21 1-2m4 2 1-2"/></svg>گزارش هوا</button>
       <button class="nav-link" data-view="rooms"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-8 7.5 8.7 8.7 0 0 1-3.5-.7L4 20l1.4-3.4A7.2 7.2 0 0 1 4 12c0-4.1 3.6-7.5 8-7.5s8 3.1 8 7z"/></svg>گفت‌وگو</button>
       <button class="nav-link" data-view="league"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v2a4 4 0 0 0 4 4m9-6h3v2a4 4 0 0 1-4 4"/></svg>لیگ اوج</button>
-      <button class="nav-link" data-view="premium"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z"/></svg>پرمیوم</button>
+      <button class="nav-link" data-view="premium"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8-5.2 1.8L5 10l5.2-1.8zM19 16l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z"/></svg>پرمیوم</button>
+      <button class="nav-link" data-view="studio">✨ استودیو ظاهر</button>
     </nav>
     <div class="header-actions">
       <span id="connectionBadge" class="connection-badge offline">آماده‌سازی</span>
+      <button id="notificationsButton" class="icon-button notification-button" data-view="notifications" aria-label="اعلان‌ها" title="اعلان‌ها">♢<span id="notificationBadge" class="notification-badge" hidden></span></button>
       <button id="themeToggle" class="icon-button" aria-label="تغییر پوسته">☼</button>
       <button id="authButton" class="auth-button">ورود / ثبت‌نام</button>
       <button id="profileButton" class="profile-button" hidden><span class="avatar mini-avatar" id="headerAvatar">ا</span><span id="headerName">پروفایل</span></button>
@@ -59,6 +61,8 @@
         <button data-view="profile">♙ <span>پروفایل من</span></button>
         <button data-view="league">🏆 <span>لیگ اوج</span></button>
         <button data-view="premium">✦ <span>فروشگاه ظاهرها</span></button>
+        <button data-view="studio">✨ <span>استودیو ظاهر</span></button>
+        <button data-view="notifications">♢ <span>اعلان‌ها</span></button>
       </section>
       <section class="rail-card community-stats">
         <h3>جامعهٔ اوج</h3>
@@ -181,7 +185,7 @@
           <section class="chat-panel">
             <header class="chat-header"><span class="room-icon">ب</span><div><b id="activeRoomTitle">یک اتاق را انتخاب کن</b><small id="activeRoomDescription">گفتگوی عمومی جامعهٔ اوج</small></div><button class="icon-button" id="roomInfo" title="اطلاعات اتاق">ⓘ</button></header>
             <div id="chatMessages" class="chat-messages"><div class="inline-empty">برای شروع، یکی از اتاق‌ها را انتخاب کن.</div></div>
-            <form id="chatForm" class="chat-form"><label class="file-button" title="ارسال عکس یا ویدئو"><input id="chatImage" type="file" accept="image/*,video/*" hidden>＋</label><input id="chatText" maxlength="1200" placeholder="پیامت را بنویس…" autocomplete="off"><button type="submit" id="sendChatButton">ارسال</button></form>
+            <form id="chatForm" class="chat-form"><label class="file-button" title="ارسال عکس یا ویدئو"><input id="chatImage" type="file" accept="image/*,video/*" hidden>＋</label><button type="button" class="sticker-picker-trigger" id="stickerPickerButton" aria-label="استیکرها" title="استیکرهای من">❀</button><input id="chatText" maxlength="1200" placeholder="پیامت را بنویس…" autocomplete="off"><button type="submit" id="sendChatButton">ارسال</button></form>
             <small class="chat-hint">پیام عمومی فوری نمایش داده می‌شود. از دکمهٔ گزارش برای اطلاع‌دادن تخلف استفاده کن.</small>
           </section>
         </div>
@@ -211,6 +215,17 @@
         <div id="myPosts" class="feed-list"></div>
       </section>
 
+      <section id="view-studio" class="view">
+        <div class="page-heading"><div><p class="eyebrow">هویت بصری تو</p><h1>استودیو ظاهر ✨</h1><p>قاب، پوسته، حلقهٔ استوری و حباب گفت‌وگو را یک‌جا ببین و ظاهر حساب را شخصی کن.</p></div><div class="studio-heading-actions"><button class="secondary-button" id="studioRefresh">به‌روزرسانی پیش‌نمایش</button><button class="primary-button" id="studioOpenShop">رفتن به فروشگاه</button></div></div>
+        <div class="studio-intro"><span class="studio-orbit">✧</span><div><b>استایل تو، امضای توست</b><p>تغییرها فقط روی حساب خودت اعمال می‌شوند. انیمیشن‌ها هم در دستگاه‌هایی که کاهش حرکت را فعال کرده‌اند، آرام یا غیرفعال می‌شوند.</p></div></div>
+        <div id="studioPreview" class="studio-preview-shell"><div class="loading-line">در حال ساخت پیش‌نمایش هویت تو…</div></div>
+        <section class="league-panel studio-inventory"><div class="section-heading"><div><p class="eyebrow">ظاهرهای فعال</p><h2>چیزهایی که تجهیز کرده‌ای</h2></div><button class="text-button" id="studioEditProfile">ویرایش اطلاعات پروفایل</button></div><div id="studioSelectedItems" class="studio-selected-items"><div class="loading-line">در حال دریافت ظاهرها…</div></div></section>
+        <section class="premium-cta-strip"><div><b>برای ظاهرهای بیشتر آماده‌ای؟</b><p>قاب‌های متحرک، تم‌های اختصاصی و بسته‌های استیکر را ببین.</p></div><button class="premium-cta" id="studioShopCta">کاتالوگ پرمیوم</button></section>
+      </section>
+      <section id="view-notifications" class="view">
+        <div class="page-heading"><div><p class="eyebrow">اتفاق‌های تازه</p><h1>اعلان‌های من 🔔</h1><p>واکنش‌ها و خبرهای مهم جامعه را یک‌جا ببین.</p></div><button class="secondary-button" id="markNotificationsRead">خواندن همه</button></div>
+        <div id="notificationsList" class="notifications-list"><div class="inline-empty">برای دیدن اعلان‌ها وارد حساب شو.</div></div>
+      </section>
       <section id="view-league" class="view">
         <div class="page-heading"><div><p class="eyebrow">پیشرفت و مشارکت</p><h1>لیگ اوج 🏆</h1><p>اعتبار از مشارکت مفید، پاسخ‌های سازنده و گزارش‌های هواشناسیِ تأییدشده به دست می‌آید.</p></div></div>
         <section class="league-summary" id="leagueMyProgress"><div class="inline-empty">برای دیدن امتیاز و جایگاهت وارد حساب شو.</div></section>
@@ -220,8 +235,8 @@
       </section>
 
       <section id="view-premium" class="view">
-        <div class="premium-hero"><div><p class="eyebrow">امکانات کاربردی ویژه</p><h1>اوج پرمیوم ✦</h1><p>ابزارهای بیشتر برای گزارش‌دهی حرفه‌ای، آرشیو شخصی گسترده‌تر و ارسال رسانه باکیفیت.</p><button class="premium-cta" id="requestPremium">درخواست عضویت پرمیوم</button><button class="secondary-button" id="requestBlueTick">درخواست تیک آبی</button></div><div class="premium-cloud">✧</div></div>
-        <div class="premium-benefits"><article><span>🎥</span><b>ارسال ویدئو</b><small>MP4 و WebM تا ۲۵ مگابایت</small></article><article><span>🖼️</span><b>تصویر بدون فشرده‌سازی</b><small>حفظ کیفیت اصلی رسانه</small></article><article><span>📍</span><b>۲۰ شهر ذخیره‌شده</b><small>در برابر سقف ۳ شهر در حساب عادی</small></article><article><span>✦</span><b>ظاهرهای اختصاصی</b><small>قاب، پوسته و افکت‌های ویژه</small></article></div>
+        <div class="premium-hero"><div><p class="eyebrow">امکانات کاربردی ویژه</p><h1>اوج پرمیوم ✦</h1><p>هویت بصری اختصاصی، قاب‌های متحرک، واکنش‌های ایموجی، استیکرهای ویژه و تجربهٔ شخصی‌تر در پست، استوری و گفتگو.</p><button class="premium-cta" id="requestPremium">درخواست عضویت پرمیوم</button><button class="secondary-button" id="requestBlueTick">درخواست تیک آبی</button></div><div class="premium-cloud">✧</div></div>
+        <div class="premium-benefits"><article><span>🎥</span><b>رسانهٔ حرفه‌ای</b><small>ارسال ویدئو و حفظ کیفیت تصویر</small></article><article><span>💎</span><b>قاب و آواتار ویژه</b><small>هاله‌های متحرک، درخشش و قاب‌های فصلی</small></article><article><span>🎨</span><b>پوستهٔ اختصاصی</b><small>تم پروفایل، کارت پست و حباب گفتگو</small></article><article><span>💗</span><b>واکنش‌های بیشتر</b><small>شش واکنش ایموجی برای پست و استوری</small></article><article><span>🌙</span><b>بستهٔ استیکر</b><small>طوفان، کویر و آسمان شب در گفتگو</small></article><article><span>📍</span><b>۲۰ شهر ذخیره‌شده</b><small>در برابر سقف ۳ شهر در حساب عادی</small></article><article><span>🔕</span><b>فید بدون تبلیغ</b><small>حذف کمپین‌هایی که پرمیوم را هدف می‌گیرند</small></article><article><span>✨</span><b>استودیو ظاهر</b><small>پیش‌نمایش یک‌جا برای پست، استوری و چت</small></article></div>
         <section class="league-panel watchlist-panel"><div class="section-heading"><div><p class="eyebrow">ابزار شخصی هواشناسی</p><h2>شهرهای موردعلاقهٔ من</h2></div><span class="premium-chip">رایگان: ۳ · پرمیوم: ۲۰</span></div><p class="modal-hint">شهرها را ذخیره کن تا سریع‌تر وضعیت آب‌وهوای نقاط مهم استان را دنبال کنی.</p><form id="weatherWatchlistForm" class="watchlist-form"><select id="watchlistCity" required aria-label="انتخاب شهر"></select><button class="modal-submit" type="submit">افزودن شهر +</button></form><div id="weatherWatchlist" class="watchlist-items"><div class="loading-line">در حال بارگذاری شهرهای ذخیره‌شده…</div></div></section>
         <div class="section-heading"><div><p class="eyebrow">قاب‌ها و پوسته‌ها</p><h2>کاتالوگ ظاهرها</h2></div><span class="premium-chip">FREE + PREMIUM</span></div>
         <div id="cosmeticsGrid" class="cosmetics-grid"><div class="inline-empty">برای دریافت کاتالوگ به دیتابیس اوج متصل شو.</div></div>
@@ -255,6 +270,7 @@
     <button data-view="league"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v2a4 4 0 0 0 4 4m9-6h3v2a4 4 0 0 1-4 4"/></svg><small>لیگ</small></button>
     <button class="mobile-create" id="mobileCreate"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><small>گزارش</small></button>
     <button data-view="rooms"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-8 7.5 8.7 8.7 0 0 1-3.5-.7L4 20l1.4-3.4A7.2 7.2 0 0 1 4 12c0-4.1 3.6-7.5 8-7.5s8 3.1 8 7z"/></svg><small>چت</small></button>
+    <button data-view="studio"><span aria-hidden="true">✨</span><small>استودیو</small></button>
     <button data-view="profile"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><small>پروفایل</small></button>
   </nav>
 
@@ -268,7 +284,7 @@
 
   <footer class="app-footer"><span>اوج · برای مردم خراسان جنوبی، از آسمان استان.</span><a href="./home.html">بازگشت به هواشناسی</a><a href="./admin.html">پنل مدیریت</a></footer>
   <script src="./config.js"></script>
-  <script type="module" src="./social-app.js"></script>
+  <script type="module" src="./social-app.js?v=20261213g"></script>
 <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js").catch(()=>{}));}</script>
 </body>
 </html>
