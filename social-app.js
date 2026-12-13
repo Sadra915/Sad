@@ -735,10 +735,16 @@ async function openStoryComposer() {
     const file = fileInput.files?.[0] ?? null;
     preview.textContent = file ? `${file.name} · ${(file.size / 1024 / 1024).toFixed(1)} MB` : "هنوز فایلی انتخاب نشده است.";
     submit.disabled = !file;
-    if (file) {
-      const decision = getMediaDecision(file, isPremiumAccount());
-      if (!decision.allowed) { showFormError(form, decision.reason || "این نوع فایل برای حساب شما مجاز نیست."); submit.disabled = true; }
-      else showFormError(form, "");
+    showFormError(form, "");
+    if (!file) return;
+    try {
+      // getMediaDecision validates supported types and limits by throwing on invalid files.
+      // It intentionally does not return an "allowed" flag.
+      getMediaDecision(file, isPremiumAccount());
+      submit.disabled = false;
+    } catch (error) {
+      showFormError(form, error?.message || "این نوع فایل برای حساب شما مجاز نیست.");
+      submit.disabled = true;
     }
   });
   form.addEventListener("submit", async event => {
