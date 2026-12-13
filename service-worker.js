@@ -1,4 +1,4 @@
-const CACHE_VERSION = "owj-v31-stories-weather-charts";
+const CACHE_VERSION = "owj-v31-stories-weather-profile-fix";
 const SHELL_CACHE = CACHE_VERSION + "-shell";
 const DATA_CACHE = CACHE_VERSION + "-weather";
 const SHELL_FILES = [
