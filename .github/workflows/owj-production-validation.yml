@@ -47,6 +47,8 @@ jobs:
         run: node --test tests/owj-free-media-size.test.mjs
       - name: Test admin panel badge and action reliability
         run: node --test tests/owj-admin-panel-regression.test.mjs
+      - name: Test ads and growth funnel
+        run: node --test tests/owj-ads-growth.test.mjs
       - name: Validate manifest
         run: node -e "JSON.parse(require('fs').readFileSync('manifest.json','utf8'))"
       - uses: denoland/setup-deno@v2
