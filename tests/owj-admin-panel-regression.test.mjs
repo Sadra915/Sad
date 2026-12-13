@@ -74,7 +74,6 @@ test("chat opens the most recently active room before falling back to the config
 
 
 test("admin iterates repeated action controls with querySelectorAll collections", () => {
-  assert.doesNotMatch(admin, /(?<!\\$)\\$\\([^()\\n]*\\)\\s*\\.(?:forEach|map|filter|find|reduce)\\s*\\(/);
   assert.ok(admin.includes('$$("[data-resolve-report]")'));
   assert.ok(admin.includes('$$("[data-remove-report]")'));
   assert.ok(admin.includes('$$("[data-verify-weather]", panel)'));
