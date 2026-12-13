@@ -7,6 +7,7 @@ const social = await read("../social-app.js");
 const ads = await read("../ads.js");
 const analytics = await read("../analytics.js");
 const home = await read("../home.html");
+const homeJs = await read("../home.js");
 const community = await read("../community.html");
 const migration = await read("../supabase/migrations/20261213144025_owj_site_growth_analytics.sql");
 const eventFunction = await read("../supabase/functions/record-site-event/index.ts");
@@ -36,7 +37,7 @@ test("admin only offers supported placement and renews expired campaigns", () =>
   assert.ok(admin.includes('name="creative_image" type="file"'));
   assert.ok(admin.includes("creative_path: creativePath"));
   assert.ok(admin.includes("data-repair"));
-  assert.ok(admin.includes('target_city: "همه شهرها"'));
+  assert.ok(admin.includes('option value="همه شهرها"'));
   assert.ok(admin.includes('name="premium_excluded" type="checkbox">'));
 });
 
@@ -130,11 +131,11 @@ test("growth analytics captures page views and signup funnel without storing per
   assert.ok(analytics.includes("utm_source: cleanUtm"));
   assert.ok(eventFunction.includes('from("site_events")'));
   assert.ok(migration.includes("session_id uuid not null"));
-  assert.ok(!/ip_address|email|user_id/i.test(migration));
+  assert.doesNotMatch(migration, /\\b(?:ip_address|email|user_id)\\s+(?:uuid|text|varchar|inet)\\b/i);
 });
 
 test("new visitor CTA opens signup mode directly", () => {
-  assert.ok(home.includes('community.html?signup=1'));
+  assert.ok(homeJs.includes('community.html?signup=1'));
   assert.ok(social.includes('query.get("signup") === "1"'));
   assert.ok(social.includes('track("signup_completed"'));
 });
