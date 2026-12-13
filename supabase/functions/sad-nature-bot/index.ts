@@ -237,14 +237,19 @@ function toNatureImage(page: Record<string, unknown>): NatureImage | null {
   const sourceUrl = safeCommonsUrl(info.descriptionurl);
   if (!imageUrl || !sourceUrl) return null;
 
-  const mime = typeof info.mime === "string" ? info.mime : "";
-  if (mime && !mime.startsWith("image/")) return null;
+  const mime = typeof info.mime === "string" ? info.mime.toLowerCase() : "";
+  // This gallery is for real nature photographs, not vector icons, maps or charts.
+  if (!["image/jpeg", "image/png", "image/webp"].includes(mime)) return null;
 
   const plainTitle = title.replace(/^File:/i, "").replace(/_/g, " ").trim();
+  const description = htmlToText(ext.ImageDescription?.value || ext.ObjectName?.value, 280);
+  if (/\\b(?:symbol|icon|logo|flag|map|chart|diagram|clipart|coat of arms|weather symbol)\\b/i.test(`${plainTitle} ${description}`)) {
+    return null;
+  }
   return {
     id: String(pageId),
     title: plainTitle.slice(0, 180) || "Nature photograph",
-    description: htmlToText(ext.ImageDescription?.value || ext.ObjectName?.value, 280),
+    description,
     imageUrl,
     width: Math.max(1, Math.min(8000, Number(info.thumbwidth || info.width) || 1440)),
     height: Math.max(1, Math.min(8000, Number(info.thumbheight || info.height) || 960)),
