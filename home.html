@@ -75,6 +75,20 @@
       <div class="hourly-strip" id="hourlyForecast"><div class="forecast-loading">در حال دریافت پیش‌بینی…</div></div>
     </section>
 
+    <section class="section-block weather-explorer" id="weatherExplorer">
+      <div class="section-heading"><div><p class="eyebrow">مرکز دادهٔ هواشناسی</p><h2>پیش‌بینی و تحلیل شهرها</h2><p class="section-subtitle">شهر و شاخص موردنظرت را انتخاب کن؛ داده‌ها از Open‑Meteo دریافت می‌شوند.</p></div><span class="subtle-tag">۷ روز آینده</span></div>
+      <div class="weather-selectors">
+        <label>انتخاب شهر<select id="weatherCitySelect" aria-label="انتخاب شهر هواشناسی"></select></label>
+        <label>معیار نمودار<select id="weatherMetricSelect" aria-label="انتخاب معیار نمودار">
+          <option value="temperature_2m_max">حداکثر دما (°C)</option><option value="temperature_2m_min">حداقل دما (°C)</option><option value="precipitation_sum">مجموع بارش (mm)</option><option value="precipitation_probability_max">احتمال بارش (%)</option><option value="wind_speed_10m_max">بیشینه سرعت باد (km/h)</option><option value="wind_gusts_10m_max">بیشینه تندباد (km/h)</option><option value="uv_index_max">شاخص UV</option><option value="snowfall_sum">بارش برف (cm)</option>
+        </select></label>
+        <label>بازهٔ نمودار<select id="weatherRangeSelect" aria-label="بازه نمودار"><option value="daily">۷ روزه</option><option value="hourly">۲۴ ساعت آینده</option></select></label>
+      </div>
+      <div class="weather-chart-card"><div class="weather-chart-title"><b id="weatherChartTitle">روند دمای ۷ روز آینده</b><span id="weatherChartUnit">°C</span></div><div class="weather-chart-wrap"><canvas id="homeWeatherChart" aria-label="نمودار پیش‌بینی هوا"></canvas></div></div>
+      <div class="weather-metric-grid" id="weatherMetricGrid"></div>
+      <div class="section-heading weekly-heading"><div><p class="eyebrow">پیش‌بینی روزانه</p><h3>هفت روز پیش رو</h3></div><span id="weatherCityLabel" class="subtle-tag">قائن</span></div>
+      <div id="weatherSevenDay" class="weather-seven-day"><div class="forecast-loading">در حال دریافت پیش‌بینی…</div></div>
+    </section>
     <section class="section-block province-cities-section" aria-labelledby="provinceCitiesTitle">
       <div class="section-heading"><div><p class="eyebrow">پوشش استانی</p><h2 id="provinceCitiesTitle">آب‌وهوای شهرهای خراسان جنوبی</h2><p class="section-subtitle">تمام شهرهای ثبت‌شدهٔ استان به‌جز بیرجند؛ داده‌ها از سرویس هواشناسی دریافت می‌شوند.</p></div><span class="subtle-tag" id="provinceCitiesStatus">در حال بارگذاری شهرها…</span></div>
       <div id="provinceCities" class="province-city-grid" aria-live="polite"></div>
@@ -157,6 +171,7 @@
     </section>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="./config.js"></script>
   <script src="./api.js"></script>
   <script src="./home.js"></script>
