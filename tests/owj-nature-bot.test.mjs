@@ -18,7 +18,7 @@ test("Nature Bot has a dedicated Explore gallery, separate from user feed cards"
   assert.match(social, /function renderNatureBotGallery/);
   assert.match(social, /function openNatureBotImage/);
   assert.match(social, /async function loadNatureBotFeed/);
-  assert.match(social, /setInterval\(\(\) => \{[\s\S]*?\}, 60000\)/);
+  assert.match(social, /setInterval\(\(\) => \{[\s\S]*?\}, 3 \* 60 \* 60 \* 1000\)/);
   assert.match(social, /activeView === "explore"/);
 });
 
