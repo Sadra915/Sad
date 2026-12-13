@@ -85,7 +85,9 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json(405, { error: "Method not allowed" });
 
+  let stage = "request";
   try {
+    stage = "authentication";
     const authorization = req.headers.get("Authorization");
     if (!authorization?.startsWith("Bearer ")) {
       return json(401, { error: "ورود مدیر لازم است." });
@@ -135,7 +137,7 @@ Deno.serve(async (req: Request) => {
     if ((targetUserId !== null && !validUuid(targetUserId)) ||
         (targetId !== null && !validUuid(targetId)) ||
         (targetUserId === null && !["hide_content", "remove_content", "resolve_report", "verify_weather_post", "unverify_weather_post", "verify_weather_observation", "unverify_weather_observation", "reject_weather_observation"].includes(action)) ||
-        targetUserId === callerData.user.id ||
+        (targetUserId === callerData.user.id && !["grant_badge", "revoke_badge"].includes(action)) ||
         reason.length < 5 || reason.length > 1000) {
       return json(400, { error: "اطلاعات اقدام مدیریتی معتبر نیست." });
     }
@@ -146,7 +148,11 @@ Deno.serve(async (req: Request) => {
     const isModerator = ["owner", "admin", "moderator"].includes(role);
     const isAdsManager = ["owner", "admin", "ads_manager"].includes(role);
 
-    if (targetUserId) {
+    if (targetUserId === callerData.user.id && !isOwner) {
+      return json(403, { error: "فقط مالک اصلی می‌تواند برای حساب خودش نشان ثبت کند." });
+    }
+
+    if (targetUserId && targetUserId !== callerData.user.id) {
       const { data: targetStaff, error: targetStaffError } = await admin
         .from("admin_users")
         .select("role")
@@ -362,16 +368,19 @@ Deno.serve(async (req: Request) => {
       if (!badgeId || badgeId.length > 80) {
         return json(400, { error: "شناسهٔ نشان معتبر نیست." });
       }
+      stage = "badge_lookup";
       if (action === "grant_badge") {
         const { data: badge, error: badgeError } = await admin.from("badges")
           .select("id,active").eq("id", badgeId).maybeSingle();
         if (badgeError) throw badgeError;
         if (!badge || !badge.active) return json(400, { error: "نشان انتخاب‌شده وجود ندارد یا غیرفعال است." });
+        stage = "badge_upsert";
         const { error } = await admin.from("user_badges").upsert({
           user_id: targetUserId, badge_id: badgeId, awarded_by: callerData.user.id,
         }, { onConflict: "user_id,badge_id" });
         if (error) throw error;
       } else {
+        stage = "badge_revoke";
         const { error } = await admin.from("user_badges").delete()
           .eq("user_id", targetUserId).eq("badge_id", badgeId);
         if (error) throw error;
@@ -381,6 +390,7 @@ Deno.serve(async (req: Request) => {
       actionMetadata = { warning: true };
     }
 
+    stage = "audit_insert";
     const { error: auditError } = await admin.from("moderation_actions").insert({
       actor_id: callerData.user.id,
       target_user_id: targetUserId,
@@ -400,7 +410,13 @@ Deno.serve(async (req: Request) => {
       target_id: targetId,
     });
   } catch (error) {
-    console.error("admin-user-action failure", error);
-    return json(400, { error: "اقدام مدیریتی انجام نشد. دسترسی و اطلاعات را بررسی کنید." });
+    const err = error as { message?: string; code?: string; details?: string };
+    console.error("admin-user-action failure", { stage, code: err?.code, message: err?.message, details: err?.details });
+    return json(400, {
+      error: "اقدام مدیریتی انجام نشد.",
+      stage,
+      code: err?.code ?? null,
+      detail: err?.message ?? "خطای نامشخص پایگاه داده",
+    });
   }
 });
