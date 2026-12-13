@@ -42,8 +42,8 @@ test("admin only offers supported placement and renews expired campaigns", () =>
 });
 
 test("admin and feed assets use the new cache versions", () => {
-  assert.ok(html.includes("admin-app.js?v=20261213g"));
-  assert.ok(sw.includes("owj-v39-ads-growth-onboarding"));
+  assert.ok(html.includes("admin-app.js?v=20261213h"));
+  assert.ok(sw.includes("owj-v40-social-premium-studio"));
 });
 
 test("JPEG stories use the media policy contract instead of a nonexistent allowed flag", () => {
@@ -138,4 +138,15 @@ test("new visitor CTA opens signup mode directly", () => {
   assert.ok(homeJs.includes('community.html?signup=1'));
   assert.ok(social.includes('query.get("signup") === "1"'));
   assert.ok(social.includes('track("signup_completed"'));
+});
+
+
+test("weather post verification sends no prompt and confirms the persisted status", () => {
+  const verifier = admin.slice(admin.indexOf("async function verifyWeatherPost("), admin.indexOf("async function loadModerationHistory("));
+  assert.ok(verifier.includes('action: "verify_weather_post"'));
+  assert.ok(verifier.includes('select("id,author_id,weather_verified,weather_verified_by")'));
+  assert.ok(verifier.includes("verifiedPost.weather_verified !== true"));
+  assert.ok(!verifier.includes("prompt("));
+  assert.ok(edge.includes("post.author_id !== targetUserId"));
+  assert.ok(edge.includes('["verify_weather_post", "unverify_weather_post"].includes(action)'));
 });

@@ -150,6 +150,9 @@ Deno.serve(async (req: Request) => {
     if (targetUserId === callerData.user.id && !isOwner) {
       return json(403, { error: "فقط مالک اصلی می‌تواند برای حساب خودش نشان ثبت کند." });
     }
+    if (targetUserId === callerData.user.id && ["verify_weather_post", "unverify_weather_post"].includes(action)) {
+      return json(403, { error: "برای حفظ استقلال بررسی، مالک نمی‌تواند گزارش هواشناسی خودش را تأیید یا لغو کند." });
+    }
 
     if (targetUserId && targetUserId !== callerData.user.id) {
       const { data: targetStaff, error: targetStaffError } = await admin
@@ -160,7 +163,7 @@ Deno.serve(async (req: Request) => {
       if (targetStaffError) return json(500, { error: "بررسی سطح دسترسی کاربر مقصد انجام نشد." });
       const targetRole = targetStaff?.role ?? null;
       if (
-        targetRole === "owner" ||
+        (targetRole === "owner" && !(isOwner && ["verify_weather_post", "unverify_weather_post"].includes(action))) ||
         (targetRole === "admin" && !isOwner) ||
         (["moderator", "support", "ads_manager"].includes(targetRole) && !isAdmin)
       ) {
@@ -222,6 +225,7 @@ Deno.serve(async (req: Request) => {
         .eq("id", targetId)
         .maybeSingle();
       if (postError || !post) return json(404, { error: "گزارش موردنظر پیدا نشد." });
+      if (post.author_id !== targetUserId) return json(400, { error: "شناسهٔ صاحب پست با گزارش انتخاب‌شده مطابقت ندارد." });
       if (!["rain", "dust", "snow", "storm"].includes(post.kind)) {
         return json(400, { error: "فقط گزارش‌های هواشناسی می‌توانند نشان اعتبار بگیرند." });
       }

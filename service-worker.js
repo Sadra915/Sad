@@ -1,4 +1,4 @@
-const CACHE_VERSION = "owj-v39-ads-growth-onboarding";
+const CACHE_VERSION = "owj-v40-social-premium-studio";
 const SHELL_CACHE = CACHE_VERSION + "-shell";
 const DATA_CACHE = CACHE_VERSION + "-weather";
 const SHELL_FILES = [

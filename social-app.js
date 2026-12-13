@@ -25,6 +25,7 @@ const PAGE_SIZE = 12;
 let toastTimer = null;
 let pendingFile = null;
 const signedUrlCache = new Map();
+let notificationCache = [];
 
 const PROVINCE_CITY_NAMES = ["بیرجند","آرین‌شهر","اسدیه","آیسک","بشرویه","دیهوک","ارسک","اسفدن","عشق‌آباد","اسلامیه","فردوس","گزیک","قاین","حاجی‌آباد","خوسف","خضری دشت‌بیاض","مود","نهبندان","نیمبلوک","قهستان","سرایان","سربیشه","سه‌قلعه","شوسف","طبس","طبس مسینا","زیرکوه","زهان"];
 let selectedCommunityCity = "all";
@@ -159,6 +160,48 @@ function wireModal() {
   });
 }
 
+async function loadStyleStudio() {
+  const panel = $("#studioPreview");
+  const selectedPanel = $("#studioSelectedItems");
+  if (!panel) return;
+  if (!currentUser || !backendReady()) {
+    panel.innerHTML = '<div class="inline-empty">برای ساخت هویت اختصاصی وارد حساب شو.</div>';
+    if (selectedPanel) selectedPanel.innerHTML = "";
+    return;
+  }
+  await loadMyProfile();
+  if (!profile) {
+    panel.innerHTML = '<div class="inline-empty">پروفایل برای پیش‌نمایش در دسترس نیست.</div>';
+    return;
+  }
+  const avatar = await avatarMarkup(profile, "studio-avatar");
+  const cover = profile.profile_cover_path ? await signedUrl(profile.profile_cover_path) : "";
+  const theme = profile.profile_theme_slug ? "post-theme-" + esc(profile.profile_theme_slug) : "post-theme-default";
+  const chatTheme = profile.chat_theme_slug ? "theme-" + esc(profile.chat_theme_slug) : "";
+  const messageEffect = profile.message_effect_slug ? "effect-" + esc(profile.message_effect_slug) : "";
+  const selectedSlugs = [
+    profile.avatar_preset_slug, profile.avatar_frame_slug, profile.profile_theme_slug,
+    profile.chat_theme_slug, profile.message_effect_slug, profile.sticker_pack_slug,
+  ].filter(Boolean);
+  const { data: selectedItems } = selectedSlugs.length
+    ? await supabase.from("cosmetic_catalog").select("slug,name,cosmetic_type").in("slug", selectedSlugs)
+    : { data: [] };
+  panel.innerHTML = `
+    <div class="studio-preview-cover ${theme}" ${cover ? `style="background-image:url(&quot;${esc(safeUrl(cover))}&quot;)"` : ""}></div>
+    <div class="studio-preview-identity">${avatar}<div><b>${esc(profile.display_name || "کاربر اوج")} ${ticksMarkup(profile)}</b><small>@${esc(profile.username || "owj_user")}</small></div><span class="studio-premium-spark">✦</span></div>
+    <p class="studio-preview-bio">${esc(profile.bio || "هر روز، یک روایت تازه از آسمان شهر.")}</p>
+    <div class="studio-preview-panels">
+      <article class="studio-preview-card ${theme}"><div class="studio-preview-label">پیش‌نمایش حباب پست</div><span class="post-kind">🌦️ گزارش محلی</span><h3>امروز آسمان شهر</h3><p>یک قاب تازه برای روایت روزهای آفتابی و بارانی.</p><div class="studio-preview-reaction">❤️ ۱۲ · 🌈 ۴ · 🫶 ۲</div></article>
+      <article class="studio-preview-card studio-story-preview"><div class="studio-preview-label">حلقهٔ استوری</div><span class="story-ring studio-story-ring"><span>${avatar}</span></span><b>لحظه‌های من</b><small>قاب اختصاصی ۲۴ ساعته</small></article>
+      <article class="studio-preview-card studio-chat-preview"><div class="studio-preview-label">حباب گفت‌وگو</div><div class="chat-bubble ${chatTheme} ${messageEffect}">سلام به دوستان اوج! ☀️</div><small>با بستهٔ استیکر خودت کاملش کن.</small></article>
+    </div>`;
+  if (selectedPanel) selectedPanel.innerHTML = (selectedItems ?? []).map(item => `<span class="studio-selected-chip">${esc(item.name)}</span>`).join("") || '<span class="studio-selected-chip">هنوز ظاهری انتخاب نکرده‌ای</span>';
+  $("#studioOpenShop")?.addEventListener("click", () => switchView("premium"));
+  $("#studioShopCta")?.addEventListener("click", () => switchView("premium"));
+  $("#studioEditProfile")?.addEventListener("click", openEditProfile);
+  $("#studioRefresh")?.addEventListener("click", loadStyleStudio);
+}
+
 function switchView(view) {
   if (view !== activeView) viewScrollPositions.set(activeView, window.scrollY);
   activeView = view;
@@ -169,6 +212,8 @@ function switchView(view) {
   if (view === "saved") loadSaved();
   if (view === "profile") loadProfileView();
   if (view === "premium") loadCosmetics();
+  if (view === "studio") loadStyleStudio();
+  if (view === "notifications") loadNotifications();
   if (view === "league") loadLeague();
   if (view === "explore") loadExplore();
   const savedPosition = viewScrollPositions.get(view) ?? 0;
@@ -313,6 +358,8 @@ function wireNavigation() {
   }
   $("#authButton").addEventListener("click", openAuthModal);
   $("#profileButton").addEventListener("click", () => switchView("profile"));
+  $("#markNotificationsRead")?.addEventListener("click", markAllNotificationsRead);
+  $("#markNotificationsRead")?.addEventListener("click", markAllNotificationsRead);
   $("#openComposer").addEventListener("click", openComposer);
   $("#composerTrigger").addEventListener("click", openComposer);
   $("#mobileCreate").addEventListener("click", openComposer);
@@ -517,7 +564,7 @@ async function afterLogin() {
 }
 async function loadMyProfile() {
   if (!currentUser) return null;
-  const { data, error } = await supabase.from("profiles").select("id,username,display_name,bio,avatar_path,blue_tick,premium_tick,admin_tick,active_user,reputation,created_at,updated_at,profile_cover_path,avatar_preset_slug,avatar_frame_slug,profile_theme_slug,chat_theme_slug,message_effect_slug,is_private,premium_expires_at").eq("id", currentUser.id).maybeSingle();
+  const { data, error } = await supabase.from("profiles").select("id,username,display_name,bio,avatar_path,blue_tick,premium_tick,admin_tick,active_user,reputation,created_at,updated_at,profile_cover_path,avatar_preset_slug,avatar_frame_slug,profile_theme_slug,chat_theme_slug,message_effect_slug,sticker_pack_slug,is_private,premium_expires_at").eq("id", currentUser.id).maybeSingle();
   if (error) {
     console.error(error);
     profile = null;
@@ -787,7 +834,7 @@ async function loadProfiles(userIds) {
   const ids = [...new Set(userIds.filter(Boolean))];
   if (!ids.length) return new Map();
   const { data, error } = await supabase.from("profiles")
-    .select("id,username,display_name,bio,avatar_path,blue_tick,premium_tick,premium_expires_at,admin_tick,active_user,reputation,avatar_frame_slug")
+    .select("id,username,display_name,bio,avatar_path,blue_tick,premium_tick,premium_expires_at,admin_tick,active_user,reputation,avatar_preset_slug,avatar_frame_slug,profile_theme_slug,chat_theme_slug,message_effect_slug,sticker_pack_slug")
     .in("id", ids);
   if (error) {
     console.warn("Profile lookup:", error.message);
@@ -807,7 +854,7 @@ async function avatarMarkup(user, sizeClass = "") {
   const url = user?.avatar_path ? await signedUrl(user.avatar_path) : "";
   const frame = user?.avatar_frame_slug ? esc(user.avatar_frame_slug) : "";
   const preset = user?.avatar_preset_slug ? esc(user.avatar_preset_slug) : "";
-  return `<span class="avatar ${sizeClass} ${frame ? "frame-" + frame : ""} ${preset ? "preset-" + preset : ""}">${url ? `<img src="${esc(safeUrl(url))}" alt="">` : esc(initials(user?.display_name))}</span>`;
+  return `<span class="avatar ${sizeClass} ${frame ? "frame-" + frame + " avatar-frame-" + frame : ""} ${preset ? "preset-" + preset + " avatar-preset-" + preset : ""}">${url ? `<img src="${esc(safeUrl(url))}" alt="">` : esc(initials(user?.display_name))}</span>`;
 }
 
 async function loadFeedPage(append = false, overrideKind = null, containerId = "feedList") {
@@ -874,11 +921,12 @@ async function loadFeedPage(append = false, overrideKind = null, containerId = "
     else feedOffset = 0;
   }
   const postIds = posts.map(post => post.id);
-  const [likesResult, commentsResult, myLikesResult, pollResult] = await Promise.all([
+  const [likesResult, commentsResult, myLikesResult, pollResult, reactionsResult] = await Promise.all([
     supabase.from("post_likes").select("post_id,user_id").in("post_id", postIds),
     supabase.from("comments").select("id,post_id,author_id,body,created_at,edited_at").in("post_id", postIds).eq("status", "approved").is("deleted_at", null).order("created_at", { ascending: false }).limit(PAGE_SIZE * 6),
     currentUser ? supabase.from("post_likes").select("post_id").eq("user_id", currentUser.id).in("post_id", postIds) : Promise.resolve({ data: [], error: null }),
     supabase.from("post_polls").select("id,post_id,question,allow_multiple,ends_at").in("post_id", postIds),
+    supabase.from("post_reactions").select("post_id,user_id,reaction").in("post_id", postIds),
   ]);
   const pollRows = pollResult.data ?? [];
   const pollIds = pollRows.map(poll => poll.id);
@@ -898,6 +946,12 @@ async function loadFeedPage(append = false, overrideKind = null, containerId = "
     commentsByPost.set(comment.post_id, list);
   }
   const myLikes = new Set((myLikesResult.data ?? []).map(item => item.post_id));
+  const reactionsByPost = new Map();
+  for (const reaction of reactionsResult.data ?? []) {
+    const list = reactionsByPost.get(reaction.post_id) ?? [];
+    list.push(reaction);
+    reactionsByPost.set(reaction.post_id, list);
+  }
   const pollCounts = new Map();
   for (const vote of pollVotesResult.data ?? []) {
     pollCounts.set(vote.option_id, (pollCounts.get(vote.option_id) ?? 0) + 1);
@@ -929,6 +983,7 @@ async function loadFeedPage(append = false, overrideKind = null, containerId = "
     followedIds.has(post.author_id),
     currentUser?.id === post.author_id,
     pollsByPost.get(post.id) ?? null,
+    reactionsByPost.get(post.id) ?? [],
   )));
   if (append) container.insertAdjacentHTML("beforeend", html.join(""));
   else container.innerHTML = html.join("");
@@ -977,19 +1032,26 @@ function renderPoll(poll) {
       <small class="poll-total">${total.toLocaleString("fa-IR")} رأی</small>
     </section>`;
 }
-async function renderPost(post, author, likes, liked, comments, commentProfiles = new Map(), isFollowing = false, isOwnPost = false, poll = null) {
+async function renderPost(post, author, likes, liked, comments, commentProfiles = new Map(), isFollowing = false, isOwnPost = false, poll = null, reactions = []) {
   const mediaUrl = post.media_path ? await signedUrl(post.media_path) : "";
   const avatar = await avatarMarkup(author);
   const media = mediaUrl ? (post.media_type === "video"
     ? `<video class="post-video" src="${esc(safeUrl(mediaUrl))}" controls playsinline preload="metadata"></video>`
     : `<img class="post-media" src="${esc(safeUrl(mediaUrl))}" alt="${esc(post.title)}" loading="lazy" decoding="async">`) : "";
   const pollHtml = poll ? renderPoll(poll) : "";
+  const reactionNames = { like: "❤️", love: "😍", laugh: "😂", wow: "😮", sad: "😢", support: "🫶" };
+  const reactionSummary = Object.entries(reactionNames).map(([code, emoji]) => {
+    const count = reactions.filter(item => item.reaction === code).length;
+    const mine = reactions.some(item => item.reaction === code && item.user_id === currentUser?.id);
+    return `<button class="reaction-chip ${mine ? "selected" : ""}" data-post-reaction="${code}" data-post-id="${esc(post.id)}" aria-pressed="${mine}" title="${code}">${emoji}<small>${count.toLocaleString("fa-IR")}</small></button>`;
+  }).join("");
+  const postTheme = author?.profile_theme_slug ? "post-theme-" + esc(author.profile_theme_slug) : "post-theme-default";
   const commentsHtml = comments.map(comment => {
     const commentAuthor = commentProfiles.get(comment.author_id);
     return `<div class="comment-line"><b>${esc(commentAuthor?.display_name || "کاربر اوج")} ${ticksMarkup(commentAuthor)}</b>${esc(comment.body)}<small class="comment-meta">${dateMetaMarkup(comment.created_at, comment.edited_at)}</small> <button class="post-report" data-report-type="comment" data-report-id="${esc(comment.id)}" data-reported-user-id="${esc(comment.author_id)}">گزارش</button></div>`;
   }).join("");
   return `
-    <article class="post-card" data-post-id="${esc(post.id)}" data-author-id="${esc(post.author_id)}">
+    <article class="post-card ${postTheme} ${isPremiumAccount(author) ? "premium-author-card" : ""}" data-post-id="${esc(post.id)}" data-author-id="${esc(post.author_id)}">
       <header class="post-author">
         ${avatar}
         <div class="post-author-meta"><b>${esc(author?.display_name || author?.username || "کاربر اوج")} ${ticksMarkup(author)}</b><small>@${esc(author?.username || "owj_user")} · ${dateMetaMarkup(post.published_at || post.created_at, post.edited_at)}</small></div>
@@ -1002,6 +1064,7 @@ async function renderPost(post, author, likes, liked, comments, commentProfiles 
       ${media}
       ${(post.city || post.location_label) ? `<div class="post-location">⌖ ${esc(post.city || "خراسان جنوبی")}${post.location_label ? ` · ${esc(post.location_label)}` : ""}</div>` : ""}
       ${pollHtml}
+      <div class="post-reactions" aria-label="واکنش‌ها">${reactionSummary}</div>
       <div class="post-stats"><span>${likes.toLocaleString("fa-IR")} پسند</span><span>${comments.length.toLocaleString("fa-IR")} دیدگاه قابل نمایش</span></div>
       <div class="post-actions">
         <button class="like-post ${liked ? "liked" : ""}" data-post-id="${esc(post.id)}">${liked ? "♥" : "♡"} <span>پسندیدن</span></button>
@@ -1023,6 +1086,11 @@ function wirePostActions(container = document) {
     if (button.dataset.bound) return;
     button.dataset.bound = "1";
     button.addEventListener("click", () => toggleLike(button.dataset.postId, button));
+  });
+  $$(".reaction-chip[data-post-reaction]", container).forEach(button => {
+    if (button.dataset.reactionBound) return;
+    button.dataset.reactionBound = "1";
+    button.addEventListener("click", () => togglePostReaction(button.dataset.postId, button.dataset.postReaction, button));
   });
   $$(".comment-form", container).forEach(form => {
     if (form.dataset.bound) return;
@@ -1077,6 +1145,20 @@ async function toggleFollow(userId, button) {
   toast(following ? "دنبال‌کردن لغو شد." : "اکنون این گزارشگر را دنبال می‌کنی.");
 }
 
+async function togglePostReaction(postId, reaction, button) {
+  if (!requireAuth() || !requireBackend()) return;
+  if (!["like","love","laugh","wow","sad","support"].includes(reaction)) return;
+  button.disabled = true;
+  const { data: current, error: lookupError } = await supabase.from("post_reactions")
+    .select("reaction").eq("post_id", postId).eq("user_id", currentUser.id).maybeSingle();
+  if (lookupError) { button.disabled = false; return toast(lookupError.message, true); }
+  const result = current?.reaction === reaction
+    ? await supabase.from("post_reactions").delete().eq("post_id", postId).eq("user_id", currentUser.id)
+    : await supabase.from("post_reactions").upsert(
+        { post_id: postId, user_id: currentUser.id, reaction }, { onConflict: "user_id,post_id" });
+  if (result.error) { button.disabled = false; return toast(result.error.message, true); }
+  if (activeView === "explore") await loadExplore(); else await loadFeed(false);
+}
 async function toggleLike(postId, button) {
   if (!requireAuth() || !requireBackend()) return;
   button.disabled = true;
@@ -1173,10 +1255,17 @@ async function loadStories() {
     return;
   }
   const profiles = await loadProfiles((data ?? []).map(story => story.author_id));
+  const storyIds = (data ?? []).map(story => story.id);
+  const storyReactionResult = currentUser && storyIds.length
+    ? await supabase.from("story_reactions").select("story_id,user_id,reaction").in("story_id", storyIds)
+    : { data: [], error: null };
+  const storyReactions = storyReactionResult.data ?? [];
   const items = await Promise.all((data ?? []).map(async story => {
     const author = profiles.get(story.author_id);
     const media = await signedUrl(story.media_path);
-    return `<button class="story-item" data-story-id="${esc(story.id)}" data-story-author="${esc(story.author_id)}" data-story-type="${esc(story.media_type)}" data-story-url="${esc(media)}" data-story-caption="${esc(story.caption || "")}" data-story-created="${esc(story.created_at)}">
+    const storyTheme = author?.profile_theme_slug ? "story-theme-" + esc(author.profile_theme_slug) : "";
+    const storyFrame = author?.avatar_frame_slug ? "story-frame-" + esc(author.avatar_frame_slug) : "";
+    return `<button class="story-item ${storyTheme} ${storyFrame}" data-story-id="${esc(story.id)}" data-story-author="${esc(story.author_id)}" data-story-type="${esc(story.media_type)}" data-story-url="${esc(media)}" data-story-caption="${esc(story.caption || "")}" data-story-created="${esc(story.created_at)}">
       <span class="story-ring"><span>${media ? `<img src="${esc(safeUrl(media))}" alt="">` : esc(initials(author?.display_name))}</span></span>
       <span>${esc(author?.display_name || "کاربر اوج")}</span>
     </button>`;
@@ -1190,7 +1279,9 @@ async function loadStories() {
     const mediaHtml = button.dataset.storyType === "video"
       ? `<video class="preview-file" src="${esc(safeUrl(url))}" controls autoplay playsinline></video>`
       : `<img class="preview-file" src="${esc(safeUrl(url))}" alt="">`;
-    openModal("استوری اوج", `${mediaHtml}<p class="modal-hint">${esc(caption)}</p><small class="chat-time">${dateMetaMarkup(button.dataset.storyCreated)}</small>`);
+    const existing = storyReactions.filter(item => item.story_id === storyId);
+    openModal("استوری اوج", `${mediaHtml}<p class="modal-hint">${esc(caption)}</p><small class="chat-time">${dateMetaMarkup(button.dataset.storyCreated)}</small><div class="story-reaction-bar" id="storyReactionBar">${renderStoryReactionButtons(storyId, existing)}</div>`);
+    wireStoryReactionButtons(storyId);
     if (currentUser && button.dataset.storyAuthor !== currentUser.id) {
       const { error } = await supabase.from("story_views").insert({ story_id: storyId, viewer_id: currentUser.id });
       if (error && error.code !== "23505") console.debug("Story view was not stored:", error.message);
@@ -1198,6 +1289,34 @@ async function loadStories() {
   }));
 }
 
+function renderStoryReactionButtons(storyId,reactions=[]){
+ const labels={like:"❤️",love:"😍",laugh:"😂",wow:"😮",sad:"😢",support:"🫶"};
+ return Object.entries(labels).map(([code,emoji])=>{
+  const count=reactions.filter(x=>x.reaction===code).length;
+  const mine=reactions.some(x=>x.reaction===code&&x.user_id===currentUser?.id);
+  return `<button class="story-reaction-chip ${mine?"selected":""}" data-story-reaction="${code}" aria-pressed="${mine}">${emoji}<small>${count.toLocaleString("fa-IR")}</small></button>`;
+ }).join("");
+}
+function wireStoryReactionButtons(storyId){
+ $$("#storyReactionBar [data-story-reaction]").forEach(button=>{
+  if(button.dataset.bound)return;
+  button.dataset.bound="1";
+  button.addEventListener("click",()=>toggleStoryReaction(storyId,button.dataset.storyReaction,button));
+ });
+}
+async function toggleStoryReaction(storyId,reaction,button){
+ if(!requireAuth()||!requireBackend())return;
+ button.disabled=true;
+ const {data:existing,error:lookupError}=await supabase.from("story_reactions").select("reaction").eq("story_id",storyId).eq("user_id",currentUser.id).maybeSingle();
+ if(lookupError){button.disabled=false;return toast(lookupError.message,true);}
+ const result=existing?.reaction===reaction
+  ? await supabase.from("story_reactions").delete().eq("story_id",storyId).eq("user_id",currentUser.id)
+  : await supabase.from("story_reactions").upsert({story_id:storyId,user_id:currentUser.id,reaction},{onConflict:"user_id,story_id"});
+ if(result.error){button.disabled=false;return toast(result.error.message,true);}
+ const {data}=await supabase.from("story_reactions").select("story_id,user_id,reaction").eq("story_id",storyId);
+ $("#storyReactionBar").innerHTML=renderStoryReactionButtons(storyId,data??[]);
+ wireStoryReactionButtons(storyId);
+}
 async function loadRooms() {
   if (!backendReady()) {
     $("#roomsList").innerHTML = '<div class="inline-empty">اتاق‌ها پس از اتصال دیتابیس نمایش داده می‌شوند.</div>';
@@ -1632,8 +1751,9 @@ async function loadProfileView() {
   ]);
   const avatar = await avatarMarkup(profile);
   const themeClass = profile.profile_theme_slug ? "theme-" + esc(profile.profile_theme_slug) : "";
+  const coverUrl = profile.profile_cover_path ? await signedUrl(profile.profile_cover_path) : "";
   $("#profilePanel").innerHTML = `
-    <div class="profile-cover ${themeClass}"></div>
+    <div class="profile-cover ${themeClass}" ${coverUrl ? `style="background-image:url(&quot;${esc(safeUrl(coverUrl))}&quot;);background-size:cover;background-position:center"` : ""}></div>
     <div class="profile-head">${avatar}<div class="profile-meta"><h2>${esc(profile.display_name)} ${ticksMarkup(profile)}</h2><p>@${esc(profile.username || "بدون‌نام‌کاربری")}</p></div></div>
     <p class="profile-bio">${esc(profile.bio || "هنوز توضیحی برای پروفایل ثبت نشده است.")}</p>
     <div class="profile-stats">
@@ -1646,11 +1766,13 @@ async function loadProfileView() {
       <button class="secondary-button" id="profileBlueRequest">درخواست تیک آبی</button>
       <button class="secondary-button" id="profilePremiumRequest">درخواست پرمیوم</button>
       <button class="secondary-button" id="profileActiveRequest">درخواست کاربر فعال</button>
+      <button class="secondary-button" id="profileStudio">✨ استودیو ظاهر</button>
       <button class="text-button" id="profileLogout">خروج از حساب</button>
     </div>`;
   $("#profileBlueRequest").addEventListener("click", () => openAccountRequest("blue_tick"));
   $("#profilePremiumRequest").addEventListener("click", () => openAccountRequest("premium"));
   $("#profileActiveRequest").addEventListener("click", () => openAccountRequest("active_user"));
+  $("#profileStudio").addEventListener("click", () => switchView("studio"));
   $("#profileLogout").addEventListener("click", logout);
   const { data: myPosts } = await supabase.from("posts").select("*").eq("author_id", currentUser.id).order("created_at", { ascending: false }).limit(10);
   $("#myPosts").innerHTML = (myPosts ?? []).map(post => `
@@ -1934,15 +2056,17 @@ function cosmeticIcon(type) {
 async function equipCosmetic(id, catalog) {
   const item = catalog.find(entry => entry.id === id);
   if (!item || !requireAuth()) return;
-  if (!["avatar", "avatar_frame", "profile_theme", "chat_theme", "message_effect"].includes(item.cosmetic_type)) {
-    return toast("این بسته هنوز انتخاب مستقیم ندارد.");
+  if (!["avatar", "avatar_frame", "profile_theme", "chat_theme", "message_effect", "sticker_pack"].includes(item.cosmetic_type)) {
+    return toast("این ظاهر در این نسخه قابل تجهیز نیست.");
   }
   const { error } = await supabase.rpc("equip_profile_cosmetic", {
     p_cosmetic_id: id,
   });
   if (error) return toast(error.message, true);
   await loadMyProfile();
-  toast("ظاهر انتخاب‌شده ذخیره شد.");
+  if (activeView === "studio") await loadStyleStudio();
+  if (activeView === "profile") await loadProfileView();
+  toast(item.cosmetic_type === "sticker_pack" ? "بستهٔ استیکر فعال شد؛ در اتاق گفتگو از دکمهٔ استیکر استفاده کن." : "ظاهر انتخاب‌شده ذخیره شد.");
 }
 
 async function maybeRenderAd(postCount) {
@@ -1985,20 +2109,48 @@ async function recordAdEvent(campaignId, eventType, placement) {
   }
 }
 
-async function loadNotifications() {
-  if (!currentUser || !backendReady()) return;
-  const { data, error } = await supabase.from("notifications")
-    .select("id,event_type,title,body,created_at")
-    .eq("recipient_id", currentUser.id).is("read_at", null)
-    .order("created_at", { ascending: false }).limit(8);
-  if (error || !data?.length) return;
-  const badge = document.createElement("span");
-  badge.className = "notification-dot";
-  badge.title = data.length + " اعلان خوانده‌نشده";
-  $("#profileButton").append(badge);
+async function loadNotifications(){
+ const panel=$("#notificationsList"),button=$("#notificationsButton"),badge=$("#notificationBadge");
+ if(!currentUser||!backendReady()){
+  notificationCache=[];
+  if(badge){badge.textContent="";badge.hidden=true;}
+  if(panel)panel.innerHTML='<div class="inline-empty">برای دیدن اعلان‌ها وارد حساب شو.</div>';
+  return;
+ }
+ const {data,error}=await supabase.from("notifications").select("id,event_type,entity_type,entity_id,title,body,created_at,read_at").eq("recipient_id",currentUser.id).order("created_at",{ascending:false}).limit(40);
+ if(error){if(panel)panel.innerHTML='<div class="inline-empty">دریافت اعلان‌ها ناموفق بود. دوباره تلاش کن.</div>';return;}
+ notificationCache=data??[];
+ const unread=notificationCache.filter(item=>!item.read_at).length;
+ if(badge){badge.textContent=unread?(unread>9?"۹+":String(unread)):"";badge.hidden=!unread;}
+ if(button)button.setAttribute("aria-label",unread?unread+" اعلان خوانده‌نشده":"اعلان‌ها");
+ if(!panel)return;
+ panel.innerHTML=notificationCache.map(item=>{
+  const icon=item.event_type==="follow"?"👋":item.entity_type==="story"?"✨":item.event_type==="comment"||item.event_type==="reply"?"💬":item.event_type==="badge_awarded"?"🏅":item.event_type==="request_update"?"📩":item.event_type==="like"?"💗":"🔔";
+  return `<article class="notification-card ${item.read_at?"is-read":"is-unread"}"><span class="notification-icon">${icon}</span><div class="notification-copy"><b>${esc(item.title||"اعلان جدید")}</b><p>${esc(item.body||"")}</p><small>${dateMetaMarkup(item.created_at)}</small></div><button class="notification-read" data-notification-read="${esc(item.id)}" ${item.read_at?"disabled":""}>${item.read_at?"خوانده‌شده":"خواندم"}</button></article>`;
+ }).join("")||'<div class="inline-empty">فعلاً اعلانی نداری؛ اتفاق‌های مهم اینجا جمع می‌شوند. 🌤️</div>';
+ $$("[data-notification-read]",panel).forEach(btn=>btn.addEventListener("click",()=>markNotificationRead(btn.dataset.notificationRead,btn)));
 }
+async function markNotificationRead(id,button){
+ if(!currentUser||!backendReady())return;
+ if(button)button.disabled=true;
+ const {error}=await supabase.from("notifications").update({read_at:new Date().toISOString()}).eq("id",id).eq("recipient_id",currentUser.id).is("read_at",null);
+ if(error){if(button)button.disabled=false;return toast(error.message,true);}
+ await loadNotifications();
+}
+async function markAllNotificationsRead(){
+ if(!currentUser||!backendReady())return;
+ const button=$("#markNotificationsRead");
+ if(button){button.disabled=true;button.textContent="در حال ثبت…";}
+ const {error}=await supabase.from("notifications").update({read_at:new Date().toISOString()}).eq("recipient_id",currentUser.id).is("read_at",null);
+ if(button){button.disabled=false;button.textContent="خواندن همه";}
+ if(error)return toast(error.message,true);
+ toast("همهٔ اعلان‌ها خوانده‌شده علامت خوردند.");
+ await loadNotifications();
+}
+
 function wireChatForm() {
   $("#chatForm").addEventListener("submit", sendChat);
+  $("#stickerPickerButton")?.addEventListener("click", openStickerPicker);
   $("#directMessageForm").addEventListener("submit", sendDirectMessage);
   $("#directMessageFile").addEventListener("change", () => {
     const file = $("#directMessageFile").files?.[0];
@@ -2091,7 +2243,7 @@ async function init() {
       updateAuthHeader();
       if (currentUser) {
         applyUploadAccepts();
-        await Promise.all([loadFeed(), loadStories(), loadRooms()]);
+        await Promise.all([loadFeed(), loadStories(), loadRooms(), loadNotifications()]);
       } else {
         profile = null;
         signedUrlCache.clear();
@@ -2116,7 +2268,7 @@ async function init() {
   }
   const query = new URLSearchParams(location.search);
   const requestedView = query.get("view");
-  if (["feed","explore","weather","rooms","saved","profile","premium","league"].includes(requestedView)) {
+  if (["feed","explore","weather","rooms","saved","profile","premium","league","studio","notifications"].includes(requestedView)) {
     switchView(requestedView);
   }
   if (query.get("signup") === "1") {
