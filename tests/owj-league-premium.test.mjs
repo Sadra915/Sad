@@ -44,5 +44,5 @@ test("league and premium screens are connected to real data", () => {
   assert.match(social, /async function loadLeague\(\)/);
   assert.match(social, /league_weekly_scores/);
   assert.match(styles, /\.league-row/);
-  assert.match(sw, /owj-v29-league-premium-dark-ban/);
+  assert.match(sw, /owj-v31-stories-weather-profile-fix/);
 });

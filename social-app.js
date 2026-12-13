@@ -721,46 +721,57 @@ async function openStoryComposer() {
   if (!requireAuth() || !requireBackend()) return;
   openModal("افزودن استوری ۲۴ ساعته", `
     <form class="modal-form" id="storyForm">
-      <label class="file-picker">＋ انتخاب عکس یا ویدئو<input name="media" type="file" accept="${mediaAcceptForAccount()}" required hidden></label>
+      <label class="file-picker story-file-picker" for="storyMediaInput">＋ انتخاب عکس یا ویدئو</label>
+      <input id="storyMediaInput" name="media" type="file" accept="${mediaAcceptForAccount()}" required style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none">
+      <div id="storyMediaPreview" class="story-media-preview" aria-live="polite">هنوز فایلی انتخاب نشده است.</div>
       <label>توضیح کوتاه<input name="caption" maxlength="300" placeholder="یک جمله دربارهٔ وضعیت آسمان"></label>
       <div data-form-error class="form-error"></div>
-      <button class="modal-submit">انتشار استوری</button>
-      <small class="modal-hint">استوری بعد از ۲۴ ساعت از فید ناپدید می‌شود.</small>
+      <button class="modal-submit" type="submit" disabled>انتشار استوری</button>
+      <small class="modal-hint">استوری بعد از ۲۴ ساعت ناپدید می‌شود. ویدئو برای حساب پرمیوم فعال است.</small>
     </form>`);
-  $("#storyForm").addEventListener("submit", async event => {
+  const form = $("#storyForm"), fileInput = $("#storyMediaInput", form);
+  const preview = $("#storyMediaPreview", form), submit = $('button[type="submit"]', form);
+  fileInput.addEventListener("change", () => {
+    const file = fileInput.files?.[0] ?? null;
+    preview.textContent = file ? `${file.name} · ${(file.size / 1024 / 1024).toFixed(1)} MB` : "هنوز فایلی انتخاب نشده است.";
+    submit.disabled = !file;
+    if (file) {
+      const decision = getMediaDecision(file, isPremiumAccount());
+      if (!decision.allowed) { showFormError(form, decision.reason || "این نوع فایل برای حساب شما مجاز نیست."); submit.disabled = true; }
+      else showFormError(form, "");
+    }
+  });
+  form.addEventListener("submit", async event => {
     event.preventDefault();
-    const form = event.currentTarget;
-    const file = new FormData(form).get("media");
-    const button = $('button[type="submit"]', form);
-    if (!(file instanceof File) || !file.size) return showFormError(form, "یک فایل عکس یا ویدئو انتخاب کن.");
-    button.disabled = true;
-    button.textContent = "در حال ارسال…";
+    if (!requireAuth() || !requireBackend()) return;
+    const file = fileInput.files?.[0] ?? null;
+    if (!(file instanceof File) || !file.size) return showFormError(form, "ابتدا یک عکس یا ویدئوی معتبر انتخاب کن.");
+    submit.disabled = true; submit.textContent = "در حال ارسال رسانه…";
+    let media = null;
     try {
-      const media = await uploadMedia(file, "stories");
-      const { error } = await supabase.from("stories").insert({
-        author_id: currentUser.id,
-        media_path: media.path,
-        media_type: media.type,
+      media = await uploadMedia(file, "stories");
+      if (!media?.path || !["image", "video"].includes(media.type)) throw new Error("پاسخ سرویس آپلود رسانه معتبر نیست.");
+      submit.textContent = "در حال ثبت استوری…";
+      const { data: story, error } = await supabase.from("stories").insert({
+        author_id: currentUser.id, media_path: media.path, media_type: media.type,
         caption: String(new FormData(form).get("caption") ?? "").trim() || null,
-        visibility: "public",
-        status: "approved",
+        visibility: "public", status: "approved",
         expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-      });
-      if (error) {
-        await supabase.storage.from("owj-media").remove([media.path]);
-        throw error;
-      }
-      closeModal();
-      await loadStories();
-      toast("استوری منتشر شد.");
+      }).select("id").single();
+      if (error) throw error;
+      if (!story?.id) throw new Error("ثبت استوری در پایگاه داده تأیید نشد.");
+      closeModal(); await loadStories(); toast("استوری با موفقیت منتشر شد.");
     } catch (error) {
-      showFormError(form, error.message || "ثبت استوری انجام نشد.");
-      button.disabled = false;
-      button.textContent = "انتشار استوری";
+      console.error("OWJ story publish failed:", error);
+      if (media?.path) {
+        const { error: cleanupError } = await supabase.storage.from("owj-media").remove([media.path]);
+        if (cleanupError) console.warn("Story media cleanup failed:", cleanupError.message);
+      }
+      showFormError(form, error.message || "انتشار استوری انجام نشد.");
+      submit.disabled = false; submit.textContent = "انتشار استوری";
     }
   });
 }
-
 async function loadProfiles(userIds) {
   const ids = [...new Set(userIds.filter(Boolean))];
   if (!ids.length) return new Map();
@@ -1626,11 +1637,36 @@ function openEditProfile() {
       <label>نام نمایشی<input name="display_name" required minlength="2" maxlength="40" value="${esc(profile.display_name || "")}"></label>
       <label>نام کاربری<input name="username" required pattern="[A-Za-z0-9_]{3,24}" minlength="3" maxlength="24" value="${esc(profile.username || "")}"></label>
       <label>معرفی کوتاه<textarea name="bio" maxlength="300">${esc(profile.bio || "")}</textarea></label>
-      <label>تصویر آواتار<input name="avatar_file" type="file" accept="image/*"></label>
+      <label>تصویر آواتار<input name="avatar_file" type="file" accept="image/jpeg,image/png,image/webp"></label>
+      ${profile.avatar_path ? '<button type="button" class="secondary-button" id="removeAvatarButton">حذف تصویر پروفایل</button>' : ''}
       <label>کاور پروفایل<input name="cover_file" type="file" accept="image/*"></label>
       <label>حساب<select name="is_private"><option value="false">عمومی</option><option value="true" ${profile.is_private ? "selected" : ""}>خصوصی</option></select></label>
-      <button class="modal-submit">ذخیرهٔ تغییرات</button>
+      <div data-form-error class="form-error"></div><button type="submit" class="modal-submit">ذخیرهٔ تغییرات</button>
     </form>`);
+  $("#removeAvatarButton")?.addEventListener("click", async () => {
+    const button = $("#removeAvatarButton");
+    if (!profile?.avatar_path || !button) return;
+    if (!confirm("تصویر پروفایل حذف شود؟")) return;
+    button.disabled = true;
+    try {
+      const oldPath = profile.avatar_path;
+      const { data: saved, error } = await supabase.from("profiles")
+        .update({ avatar_path: null }).eq("id", currentUser.id)
+        .select("id").maybeSingle();
+      if (error) throw error;
+      if (!saved) throw new Error("حذف تصویر ذخیره نشد؛ دسترسی حساب را بررسی کن.");
+      signedUrlCache.delete(oldPath);
+      await supabase.storage.from("owj-media").remove([oldPath]);
+      closeModal();
+      await loadMyProfile();
+      await loadProfileView();
+      updateAuthHeader();
+      toast("تصویر پروفایل حذف شد.");
+    } catch (error) {
+      button.disabled = false;
+      toast(error.message || "حذف تصویر انجام نشد.", true);
+    }
+  });
   $("#editProfileForm").addEventListener("submit", async event => {
     event.preventDefault();
     const form = event.currentTarget;

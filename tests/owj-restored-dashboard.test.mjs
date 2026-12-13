@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
 const index = await read("../index.html");
 const home = await read("../home.html");
+const homeJs = await read("../home.js");
 const dashboard = await read("../dashboard.html");
 const config = await read("../config.js");
 const community = await read("../community.html");
@@ -49,8 +50,28 @@ test("weather requests are batched to avoid a province-wide request burst", () =
 });
 
 test("service worker caches all modules required by the restored dashboard", () => {
-  assert.ok(sw.includes('const CACHE_VERSION = "owj-v29-league-premium-dark-ban";'));
+  assert.ok(sw.includes('const CACHE_VERSION = "owj-v31-stories-weather-profile-fix";'));
   for (const asset of ["style-2.css", "weathercodes.js", "state.js", "dust.js", "advice.js", "alerts.js", "ui.js", "map.js", "charts.js", "effects.js", "app.js"]) {
     assert.ok(sw.includes(asset), "service worker does not cache " + asset);
   }
+});
+
+test("social stories and profile image controls remain parseable and available", () => {
+  assert.ok(social.includes("async function avatarMarkup("));
+  assert.ok(social.includes("async function loadProfileView("));
+  assert.ok(!social.includes("async async function"));
+  assert.ok(social.includes('id="storyMediaInput"'));
+  assert.ok(social.includes('button class="modal-submit" type="submit"'));
+  assert.ok(social.includes('id="removeAvatarButton"'));
+  assert.ok(social.includes(".update({ avatar_path: null })"));
+});
+
+test("home weather explorer exposes selectable hourly metrics for every province city", () => {
+  assert.ok(home.includes('id="weatherCitySelect"'));
+  assert.ok(home.includes('id="weatherMetricSelect"'));
+  assert.ok(home.includes('value="relative_humidity_2m"'));
+  assert.ok(home.includes('value="wind_direction_10m"'));
+  assert.ok(homeJs.includes("const hourlyOnly="));
+  assert.ok(homeJs.includes("weatherRequestId"));
+  assert.ok(homeJs.includes("PROVINCE_CITIES.map(item"));
 });
