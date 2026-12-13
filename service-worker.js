@@ -1,4 +1,4 @@
-const CACHE_VERSION = "owj-v27-new-home-root";
+const CACHE_VERSION = "owj-v28-birjand-social-post-fix";
 const SHELL_CACHE = CACHE_VERSION + "-shell";
 const DATA_CACHE = CACHE_VERSION + "-weather";
 const SHELL_FILES = [
