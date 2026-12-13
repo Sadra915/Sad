@@ -1767,7 +1767,77 @@ async function openAccountRequest(type) {
   });
 }
 
+
+async function loadWeatherWatchlist() {
+  const panel = $("#weatherWatchlist");
+  const select = $("#watchlistCity");
+  const form = $("#weatherWatchlistForm");
+  if (!panel || !select || !form) return;
+  const cities = Array.isArray(window.OWJ_CITIES) ? window.OWJ_CITIES : [];
+  select.innerHTML = '<option value="">شهر را انتخاب کن</option>' + cities.map(city =>
+    `<option value="${esc(city.id)}">${esc(city.name)}</option>`
+  ).join("");
+  if (!requireBackend()) {
+    panel.innerHTML = '<div class="inline-empty">اتصال شهرهای ذخیره‌شده در دسترس نیست.</div>';
+    return;
+  }
+  if (!currentUser) {
+    panel.innerHTML = '<div class="inline-empty">برای ذخیره و مدیریت شهرها وارد حساب شو.</div>';
+    form.hidden = true;
+    return;
+  }
+  form.hidden = false;
+  const [{ data: saved, error }, { data: ownProfile }] = await Promise.all([
+    supabase.from("weather_saved_places").select("id,label,city,is_default,created_at").eq("user_id", currentUser.id).order("created_at", { ascending: true }),
+    supabase.from("profiles").select("premium_tick,premium_expires_at").eq("id", currentUser.id).maybeSingle(),
+  ]);
+  if (error) {
+    panel.innerHTML = '<div class="inline-empty">فهرست شهرها بارگذاری نشد.</div>';
+    return;
+  }
+  const activePremium = !!ownProfile?.premium_tick && (!ownProfile.premium_expires_at || new Date(ownProfile.premium_expires_at) > new Date());
+  const limit = activePremium ? 20 : 3;
+  const items = saved ?? [];
+  panel.innerHTML = `
+    <div class="watchlist-meter"><span>${items.length.toLocaleString("fa-IR")} از ${limit.toLocaleString("fa-IR")} شهر ذخیره‌شده</span><span>${activePremium ? "پرمیوم فعال" : "حساب عادی"}</span></div>
+    <div class="watchlist-progress"><i style="width:${Math.min(100, items.length / limit * 100)}%"></i></div>
+    <div class="watchlist-list">${items.map(item => `<article class="watchlist-item"><span>📍</span><b>${esc(item.label || item.city)}</b>${item.is_default ? '<small>پیش‌فرض</small>' : ""}<button type="button" data-remove-watchlist="${esc(item.id)}" aria-label="حذف ${esc(item.city)}">×</button></article>`).join("") || '<div class="inline-empty">هنوز شهری ذخیره نکرده‌ای.</div>'}</div>`;
+  select.disabled = items.length >= limit;
+  form.querySelector("button[type=submit]").disabled = items.length >= limit;
+  form.querySelector("button[type=submit]").textContent = items.length >= limit ? "ظرفیت تکمیل است" : "افزودن شهر +";
+  $("[data-remove-watchlist]", panel).forEach(button => button.addEventListener("click", async () => {
+    const { error: removeError } = await supabase.from("weather_saved_places").delete().eq("id", button.dataset.removeWatchlist).eq("user_id", currentUser.id);
+    if (removeError) return toast(removeError.message, true);
+    toast("شهر از فهرستت حذف شد.");
+    await loadWeatherWatchlist();
+  }));
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const city = cities.find(item => item.id === select.value);
+    if (!city) return toast("یک شهر معتبر انتخاب کن.", true);
+    const { error: insertError } = await supabase.from("weather_saved_places").insert({
+      user_id: currentUser.id,
+      label: city.name,
+      city: city.name,
+      latitude: city.lat,
+      longitude: city.lon,
+      country: "ایران",
+      timezone: "Asia/Tehran",
+      is_default: false,
+    });
+    if (insertError) {
+      const message = insertError.code === "23505" ? "این شهر قبلاً ذخیره شده است."
+        : insertError.code === "23514" ? (activePremium ? "سقف ۲۰ شهر ذخیره‌شده تکمیل شده است." : "حساب عادی تا ۳ شهر می‌تواند ذخیره کند؛ پرمیوم تا ۲۰ شهر را پشتیبانی می‌کند.")
+        : insertError.message;
+      return toast(message, true);
+    }
+    toast("شهر به فهرست موردعلاقه‌ها اضافه شد.");
+    await loadWeatherWatchlist();
+  };
+}
+
 async function loadCosmetics() {
+  await loadWeatherWatchlist();
   if (!backendReady()) {
     $("#cosmeticsGrid").innerHTML = '<div class="inline-empty">فروشگاه ظاهرها در دسترس نیست؛ اتصال دیتابیس را بررسی کن.</div>';
     return;
