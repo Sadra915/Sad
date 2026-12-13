@@ -611,6 +611,7 @@ function showFormError(form, message) {
 }
 function openComposer(prefill = "") {
   if (!requireAuth()) return;
+  pendingFile = null;
   openModal("ثبت گزارش در خراسان جنوبی", `
     <form class="modal-form" id="postForm">
       <label>شهر<select name="city" required>${cityOptions(selectedCommunityCity === "all" ? "" : selectedCommunityCity)}</select></label>
@@ -667,7 +668,8 @@ async function submitPost(event) {
   button.textContent = "در حال انتشار…";
   let media = null;
   try {
-    if (pendingFile) media = await uploadMedia(pendingFile, "posts");
+    const mediaFile = $('[name=media]', form)?.files?.[0] ?? null;
+    if (mediaFile) media = await uploadMedia(mediaFile, "posts");
     const row = {
       author_id: currentUser.id,
       title,
