@@ -369,8 +369,8 @@ async function loadReportQueue() {
     </article>`).join("");
   $$("[data-hide-report]").forEach(button => button.addEventListener("click", () =>
     moderateReportedContent(button.dataset.hideReport, button.dataset.targetType, button.dataset.targetId, button.dataset.reportedUser)));
-  $("[data-resolve-report]").forEach(button => button.addEventListener("click", () => resolveReport(button.dataset.resolveReport, "resolved")));
-  $("[data-remove-report]").forEach(button => button.addEventListener("click", () => removeReportedContent(button.dataset.removeReport, button.dataset.targetType, button.dataset.targetId, button.dataset.reportedUser)));
+  $$("[data-resolve-report]").forEach(button => button.addEventListener("click", () => resolveReport(button.dataset.resolveReport, "resolved")));
+  $$("[data-remove-report]").forEach(button => button.addEventListener("click", () => removeReportedContent(button.dataset.removeReport, button.dataset.targetType, button.dataset.targetId, button.dataset.reportedUser)));
 }
 async function moderateReportedContent(reportId, targetType, targetId, targetUserId) {
   if (!requireRole(["owner","admin","moderator"])) return;
@@ -609,9 +609,9 @@ async function loadWeatherVerificationQueue() {
   }));
   const rows = [...observationRows, ...postRows];
   panel.innerHTML = rows.join("") || '<p class="footnote">گزارش هواشناسیِ جدیدی برای اعتبارسنجی وجود ندارد.</p>';
-  $("[data-verify-weather]", panel).forEach(button => button.addEventListener("click", () =>
+  $$("[data-verify-weather]", panel).forEach(button => button.addEventListener("click", () =>
     verifyWeatherPost(button.dataset.verifyWeather, button.dataset.authorId)));
-  $("[data-review-observation]", panel).forEach(button => button.addEventListener("click", () =>
+  $$("[data-review-observation]", panel).forEach(button => button.addEventListener("click", () =>
     reviewWeatherObservation(button.dataset.reviewObservation, button.dataset.reviewAction)));
 }
 async function reviewWeatherObservation(observationId, action) {

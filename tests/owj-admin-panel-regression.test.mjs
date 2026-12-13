@@ -31,8 +31,8 @@ test("admin only offers supported placement and renews expired campaigns", () =>
 });
 
 test("admin and feed assets use the new cache versions", () => {
-  assert.ok(html.includes("admin-app.js?v=20261213d"));
-  assert.ok(sw.includes("owj-v36-chat-history-default"));
+  assert.ok(html.includes("admin-app.js?v=20261213e"));
+  assert.ok(sw.includes("owj-v37-admin-query-collections"));
 });
 
 test("JPEG stories use the media policy contract instead of a nonexistent allowed flag", () => {
@@ -70,4 +70,12 @@ test("chat opens the most recently active room before falling back to the config
   assert.ok(roomLoader.includes('.order("created_at", { ascending: false })'));
   assert.ok(roomLoader.includes("const latestRoom = data.find(room => room.id === latestMessage?.room_id);"));
   assert.ok(roomLoader.includes("selectRoom(latestRoom?.id || preferredCityRoom?.id || data[0].id);"));
+});
+
+
+test("admin iterates repeated action controls with querySelectorAll collections", () => {
+  assert.ok(admin.includes('$$("[data-resolve-report]")'));
+  assert.ok(admin.includes('$$("[data-remove-report]")'));
+  assert.ok(admin.includes('$$("[data-verify-weather]", panel)'));
+  assert.ok(admin.includes('$$("[data-review-observation]", panel)'));
 });
