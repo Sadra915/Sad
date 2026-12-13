@@ -146,8 +146,6 @@ Deno.serve(async (req: Request) => {
     const isModerator = ["owner", "admin", "moderator"].includes(role);
     const isAdsManager = ["owner", "admin", "ads_manager"].includes(role);
 
-    // Protect the administrator hierarchy: moderators cannot act on staff,
-    // admins cannot act on owners or peer admins, and no one can target an owner.
     if (targetUserId) {
       const { data: targetStaff, error: targetStaffError } = await admin
         .from("admin_users")
