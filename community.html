@@ -28,6 +28,7 @@
       <button class="nav-link" data-view="explore"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.8 8.2-2.2 5.4-5.4 2.2 2.2-5.4z"/></svg>اکسپلور</button>
       <button class="nav-link" data-view="weather"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .4-8 6 6 0 0 0-11.6 1A3.5 3.5 0 0 0 7 18z"/><path d="m9 21 1-2m4 2 1-2"/></svg>گزارش هوا</button>
       <button class="nav-link" data-view="rooms"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-8 7.5 8.7 8.7 0 0 1-3.5-.7L4 20l1.4-3.4A7.2 7.2 0 0 1 4 12c0-4.1 3.6-7.5 8-7.5s8 3.1 8 7z"/></svg>گفت‌وگو</button>
+      <button class="nav-link" data-view="league"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v2a4 4 0 0 0 4 4m9-6h3v2a4 4 0 0 1-4 4"/></svg>لیگ اوج</button>
       <button class="nav-link" data-view="premium"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z"/></svg>پرمیوم</button>
     </nav>
     <div class="header-actions">
@@ -56,6 +57,7 @@
         <button data-view="rooms">◌ <span>اتاق‌های گفتگو</span></button>
         <button data-view="saved">⌑ <span>ذخیره‌شده‌ها</span></button>
         <button data-view="profile">♙ <span>پروفایل من</span></button>
+        <button data-view="league">🏆 <span>لیگ اوج</span></button>
         <button data-view="premium">✦ <span>فروشگاه ظاهرها</span></button>
       </section>
       <section class="rail-card community-stats">
@@ -209,8 +211,17 @@
         <div id="myPosts" class="feed-list"></div>
       </section>
 
+      <section id="view-league" class="view">
+        <div class="page-heading"><div><p class="eyebrow">پیشرفت و مشارکت</p><h1>لیگ اوج 🏆</h1><p>اعتبار از مشارکت مفید، پاسخ‌های سازنده و گزارش‌های هواشناسیِ تأییدشده به دست می‌آید.</p></div></div>
+        <section class="league-summary" id="leagueMyProgress"><div class="inline-empty">برای دیدن امتیاز و جایگاهت وارد حساب شو.</div></section>
+        <section class="league-panel"><div class="section-heading"><div><p class="eyebrow">رقابت هفتگی</p><h2>برترین مشارکت‌کنندگان</h2></div><span class="premium-chip">به‌روزرسانی زنده</span></div><div id="leagueLeaderboard"><div class="loading-line">در حال بارگذاری جدول لیگ…</div></div></section>
+        <section class="league-panel"><div class="section-heading"><div><p class="eyebrow">افتخارات</p><h2>نشان‌های من</h2></div></div><div id="leagueBadges" class="league-badges"><div class="inline-empty">نشان‌ها پس از ورود نمایش داده می‌شوند.</div></div></section>
+        <section class="league-panel"><div class="section-heading"><div><p class="eyebrow">روش امتیازگیری</p><h2>چطور امتیاز بگیرم؟</h2></div></div><div class="league-rules"><div><b>+۳</b><span>هر پست مفید و منتشرشده</span></div><div><b>+۱</b><span>هر دیدگاه تأییدشده</span></div><div><b>+۱۰</b><span>گزارش هواشناسی تأییدشده در پست</span></div><div><b>+۱۲</b><span>مشاهدهٔ هواشناسی تأییدشده</span></div></div><small class="modal-hint">برای جلوگیری از امتیازسازی، سقف روزانه و ثبت یکتای هر مشارکت اعمال می‌شود.</small></section>
+      </section>
+
       <section id="view-premium" class="view">
-        <div class="premium-hero"><div><p class="eyebrow">شخصی‌سازی بیشتر</p><h1>فروشگاه ظاهرهای اوج ✦</h1><p>قاب آواتار، پوستهٔ چت، استیکر و افکت‌های اختصاصی. تیک پرمیوم فقط پس از بررسی مدیر صادر می‌شود.</p><button class="premium-cta" id="requestPremium">درخواست عضویت پرمیوم</button></div><div class="premium-cloud">✧</div></div>
+        <div class="premium-hero"><div><p class="eyebrow">امکانات کاربردی ویژه</p><h1>اوج پرمیوم ✦</h1><p>ابزارهای بیشتر برای گزارش‌دهی حرفه‌ای، آرشیو شخصی گسترده‌تر و ارسال رسانه باکیفیت.</p><button class="premium-cta" id="requestPremium">درخواست عضویت پرمیوم</button><button class="secondary-button" id="requestBlueTick">درخواست تیک آبی</button></div><div class="premium-cloud">✧</div></div>
+        <div class="premium-benefits"><article><span>🎥</span><b>ارسال ویدئو</b><small>MP4 و WebM تا ۲۵ مگابایت</small></article><article><span>🖼️</span><b>تصویر بدون فشرده‌سازی</b><small>حفظ کیفیت اصلی رسانه</small></article><article><span>📍</span><b>۲۰ شهر ذخیره‌شده</b><small>در برابر سقف ۳ شهر در حساب عادی</small></article><article><span>✦</span><b>ظاهرهای اختصاصی</b><small>قاب، پوسته و افکت‌های ویژه</small></article></div>
         <div class="section-heading"><div><p class="eyebrow">قاب‌ها و پوسته‌ها</p><h2>کاتالوگ ظاهرها</h2></div><span class="premium-chip">FREE + PREMIUM</span></div>
         <div id="cosmeticsGrid" class="cosmetics-grid"><div class="inline-empty">برای دریافت کاتالوگ به دیتابیس اوج متصل شو.</div></div>
       </section>
@@ -240,6 +251,7 @@
   <nav class="mobile-nav">
     <button class="active" data-view="feed"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><small>خانه</small></button>
     <button data-view="explore"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.8 8.2-2.2 5.4-5.4 2.2 2.2-5.4z"/></svg><small>اکسپلور</small></button>
+    <button data-view="league"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v2a4 4 0 0 0 4 4m9-6h3v2a4 4 0 0 1-4 4"/></svg><small>لیگ</small></button>
     <button class="mobile-create" id="mobileCreate"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><small>گزارش</small></button>
     <button data-view="rooms"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-8 7.5 8.7 8.7 0 0 1-3.5-.7L4 20l1.4-3.4A7.2 7.2 0 0 1 4 12c0-4.1 3.6-7.5 8-7.5s8 3.1 8 7z"/></svg><small>چت</small></button>
     <button data-view="profile"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><small>پروفایل</small></button>
