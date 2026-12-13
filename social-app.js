@@ -2135,7 +2135,7 @@ function renderNatureBotGallery(items) {
           <span class="nature-bot-video-mark">✦ طبیعت</span>
         </button>
         <div class="nature-bot-card-info">
-          <div class="nature-bot-source-label"><span>☁</span> Sad Nature Bot</div>
+          <div class="nature-bot-source-label"><span>☁</span> ربات طبیعت</div>
           <b class="nature-bot-card-title">${esc(item.title || "تصویر طبیعت")}</b>
           ${item.description ? `<p>${esc(item.description)}</p>` : ""}
           <div class="nature-bot-credit">
@@ -2170,7 +2170,7 @@ function openNatureBotImage(id) {
     `<p><a href="${esc(sourceUrl)}" target="_blank" rel="noopener noreferrer">صفحهٔ اصلی تصویر در Wikimedia Commons ↗</a></p>`,
     item.publishedAt ? `<small class="chat-time">افزوده‌شده به اوج: ${esc(dateLabel(item.publishedAt))}</small>` : "",
   ].join("");
-  openModal("تصویر طبیعت · Sad Nature Bot", `
+  openModal("تصویر طبیعت · ربات طبیعت", `
     <div class="nature-bot-modal-media"><img src="${esc(imageUrl)}" alt="${esc(item.description || item.title || "تصویر طبیعت")}" loading="eager"></div>
     <h3 class="nature-bot-modal-title">${esc(item.title || "تصویر طبیعت")}</h3>
     ${item.description ? `<p class="modal-hint">${esc(item.description)}</p>` : ""}
@@ -2211,7 +2211,7 @@ async function loadNatureBotFeed({quiet = false} = {}) {
           : "ربات هر سه ساعت گالری را تازه می‌کند.";
       }
     } catch (error) {
-      console.warn("Sad Nature Bot feed:", error);
+      console.warn("ربات طبیعت feed:", error);
       if (status) status.textContent = "اتصال به گالری ربات برقرار نشد.";
       if (!natureBotItems.length) {
         grid.innerHTML = `<div class="nature-bot-empty"><span>🌦️</span><b>گالری موقتاً در دسترس نیست</b><p>${esc(error.message || "خطا در دریافت تصاویر.")}</p><button type="button" class="secondary-button" id="retryNatureBot">تلاش دوباره</button></div>`;
