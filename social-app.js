@@ -169,6 +169,7 @@ function switchView(view) {
   if (view === "saved") loadSaved();
   if (view === "profile") loadProfileView();
   if (view === "premium") loadCosmetics();
+  if (view === "league") loadLeague();
   if (view === "explore") loadExplore();
   const savedPosition = viewScrollPositions.get(view) ?? 0;
   requestAnimationFrame(() => window.scrollTo({ top: savedPosition, behavior: "auto" }));
@@ -321,6 +322,7 @@ function wireNavigation() {
   $("#weatherReportButton")?.addEventListener("click", openWeatherObservationForm);
   $("#addStory").addEventListener("click", openStoryComposer);
   $("#requestPremium").addEventListener("click", () => openAccountRequest("premium"));
+  $("#requestBlueTick")?.addEventListener("click", () => openAccountRequest("blue_tick"));
   $("#editProfile").addEventListener("click", openEditProfile);
   $("#feedFilters").addEventListener("click", event => {
     const button = event.target.closest("[data-kind]");
@@ -1676,6 +1678,13 @@ async function openAccountRequest(type) {
   if (!requireAuth() || !requireBackend()) return;
   const title = type === "premium" ? "درخواست اوج پرمیوم" : type === "blue_tick" ? "درخواست تیک آبی" : "درخواست کاربر فعال";
   const requestType = type;
+  const { data: existingRequests } = await supabase.from("account_requests")
+    .select("id,status,created_at").eq("user_id", currentUser.id).eq("request_type", requestType)
+    .order("created_at", { ascending: false }).limit(1);
+  const existing = existingRequests?.[0];
+  if (existing?.status === "pending") return toast("درخواست قبلی هنوز در صف بررسی مدیر است.");
+  if (type === "premium" && profile?.premium_tick && (!profile.premium_expires_at || new Date(profile.premium_expires_at) > new Date())) return toast("حساب تو هم‌اکنون پرمیوم فعال دارد.");
+  if (type === "blue_tick" && profile?.blue_tick) return toast("تیک آبی از قبل برای حسابت فعال است.");
   openModal(title, `
     <form class="modal-form" id="accountRequestForm">
       <label>دلیل درخواست<textarea name="reason" minlength="5" maxlength="1000" required placeholder="دربارهٔ فعالیت و دلیل درخواستت توضیح بده…"></textarea></label>
@@ -1908,7 +1917,7 @@ async function init() {
     $("#roomsList").innerHTML = '<div class="inline-empty">اتصال بخش گفتگو برقرار نیست؛ وضعیت سرویس را بررسی کن.</div>';
   }
   const requestedView = new URLSearchParams(location.search).get("view");
-  if (["feed","explore","weather","rooms","saved","profile","premium"].includes(requestedView)) {
+  if (["feed","explore","weather","rooms","saved","profile","premium","league"].includes(requestedView)) {
     switchView(requestedView);
   }
 }
