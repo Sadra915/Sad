@@ -358,13 +358,15 @@ function wireNavigation() {
     '<p class="modal-hint">پست‌ها و پیام‌های عمومی بدون تأیید قبلی منتشر می‌شوند. هر کاربر می‌تواند محتوای نامناسب را گزارش کند. مدیران پس از بررسی می‌توانند محتوا را مخفی یا حذف کنند، اخطار بدهند یا محدودیت اعمال کنند. گزارش‌دهنده به‌طور عمومی نمایش داده نمی‌شود.</p>'));
 }
 
-function openAuthModal() {
+function openAuthModal(initialMode = "login") {
   if (!requireBackend()) return;
   openModal("ورود یا ساخت حساب", `
-    <div class="auth-tabs"><button type="button" class="selected" data-auth-mode="login">ورود</button><button type="button" data-auth-mode="signup">ثبت‌نام</button></div>
+    <div class="auth-tabs"><button type="button" class="${initialMode === "login" ? "selected" : ""}" data-auth-mode="login">ورود</button><button type="button" class="${initialMode === "signup" ? "selected" : ""}" data-auth-mode="signup">ثبت‌نام</button></div>
     <div id="authFormHost"></div>
   `);
-  renderAuthForm("login");
+  const startingMode = initialMode === "signup" ? "signup" : "login";
+  renderAuthForm(startingMode);
+  window.OWJAnalytics?.track("auth_opened", startingMode);
   $$("#modalContent [data-auth-mode]").forEach(button => button.addEventListener("click", () => {
     $$("#modalContent [data-auth-mode]").forEach(item => item.classList.toggle("selected", item === button));
     renderAuthForm(button.dataset.authMode);
@@ -416,11 +418,13 @@ async function signUp(form) {
   });
   if (error) return toast(error.message, true);
   if (!result.session) {
-    toast("حساب ثبت شد؛ تنظیم Confirm Email در Supabase هنوز ورود فوری را فعال نکرده است.", true);
+    void window.OWJAnalytics?.track("signup_completed", "email_confirmation_required");
+    toast("حسابت ساخته شد. لینک تأیید را در صندوق ورودی یا هرزنامهٔ ایمیلت باز کن؛ سپس با همان اطلاعات وارد شو.");
     return;
   }
   session = result.session;
   currentUser = result.user;
+  void window.OWJAnalytics?.track("signup_completed", "session_created");
   closeModal();
   await afterLogin();
   toast("به اوج خوش آمدی!");
@@ -2107,9 +2111,14 @@ async function init() {
     $("#storiesStrip").innerHTML = '<div class="inline-empty">سرویس استوری در دسترس نیست؛ اتصال دیتابیس را بررسی کن.</div>';
     $("#roomsList").innerHTML = '<div class="inline-empty">اتصال بخش گفتگو برقرار نیست؛ وضعیت سرویس را بررسی کن.</div>';
   }
-  const requestedView = new URLSearchParams(location.search).get("view");
+  const query = new URLSearchParams(location.search);
+  const requestedView = query.get("view");
   if (["feed","explore","weather","rooms","saved","profile","premium","league"].includes(requestedView)) {
     switchView(requestedView);
+  }
+  if (query.get("signup") === "1") {
+    if (currentUser) switchView("profile");
+    else openAuthModal("signup");
   }
 }
 init().catch(error => {
