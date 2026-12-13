@@ -242,8 +242,12 @@ async function openUserActions(userId, displayName) {
     supabase.from("user_badges").select("badge_id").eq("user_id", userId),
   ]);
   if (badgeHost.isConnected) {
-    if (badgeResult.error) badgeHost.innerHTML = '<p class="footnote">فهرست نشان‌ها بارگذاری نشد.</p>';
-    else {
+    if (badgeResult.error || ownedBadgeResult.error) {
+      const problem = badgeResult.error?.message || ownedBadgeResult.error?.message || "خطای نامشخص";
+      badgeHost.innerHTML = '<p class="footnote" style="color:#b65d62">فهرست نشان‌ها بارگذاری نشد: ' + escapeHtml(problem) + '</p>';
+    } else if (!(badgeResult.data || []).length) {
+      badgeHost.innerHTML = '<p class="footnote">هنوز هیچ نشانی در فهرست نشان‌های اوج تعریف نشده است.</p>';
+    } else {
       const owned = new Set((ownedBadgeResult.data || []).map(item => item.badge_id));
       badgeHost.innerHTML = `
         <form id="adminBadgeForm" style="display:grid;gap:8px;margin-top:9px;font:10px Vazirmatn">
@@ -258,10 +262,16 @@ async function openUserActions(userId, displayName) {
         event.preventDefault();
         if (!requireRole(["owner","admin"])) return;
         const form = Object.fromEntries(new FormData(event.currentTarget));
+        const submit = event.currentTarget.querySelector('button[type="submit"]');
+        if (submit) { submit.disabled = true; submit.textContent = "در حال ثبت…"; }
         const { data, error } = await supabase.functions.invoke("admin-user-action", {
           body: { target_user_id: userId, target_type: "user", action: form.badge_action, badge_id: form.badge_id, reason: String(form.badge_reason).trim() },
         });
-        if (error || !data?.success) return notice(data?.error || "اعطای نشان انجام نشد.", true);
+        if (error || !data?.success) {
+          if (submit) { submit.disabled = false; submit.textContent = "ثبت نشان"; }
+          const detail = data?.detail ? " [" + (data.stage || "server") + "] " + data.detail : "";
+          return notice((data?.error || error?.message || "اعطای نشان انجام نشد.") + detail, true);
+        }
         notice(form.badge_action === "grant_badge" ? "نشان با موفقیت اعطا شد." : "نشان لغو شد.");
         await openUserActions(userId, displayName);
       });
