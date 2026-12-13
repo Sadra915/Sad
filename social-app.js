@@ -792,7 +792,7 @@ function ticksMarkup(user) {
   if (user?.active_user) ticks.push('<span class="active-tag">فعال</span>');
   return ticks.join("");
 }
-async async function avatarMarkup(user, sizeClass = "") {
+async function avatarMarkup(user, sizeClass = "") {
   const url = user?.avatar_path ? await signedUrl(user.avatar_path) : "";
   const frame = user?.avatar_frame_slug ? esc(user.avatar_frame_slug) : "";
   const preset = user?.avatar_preset_slug ? esc(user.avatar_preset_slug) : "";
@@ -1591,7 +1591,7 @@ async function loadSaved() {
   $("#savedFeed").innerHTML = (posts ?? []).map(post => `
     <article class="post-card"><b>${esc(post.title)}</b><p class="post-body">${esc(post.body)}</p><small class="chat-time">${esc(dateLabel(post.created_at))}</small></article>`).join("");
 }
-async async function loadProfileView() {
+async function loadProfileView() {
   if (!requireAuth() || !requireBackend()) return;
   await loadMyProfile();
   if (!profile) {
