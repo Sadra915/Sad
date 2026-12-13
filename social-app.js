@@ -693,6 +693,7 @@ async function submitPost(event) {
       if (media?.path) await supabase.storage.from("owj-media").remove([media.path]);
       throw error;
     }
+    void window.OWJAnalytics?.track("post_published", "post");
     let pollWarning = false;
     if (data.enable_poll === "on") {
       const options = [data.poll_option_1, data.poll_option_2, data.poll_option_3, data.poll_option_4]
