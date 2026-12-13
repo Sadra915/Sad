@@ -2049,7 +2049,15 @@ function weatherLabel(code) {
 function natureBotImageUrl(value) {
   try {
     const url = new URL(String(value ?? ""));
-    return url.protocol === "https:" && url.hostname === "upload.wikimedia.org" ? url.href : "";
+    const photoPath = url.pathname.toLowerCase();
+    const filename = photoPath.split("/").pop() || "";
+    const isPhoto = /\\.(?:jpe?g|png|webp)$/.test(filename);
+    const looksLikeIcon = /\\b(?:symbol|icon|logo|flag|map|chart|diagram|clipart|coat of arms)\\b/i.test(filename);
+    return url.protocol === "https:" &&
+      url.hostname === "upload.wikimedia.org" &&
+      photoPath.startsWith("/wikipedia/commons/") &&
+      isPhoto &&
+      !looksLikeIcon ? url.href : "";
   } catch {
     return "";
   }
