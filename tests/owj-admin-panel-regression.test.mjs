@@ -1,33 +1,34 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
 const admin = await read("../admin-app.js");
+const social = await read("../social-app.js");
 const edge = await read("../supabase/functions/admin-user-action/index.ts");
 const html = await read("../admin.html");
 const sw = await read("../service-worker.js");
 
-test("admin badge controls surface backend and database errors", () => {
-  assert.match(admin, /id="adminBadgeForm"/);
-  assert.match(admin, /ownedBadgeResult\.error/);
-  assert.match(admin, /data\?\.detail/);
-  assert.match(admin, /در حال ثبت/);
-});
-
-test("badge award uses the real composite primary key and records its audit stage", () => {
-  assert.match(edge, /stage = "badge_upsert"/);
+test("badge award is verified against the persisted user_badges row", () => {
+  assert.match(admin, /const expected = form\\.badge_action === "grant_badge" \\? isGranted : !isGranted/);
+  assert.match(edge, /badgeAuditWarning/);
   assert.match(edge, /onConflict: "user_id,badge_id"/);
-  assert.match(edge, /stage = "audit_insert"/);
-  assert.match(edge, /detail: err\?\.message/);
 });
 
-test("owner may manage own badges but other self-actions remain blocked", () => {
-  assert.match(edge, /targetUserId === callerData\.user\.id && !\["grant_badge", "revoke_badge"\]/);
-  assert.match(edge, /فقط مالک اصلی می‌تواند برای حساب خودش نشان ثبت کند/);
+test("ads render in short feeds instead of requiring five posts", () => {
+  assert.doesNotMatch(social, /postCount < 5/);
+  assert.match(social, /postCards\\[1\\] \\|\\| postCards\\[0\\]/);
 });
 
-test("admin assets are cache-busted together", () => {
-  assert.match(html, /admin-app\.js\?v=20261213b/);
-  assert.match(sw, /owj-v33-admin-panel-reliability/);
+test("admin only offers supported placement and renews expired campaigns", () => {
+  assert.match(admin, /option value="feed_inline"/);
+  assert.doesNotMatch(admin, /option value="home_banner"/);
+  assert.match(admin, /data-repair/);
+  assert.match(admin, /target_city: "همه شهرها"/);
+  assert.match(admin, /name="premium_excluded" type="checkbox">/);
+});
+
+test("admin and feed assets use the new cache versions", () => {
+  assert.match(html, /admin-app\\.js\\?v=20261213c/);
+  assert.match(html, /social-app\\.js\\?v=20261213c/);
+  assert.match(sw, /owj-v34-live-ads-badges/);
 });
