@@ -163,6 +163,10 @@ Deno.serve(async (req: Request) => {
       }
     }
 
+    if (action === "remove_content" && !isAdmin) {
+      return json(403, { error: "حذف محتوا فقط برای مدیران و مالکان مجاز است." });
+    }
+
     if ((moderatorActions.has(action) && !isModerator) ||
         (administratorActions.has(action) && !isAdmin) ||
         (action === "resolve_report" && !isModerator) ||
@@ -359,9 +363,13 @@ Deno.serve(async (req: Request) => {
         return json(400, { error: "شناسهٔ نشان معتبر نیست." });
       }
       if (action === "grant_badge") {
+        const { data: badge, error: badgeError } = await admin.from("badges")
+          .select("id,active").eq("id", badgeId).maybeSingle();
+        if (badgeError) throw badgeError;
+        if (!badge || !badge.active) return json(400, { error: "نشان انتخاب‌شده وجود ندارد یا غیرفعال است." });
         const { error } = await admin.from("user_badges").upsert({
           user_id: targetUserId, badge_id: badgeId, awarded_by: callerData.user.id,
-        });
+        }, { onConflict: "user_id,badge_id" });
         if (error) throw error;
       } else {
         const { error } = await admin.from("user_badges").delete()
