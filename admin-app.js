@@ -736,5 +736,5 @@ async function initAdminApp() {
 }
 initAdminApp().catch(error => {
   console.error("Owj admin init:", error);
-  notice("راه‌اندازی پنل مدیریت ناموفق بود.", true);
+  notice("خطای پنل: " + String(error?.message || error).slice(0, 180), true);
 });
