@@ -50,7 +50,7 @@ const CITIES = [
   { id: "khusf",     name: "خوسف",     lat: 32.7614, lon: 58.8977 },
   { id: "sarayan",   name: "سرایان",   lat: 33.8593, lon: 58.5236 },
   { id: "zirkuh",    name: "زیرکوه",   lat: 33.1725, lon: 59.9027 },
-  // سایر شهرهای ثبت‌شدهٔ خراسان جنوبی؛ بیرجند عمداً از فهرست استان کنار گذاشته می‌شود.
+  // فهرست کامل شهرها و مناطق منتخب خراسان جنوبی، همراه با بیرجند.
     { id: "arian-shahr", name: "آرین‌شهر", lat: 33.33147, lon: 59.22934 },
     { id: "asadieh", name: "اسدیه", lat: 32.91389, lon: 60.01498 },
     { id: "ayask", name: "آیسک", lat: 33.88667, lon: 58.36903 },
@@ -71,7 +71,7 @@ const CITIES = [
     { id: "zohan", name: "زهان", lat: 33.42332, lon: 59.80727 },
 ];
 
-const PROVINCE_CITIES = CITIES.filter(city => !city.isCapital);
+const PROVINCE_CITIES = CITIES;
 
 const PROVINCE_CENTER = [32.9, 58.9];
 const PROVINCE_BBOX = { north: 34.6, south: 30.9, east: 61.3, west: 56.6 };
