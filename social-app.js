@@ -26,7 +26,7 @@ let toastTimer = null;
 let pendingFile = null;
 const signedUrlCache = new Map();
 
-const PROVINCE_CITY_NAMES = ["آرین‌شهر","اسدیه","آیسک","بشرویه","دیهوک","ارسک","اسفدن","عشق‌آباد","اسلامیه","فردوس","گزیک","قاین","حاجی‌آباد","خوسف","خضری دشت‌بیاض","مود","نهبندان","نیمبلوک","قهستان","سرایان","سربیشه","سه‌قلعه","شوسف","طبس","طبس مسینا","زیرکوه","زهان"];
+const PROVINCE_CITY_NAMES = ["بیرجند","آرین‌شهر","اسدیه","آیسک","بشرویه","دیهوک","ارسک","اسفدن","عشق‌آباد","اسلامیه","فردوس","گزیک","قاین","حاجی‌آباد","خوسف","خضری دشت‌بیاض","مود","نهبندان","نیمبلوک","قهستان","سرایان","سربیشه","سه‌قلعه","شوسف","طبس","طبس مسینا","زیرکوه","زهان"];
 let selectedCommunityCity = "all";
 function cityOptions(selected = "") {
   const placeholder = `<option value="" disabled ${selected ? "" : "selected"}>شهر را انتخاب کن</option>`;
@@ -836,7 +836,7 @@ async function loadFeedPage(append = false, overrideKind = null, containerId = "
   }
   const posts = data ?? [];
   if (!posts.length && !append) {
-    container.innerHTML = '<div class="inline-empty">هنوز گزارشی منتشر نشده است. اولین گزارش بیرجند را ثبت کن.</div>';
+    container.innerHTML = '<div class="inline-empty">هنوز گزارشی منتشر نشده است. اولین گزارش شهر خودت را ثبت کن.</div>';
     if (isExplore) $("#loadMoreExplore").hidden = true;
     else {
       $("#loadMorePosts").hidden = true;
@@ -975,7 +975,7 @@ async function renderPost(post, author, likes, liked, comments, commentProfiles 
       <h3 class="post-title">${esc(post.title)}</h3>
       ${post.body ? `<p class="post-body">${esc(post.body)}</p>` : ""}
       ${media}
-      ${post.location_label ? `<div class="post-location">⌖ ${esc(post.location_label)} · بیرجند</div>` : ""}
+      ${(post.city || post.location_label) ? `<div class="post-location">⌖ ${esc(post.city || "خراسان جنوبی")}${post.location_label ? ` · ${esc(post.location_label)}` : ""}</div>` : ""}
       ${pollHtml}
       <div class="post-stats"><span>${likes.toLocaleString("fa-IR")} پسند</span><span>${comments.length.toLocaleString("fa-IR")} دیدگاه قابل نمایش</span></div>
       <div class="post-actions">
@@ -1165,7 +1165,7 @@ async function loadStories() {
     const mediaHtml = button.dataset.storyType === "video"
       ? `<video class="preview-file" src="${esc(safeUrl(url))}" controls autoplay playsinline></video>`
       : `<img class="preview-file" src="${esc(safeUrl(url))}" alt="">`;
-    openModal("استوری بیرجند", `${mediaHtml}<p class="modal-hint">${esc(caption)}</p><small class="chat-time">${dateMetaMarkup(button.dataset.storyCreated)}</small>`);
+    openModal("استوری اوج", `${mediaHtml}<p class="modal-hint">${esc(caption)}</p><small class="chat-time">${dateMetaMarkup(button.dataset.storyCreated)}</small>`);
     if (currentUser && button.dataset.storyAuthor !== currentUser.id) {
       const { error } = await supabase.from("story_views").insert({ story_id: storyId, viewer_id: currentUser.id });
       if (error && error.code !== "23505") console.debug("Story view was not stored:", error.message);
@@ -1188,7 +1188,7 @@ async function loadRooms() {
   $("#roomCount").textContent = String(data?.length ?? 0);
   $("#roomsList").innerHTML = (data ?? []).map(room => `
     <button class="room-option ${room.id === activeRoomId ? "active" : ""}" data-room-id="${esc(room.id)}">
-      <span class="room-icon">${esc(initials(room.title))}</span><span><b>${esc(room.title)}</b><small>${esc(room.city || "بیرجند")}</small></span><span>›</span>
+      <span class="room-icon">${esc(initials(room.title))}</span><span><b>${esc(room.title)}</b><small>${esc(room.city || "خراسان جنوبی")}</small></span><span>›</span>
     </button>`).join("") || '<div class="inline-empty">اتاق فعالی موجود نیست.</div>';
   $$(".room-option").forEach(button => button.addEventListener("click", () => selectRoom(button.dataset.roomId)));
   if (!activeRoomId && data?.length) selectRoom(data[0].id);
@@ -1197,7 +1197,7 @@ async function selectRoom(roomId) {
   activeRoomId = roomId;
   $$(".room-option").forEach(button => button.classList.toggle("active", button.dataset.roomId === roomId));
   const room = $$(".room-option").find(button => button.dataset.roomId === roomId);
-  $("#activeRoomTitle").textContent = room ? $("b", room).textContent : "گفتگوی بیرجند";
+  $("#activeRoomTitle").textContent = room ? $("b", room).textContent : "گفتگوی عمومی";
   $("#activeRoomDescription").textContent = "اتاق عمومی · انتشار فوری";
   if (activeRoomChannel) await supabase.removeChannel(activeRoomChannel);
   await loadRoomMessages();
@@ -1407,7 +1407,7 @@ function openNewGroupConversation() {
   if (!requireAuth() || !requireBackend()) return;
   openModal("ساخت گروه جدید", `
     <form class="modal-form" id="newGroupForm">
-      <label>نام گروه<input name="title" required minlength="3" maxlength="60" placeholder="مثلاً گزارشگران آب‌وهوای بیرجند"></label>
+      <label>نام گروه<input name="title" required minlength="3" maxlength="60" placeholder="مثلاً گزارشگران آب‌وهوای خراسان جنوبی"></label>
       <label>نام کاربری اعضا<input name="usernames" required placeholder="user_one, user_two"></label>
       <div data-form-error class="form-error"></div>
       <button class="modal-submit">ساخت گروه</button>
