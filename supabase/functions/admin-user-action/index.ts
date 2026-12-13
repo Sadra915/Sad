@@ -222,6 +222,7 @@ Deno.serve(async (req: Request) => {
         .eq("id", targetId)
         .maybeSingle();
       if (postError || !post) return json(404, { error: "گزارش موردنظر پیدا نشد." });
+      if (post.author_id !== targetUserId) return json(400, { error: "شناسهٔ صاحب پست با گزارش انتخاب‌شده مطابقت ندارد." });
       if (!["rain", "dust", "snow", "storm"].includes(post.kind)) {
         return json(400, { error: "فقط گزارش‌های هواشناسی می‌توانند نشان اعتبار بگیرند." });
       }
