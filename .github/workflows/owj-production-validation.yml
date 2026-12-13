@@ -49,6 +49,8 @@ jobs:
         run: node --test tests/owj-admin-panel-regression.test.mjs
       - name: Test ads and growth funnel
         run: node --test tests/owj-ads-growth.test.mjs
+      - name: Test Sad Nature Bot isolation and image cache
+        run: node --test tests/owj-nature-bot.test.mjs
       - name: Validate manifest
         run: node -e "JSON.parse(require('fs').readFileSync('manifest.json','utf8'))"
       - uses: denoland/setup-deno@v2
