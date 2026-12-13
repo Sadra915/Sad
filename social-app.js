@@ -1922,15 +1922,17 @@ async function maybeRenderAd(postCount) {
   const feed = $("#feedList");
   const old = $(".ad-inline-card", feed);
   old?.remove();
-  if (!feed || postCount < 5 || (profile?.premium_tick && (!profile.premium_expires_at || new Date(profile.premium_expires_at) > new Date()))) return;
+  if (!feed || postCount < 5) return;
   const now = new Date().toISOString();
-  const { data } = await supabase.from("ad_campaigns")
-    .select("id,title,body,creative_path,destination_url,placement,target_city,starts_at,ends_at")
-    .eq("status", "approved").eq("target_city", "بیرجند").eq("placement", "feed_inline")
+  const { data, error } = await supabase.from("ad_campaigns")
+    .select("id,title,body,creative_path,destination_url,placement,target_city,starts_at,ends_at,premium_excluded")
+    .eq("status", "approved").in("target_city", ["بیرجند", "همه شهرها"]).eq("placement", "feed_inline")
     .or(`starts_at.is.null,starts_at.lte.${now}`)
     .or(`ends_at.is.null,ends_at.gt.${now}`)
-    .order("created_at", { ascending: false }).limit(1);
-  const ad = data?.[0];
+    .order("created_at", { ascending: false }).limit(10);
+  if (error) { console.debug("Ad campaigns unavailable", error.message); return; }
+  const isPremium = !!(profile?.premium_tick && (!profile.premium_expires_at || new Date(profile.premium_expires_at) > new Date()));
+  const ad = (data || []).find(item => !isPremium || !item.premium_excluded);
   if (!ad) return;
   const image = ad.creative_path ? await signedUrl(ad.creative_path) : "";
   const markup = `<article class="ad-inline-card" data-ad-id="${esc(ad.id)}">
