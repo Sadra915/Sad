@@ -1082,12 +1082,12 @@ function kindLabel(kind) {
   return ({ general: "گزارش محلی", rain: "بارش", dust: "گردوغبار", snow: "برف", storm: "باد و طوفان" })[kind] || "گزارش";
 }
 function wirePostActions(container = document) {
-  $(".like-post", container).forEach(button => {
+  $$(".like-post", container).forEach(button => {
     if (button.dataset.bound) return;
     button.dataset.bound = "1";
     button.addEventListener("click", () => toggleLike(button.dataset.postId, button));
   });
-  $(".reaction-chip[data-post-reaction]", container).forEach(button => {
+  $$(".reaction-chip[data-post-reaction]", container).forEach(button => {
     if (button.dataset.reactionBound) return;
     button.dataset.reactionBound = "1";
     button.addEventListener("click", () => togglePostReaction(button.dataset.postId, button.dataset.postReaction, button));
@@ -1298,7 +1298,7 @@ function renderStoryReactionButtons(storyId,reactions=[]){
  }).join("");
 }
 function wireStoryReactionButtons(storyId){
- $("#storyReactionBar [data-story-reaction]").forEach(button=>{
+ $$("#storyReactionBar [data-story-reaction]").forEach(button=>{
   if(button.dataset.bound)return;
   button.dataset.bound="1";
   button.addEventListener("click",()=>toggleStoryReaction(storyId,button.dataset.storyReaction,button));
