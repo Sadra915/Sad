@@ -401,13 +401,16 @@ Deno.serve(async (req: Request) => {
       expires_at: expiresAt,
       metadata: actionMetadata,
     });
-    if (auditError) throw auditError;
+    const badgeAuditWarning = !!auditError && ["grant_badge", "revoke_badge"].includes(action);
+    if (auditError && !badgeAuditWarning) throw auditError;
+    if (badgeAuditWarning) console.error("Badge changed but moderation audit insert failed", { code: auditError.code, message: auditError.message });
 
     return json(200, {
       success: true,
       action,
       target_user_id: targetUserId,
       target_id: targetId,
+      audit_warning: badgeAuditWarning,
     });
   } catch (error) {
     const err = error as { message?: string; code?: string; details?: string };
