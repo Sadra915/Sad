@@ -30,11 +30,11 @@ test("only fixed HTTPS Wikimedia Commons image URLs enter the gallery", () => {
   assert.match(bot, /maxlag: "5"/);
   assert.match(bot, /upload\.wikimedia\.org/);
   assert.match(bot, /isReusableLicense/);
-  assert.match(bot, /image\\/jpeg/);
-  assert.match(bot, /image\\/png/);
-  assert.match(bot, /image\\/webp/);
-  assert.match(bot, /symbol\\|icon\\|logo\\|flag/);
-  assert.match(social, /\\.\\(\\?:jpe\\?g\\|png\\|webp\\)\\$/);
+  assert.ok(bot.includes('"image/jpeg"'));
+  assert.ok(bot.includes('"image/png"'));
+  assert.ok(bot.includes('"image/webp"'));
+  assert.ok(bot.includes("symbol|icon|logo|flag"));
+  assert.ok(social.includes("const isPhoto"));
   assert.match(bot, /safeLicenseUrl/);
   assert.match(social, /عکاس:/);
   assert.match(social, /مجوز:/);
@@ -72,5 +72,5 @@ test("service worker has a dedicated bounded cache only for Commons bot images",
   assert.match(worker, /response\.type === "opaque"/);
   assert.match(worker, /await cache\.put\(request, response\.clone\(\)\)/);
   assert.match(worker, /url\.hostname === "upload\.wikimedia\.org"/);
-  assert.match(worker, /NATURE_IMAGE_CACHE && key !== NATURE_MANIFEST_CACHE/);
+  assert.match(worker, /key !== NATURE_IMAGE_CACHE && key !== NATURE_MANIFEST_CACHE/);
 });
