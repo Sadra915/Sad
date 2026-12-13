@@ -792,7 +792,7 @@ function ticksMarkup(user) {
   if (user?.active_user) ticks.push('<span class="active-tag">فعال</span>');
   return ticks.join("");
 }
-async function avatarMarkup(user, sizeClass = "") {
+async async function avatarMarkup(user, sizeClass = "") {
   const url = user?.avatar_path ? await signedUrl(user.avatar_path) : "";
   const frame = user?.avatar_frame_slug ? esc(user.avatar_frame_slug) : "";
   const preset = user?.avatar_preset_slug ? esc(user.avatar_preset_slug) : "";
@@ -1591,7 +1591,7 @@ async function loadSaved() {
   $("#savedFeed").innerHTML = (posts ?? []).map(post => `
     <article class="post-card"><b>${esc(post.title)}</b><p class="post-body">${esc(post.body)}</p><small class="chat-time">${esc(dateLabel(post.created_at))}</small></article>`).join("");
 }
-async function loadProfileView() {
+async async function loadProfileView() {
   if (!requireAuth() || !requireBackend()) return;
   await loadMyProfile();
   if (!profile) {
@@ -1637,11 +1637,36 @@ function openEditProfile() {
       <label>نام نمایشی<input name="display_name" required minlength="2" maxlength="40" value="${esc(profile.display_name || "")}"></label>
       <label>نام کاربری<input name="username" required pattern="[A-Za-z0-9_]{3,24}" minlength="3" maxlength="24" value="${esc(profile.username || "")}"></label>
       <label>معرفی کوتاه<textarea name="bio" maxlength="300">${esc(profile.bio || "")}</textarea></label>
-      <label>تصویر آواتار<input name="avatar_file" type="file" accept="image/*"></label>
+      <label>تصویر آواتار<input name="avatar_file" type="file" accept="image/jpeg,image/png,image/webp"></label>
+      ${profile.avatar_path ? '<button type="button" class="secondary-button" id="removeAvatarButton">حذف تصویر پروفایل</button>' : ''}
       <label>کاور پروفایل<input name="cover_file" type="file" accept="image/*"></label>
       <label>حساب<select name="is_private"><option value="false">عمومی</option><option value="true" ${profile.is_private ? "selected" : ""}>خصوصی</option></select></label>
-      <button class="modal-submit">ذخیرهٔ تغییرات</button>
+      <div data-form-error class="form-error"></div><button type="submit" class="modal-submit">ذخیرهٔ تغییرات</button>
     </form>`);
+  $("#removeAvatarButton")?.addEventListener("click", async () => {
+    const button = $("#removeAvatarButton");
+    if (!profile?.avatar_path || !button) return;
+    if (!confirm("تصویر پروفایل حذف شود؟")) return;
+    button.disabled = true;
+    try {
+      const oldPath = profile.avatar_path;
+      const { data: saved, error } = await supabase.from("profiles")
+        .update({ avatar_path: null }).eq("id", currentUser.id)
+        .select("id").maybeSingle();
+      if (error) throw error;
+      if (!saved) throw new Error("حذف تصویر ذخیره نشد؛ دسترسی حساب را بررسی کن.");
+      signedUrlCache.delete(oldPath);
+      await supabase.storage.from("owj-media").remove([oldPath]);
+      closeModal();
+      await loadMyProfile();
+      await loadProfileView();
+      updateAuthHeader();
+      toast("تصویر پروفایل حذف شد.");
+    } catch (error) {
+      button.disabled = false;
+      toast(error.message || "حذف تصویر انجام نشد.", true);
+    }
+  });
   $("#editProfileForm").addEventListener("submit", async event => {
     event.preventDefault();
     const form = event.currentTarget;
