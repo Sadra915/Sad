@@ -269,7 +269,9 @@ async function openUserActions(userId, displayName) {
         });
         const { data: verifyRows, error: verifyError } = await supabase.from("user_badges").select("badge_id").eq("user_id", userId).eq("badge_id", form.badge_id);
         const isGranted = (verifyRows || []).length > 0;
-        const expected = form.badge_action === "grant_badge" ? isGranted : !isGranted;
+        const expected = typeof data?.badge_verified === "boolean"
+          ? data.badge_verified === (form.badge_action === "grant_badge")
+          : (form.badge_action === "grant_badge" ? isGranted : !isGranted);
         if (!expected) {
           if (submit) { submit.disabled = false; submit.textContent = "ثبت نشان"; }
           const detail = data?.detail ? " [" + (data.stage || "server") + "] " + data.detail : "";
