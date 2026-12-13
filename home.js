@@ -2,7 +2,8 @@
   const $ = (selector, root = document) => root.querySelector(selector);
   let city = PROVINCE_CITIES.find(item => item.id === (localStorage.getItem("owj_weather_city") || "qayen")) || PROVINCE_CITIES.find(item => item.id === "qayen");
   let weatherChart = null;
-  let currentWeatherData = null;\n  let weatherRequestId = 0;
+  let currentWeatherData = null;
+  let weatherRequestId = 0;
   const labels = {
     0: "آسمان صاف", 1: "عمدتاً صاف", 2: "نیمه‌ابری", 3: "ابری",
     45: "مه‌آلود", 48: "مه یخ‌زن", 51: "نم‌نم باران", 53: "بارش ریز",
