@@ -1922,7 +1922,7 @@ async function maybeRenderAd(postCount) {
   const feed = $("#feedList");
   const old = $(".ad-inline-card", feed);
   old?.remove();
-  if (!feed || postCount < 5) return;
+  if (!feed) return;
   const now = new Date().toISOString();
   const { data, error } = await supabase.from("ad_campaigns")
     .select("id,title,body,creative_path,destination_url,placement,target_city,starts_at,ends_at,premium_excluded")
@@ -1940,10 +1940,10 @@ async function maybeRenderAd(postCount) {
     <div><small>محتوای حمایت‌شده</small><b>${esc(ad.title)}</b><p>${esc(ad.body || "")}</p></div>
     <a href="${esc(safeUrl(ad.destination_url || "#"))}" target="_blank" rel="noopener" class="ad-click">مشاهده ←</a>
   </article>`;
-  const postCards = $$(".post-card", feed);
-  const insertionPoint = postCards[4];
+  const postCards = $(".post-card", feed);
+  const insertionPoint = postCards[1] || postCards[0];
   if (insertionPoint) insertionPoint.insertAdjacentHTML("afterend", markup);
-  else feed.insertAdjacentHTML("beforeend", markup);
+  else feed.insertAdjacentHTML("afterbegin", markup);
   recordAdEvent(ad.id, "impression", "feed_inline");
   $(".ad-click", feed)?.addEventListener("click", () => recordAdEvent(ad.id, "click", "feed_inline"), { once: true });
 }

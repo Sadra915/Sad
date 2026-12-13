@@ -267,12 +267,17 @@ async function openUserActions(userId, displayName) {
         const { data, error } = await supabase.functions.invoke("admin-user-action", {
           body: { target_user_id: userId, target_type: "user", action: form.badge_action, badge_id: form.badge_id, reason: String(form.badge_reason).trim() },
         });
-        if (error || !data?.success) {
+        const { data: verifyRows, error: verifyError } = await supabase.from("user_badges").select("badge_id").eq("user_id", userId).eq("badge_id", form.badge_id);
+        const isGranted = (verifyRows || []).length > 0;
+        const expected = typeof data?.badge_verified === "boolean"
+          ? data.badge_verified === (form.badge_action === "grant_badge")
+          : (form.badge_action === "grant_badge" ? isGranted : !isGranted);
+        if (!expected) {
           if (submit) { submit.disabled = false; submit.textContent = "ثبت نشان"; }
           const detail = data?.detail ? " [" + (data.stage || "server") + "] " + data.detail : "";
-          return notice((data?.error || error?.message || "اعطای نشان انجام نشد.") + detail, true);
+          return notice((data?.error || error?.message || verifyError?.message || "تغییر نشان در پایگاه داده تأیید نشد.") + detail, true);
         }
-        notice(form.badge_action === "grant_badge" ? "نشان با موفقیت اعطا شد." : "نشان لغو شد.");
+        notice((form.badge_action === "grant_badge" ? "نشان در حساب کاربر ثبت شد." : "نشان از حساب کاربر برداشته شد.") + (data?.audit_warning ? " (ثبت تاریخچه مدیریتی با هشدار مواجه شد.)" : ""));
         await openUserActions(userId, displayName);
       });
     }
@@ -467,13 +472,19 @@ async function loadCampaigns() {
   panel.innerHTML = (data ?? []).map(campaign => {
     const metrics = eventCounts.get(campaign.id) || { impressions: 0, clicks: 0 };
     const ctr = metrics.impressions ? (metrics.clicks / metrics.impressions * 100).toFixed(1) : "0.0";
+    const expired = !!(campaign.ends_at && new Date(campaign.ends_at) <= new Date());
+    const needsFeedActivation = campaign.status !== "approved" || expired || campaign.placement !== "feed_inline" || campaign.premium_excluded;
     return `
-    <div class="ad-row"><span><b>${escapeHtml(campaign.title)}</b><small style="display:block;color:#9aaab4">${escapeHtml(campaign.placement)} · ${escapeHtml(campaign.target_city)} · ${escapeHtml(campaign.status)}<br>نمایش: ${metrics.impressions.toLocaleString("fa-IR")} · کلیک: ${metrics.clicks.toLocaleString("fa-IR")} · CTR: ${ctr}%<br>سقف روزانه: ${campaign.daily_impression_cap ?? "—"} · بودجه ثبت‌شده: ${campaign.total_budget ?? "—"} · ${campaign.premium_excluded ? "بدون نمایش به پرمیوم" : "نمایش برای همه"}</small></span><span><button class="back" data-toggle-ad="${escapeHtml(campaign.id)}" data-state="${escapeHtml(campaign.status)}">${campaign.status === "approved" ? "توقف" : "فعال‌سازی"}</button></span></div>`; }).join("") || '<p class="footnote">کمپینی ثبت نشده است.</p>';
+    <div class="ad-row"><span><b>${escapeHtml(campaign.title)}</b><small style="display:block;color:#9aaab4">${escapeHtml(campaign.placement)} · ${escapeHtml(campaign.target_city)} · ${escapeHtml(campaign.status)}${expired ? " · پایان‌یافته" : ""}<br>نمایش: ${metrics.impressions.toLocaleString("fa-IR")} · کلیک: ${metrics.clicks.toLocaleString("fa-IR")} · CTR: ${ctr}%<br>سقف روزانه: ${campaign.daily_impression_cap ?? "—"} · بودجه ثبت‌شده: ${campaign.total_budget ?? "—"} · ${campaign.premium_excluded ? "بدون نمایش به پرمیوم" : "نمایش برای همه"}</small></span><span><button class="back" data-toggle-ad="${escapeHtml(campaign.id)}" data-state="${escapeHtml(campaign.status)}" data-repair="${needsFeedActivation ? "true" : "false"}">${needsFeedActivation ? "فعال‌سازی در فید" : "توقف"}</button></span></div>`;
+  }).join("") || '<p class="footnote">کمپینی ثبت نشده است.</p>';
   $$("[data-toggle-ad]").forEach(button => button.addEventListener("click", async () => {
     if (!requireRole(["owner","admin","ads_manager"])) return;
-    const next = button.dataset.state === "approved" ? "paused" : "approved";
+    const repair = button.dataset.repair === "true";
+    const patch = repair
+      ? { status: "approved", placement: "feed_inline", target_city: "همه شهرها", starts_at: new Date().toISOString(), ends_at: null, premium_excluded: false, reviewed_by: adminUser.id, reviewed_at: new Date().toISOString(), review_note: "تمدید و فعال‌سازی در فید برای همه شهرها." }
+      : { status: "paused", reviewed_by: adminUser.id, reviewed_at: new Date().toISOString(), review_note: "توقف از پنل مدیریت." };
     const { error: updateError } = await supabase.from("ad_campaigns")
-      .update({ status: next, reviewed_by: adminUser.id, reviewed_at: new Date().toISOString(), review_note: "تغییر وضعیت از پنل مدیریت." })
+      .update(patch)
       .eq("id", button.dataset.toggleAd);
     if (updateError) return notice(updateError.message, true);
     notice("وضعیت کمپین تغییر کرد.");
@@ -487,7 +498,7 @@ function openNewCampaign() {
       <label>عنوان<input name="title" required minlength="3" maxlength="120" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"></label>
       <label>متن تبلیغ<textarea name="body" maxlength="500" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"></textarea></label>
       <label>پیوند مقصد<input name="destination_url" type="url" placeholder="https://" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"></label>
-      <label>جایگاه<select name="placement" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"><option value="home_banner">بنر صفحهٔ اصلی</option><option value="feed_inline">بین پست‌های اکسپلور</option><option value="weather_panel">پنل هواشناسی</option><option value="explore_featured">اکسپلور ویژه</option></select></label>\n      <label>محدوده نمایش<select name="target_city" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"><option value="بیرجند">بیرجند</option><option value="همه شهرها">همه شهرها</option></select></label>\n      <label>بودجه کل کمپین<input name="total_budget" type="number" min="0" step="1000" placeholder="اختیاری" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"></label>\n      <label style="display:flex;align-items:center;gap:8px"><input name="premium_excluded" type="checkbox" checked> عدم نمایش به کاربران پرمیوم</label>
+      <label>جایگاه<select name="placement" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"><option value="feed_inline">داخل فید (پس از چند پست)</option></select></label>\n      <label>محدوده نمایش<select name="target_city" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"><option value="همه شهرها">همه شهرها</option><option value="بیرجند">فقط بیرجند</option></select></label>\n      <label>بودجه کل کمپین<input name="total_budget" type="number" min="0" step="1000" placeholder="اختیاری" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"></label>\n      <label style="display:flex;align-items:center;gap:8px"><input name="premium_excluded" type="checkbox"> عدم نمایش به کاربران پرمیوم</label>
       <label>شروع<input name="starts_at" type="datetime-local" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"></label>
       <label>پایان<input name="ends_at" type="datetime-local" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"></label>
       <label>سقف نمایش روزانه<input name="daily_impression_cap" type="number" min="1" placeholder="بدون سقف" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"></label>
@@ -496,6 +507,7 @@ function openNewCampaign() {
   $("#newCampaignForm").addEventListener("submit", async event => {
     event.preventDefault();
     const form = Object.fromEntries(new FormData(event.currentTarget));
+    if (form.starts_at && form.ends_at && new Date(form.ends_at) <= new Date(form.starts_at)) return notice("زمان پایان باید بعد از زمان شروع باشد.", true);
     const { error } = await supabase.from("ad_campaigns").insert({
       advertiser_id: adminUser.id,
       title: String(form.title).trim(),
@@ -515,7 +527,7 @@ function openNewCampaign() {
     });
     if (error) return notice(error.message, true);
     closeModal();
-    notice("کمپین ساخته شد. بودجه فقط به‌عنوان سقف/برآورد ثبت شده و اتصال پرداخت یا محاسبه هزینه هنوز فعال نیست.");
+    notice("کمپین در فید ثبت و فعال شد. بدون زمان پایان، تا توقف دستی فعال می‌ماند. بودجه هنوز صرفاً اطلاعاتی است.");
     await loadCampaigns();
     await loadDashboard();
   });
