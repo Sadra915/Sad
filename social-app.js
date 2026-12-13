@@ -596,7 +596,6 @@ async function uploadMedia(file, folder) {
         if (payload?.error) message = String(payload.error);
       }
     } catch {
-      // Keep the SDK error when the response body is not JSON.
     }
     throw new Error(message);
   }
