@@ -32,7 +32,7 @@ test("admin only offers supported placement and renews expired campaigns", () =>
 
 test("admin and feed assets use the new cache versions", () => {
   assert.ok(html.includes("admin-app.js?v=20261213d"));
-  assert.ok(sw.includes("owj-v35-social-post-story-fixes"));
+  assert.ok(sw.includes("owj-v36-chat-history-default"));
 });
 
 test("JPEG stories use the media policy contract instead of a nonexistent allowed flag", () => {
@@ -59,4 +59,15 @@ test("admin actions reveal server-side failure details and validate suspension d
   assert.ok(admin.includes("error.context.clone().json()"));
   assert.ok(admin.includes("برای تعلیق موقت، مقدار مدت را وارد کن."));
   assert.ok(admin.includes("مرحله: "));
+});
+
+test("chat opens the most recently active room before falling back to the configured city", () => {
+  const roomLoader = social.slice(
+    social.indexOf("async function loadRooms()"),
+    social.indexOf("async function selectRoom"),
+  );
+  assert.ok(roomLoader.includes('supabase.from("chat_messages")'));
+  assert.ok(roomLoader.includes('.order("created_at", { ascending: false })'));
+  assert.ok(roomLoader.includes("const latestRoom = data.find(room => room.id === latestMessage?.room_id);"));
+  assert.ok(roomLoader.includes("selectRoom(latestRoom?.id || preferredCityRoom?.id || data[0].id);"));
 });
