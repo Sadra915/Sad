@@ -359,6 +359,7 @@ function wireNavigation() {
   $("#authButton").addEventListener("click", openAuthModal);
   $("#profileButton").addEventListener("click", () => switchView("profile"));
   $("#markNotificationsRead")?.addEventListener("click", markAllNotificationsRead);
+  $("#markNotificationsRead")?.addEventListener("click", markAllNotificationsRead);
   $("#openComposer").addEventListener("click", openComposer);
   $("#composerTrigger").addEventListener("click", openComposer);
   $("#mobileCreate").addEventListener("click", openComposer);
