@@ -214,6 +214,7 @@ Deno.serve(async (req: Request) => {
     }
 
     let actionMetadata: Record<string, unknown> = {};
+    let badgeVerified: boolean | null = null;
 
     if (action === "verify_weather_post" || action === "unverify_weather_post") {
       const verified = action === "verify_weather_post";
@@ -385,7 +386,12 @@ Deno.serve(async (req: Request) => {
           .eq("user_id", targetUserId).eq("badge_id", badgeId);
         if (error) throw error;
       }
-      actionMetadata = { badge_id: badgeId };
+      const { data: verifiedBadge, error: badgeVerifyError } = await admin.from("user_badges")
+        .select("badge_id").eq("user_id", targetUserId).eq("badge_id", badgeId).maybeSingle();
+      if (badgeVerifyError) throw badgeVerifyError;
+      badgeVerified = !!verifiedBadge;
+      if (badgeVerified !== (action === "grant_badge")) throw new Error("badge_persistence_verification_failed");
+      actionMetadata = { badge_id: badgeId, verified: badgeVerified };
     } else if (action === "warn") {
       actionMetadata = { warning: true };
     }
@@ -411,6 +417,7 @@ Deno.serve(async (req: Request) => {
       target_user_id: targetUserId,
       target_id: targetId,
       audit_warning: badgeAuditWarning,
+      badge_verified: badgeVerified,
     });
   } catch (error) {
     const err = error as { message?: string; code?: string; details?: string };
