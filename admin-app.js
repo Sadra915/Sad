@@ -760,7 +760,7 @@ async function loadWeatherVerificationQueue() {
   }));
   const rows = [...observationRows, ...postRows];
   panel.innerHTML = rows.join("") || '<p class="footnote">گزارش هواشناسیِ جدیدی برای اعتبارسنجی وجود ندارد.</p>';
-  $("[data-verify-weather]", panel).forEach(button => button.addEventListener("click", () =>
+  $$("[data-verify-weather]", panel).forEach(button => button.addEventListener("click", () =>
     verifyWeatherPost(button.dataset.verifyWeather, button.dataset.authorId, button)));
   $$("[data-review-observation]", panel).forEach(button => button.addEventListener("click", () =>
     reviewWeatherObservation(button.dataset.reviewObservation, button.dataset.reviewAction)));
