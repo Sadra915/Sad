@@ -1,4 +1,4 @@
-const CACHE_VERSION = "owj-v37-admin-query-collections";
+const CACHE_VERSION = "owj-v38-owner-self-actions";
 const SHELL_CACHE = CACHE_VERSION + "-shell";
 const DATA_CACHE = CACHE_VERSION + "-weather";
 const SHELL_FILES = [

@@ -137,7 +137,6 @@ Deno.serve(async (req: Request) => {
     if ((targetUserId !== null && !validUuid(targetUserId)) ||
         (targetId !== null && !validUuid(targetId)) ||
         (targetUserId === null && !["hide_content", "remove_content", "resolve_report", "verify_weather_post", "unverify_weather_post", "verify_weather_observation", "unverify_weather_observation", "reject_weather_observation"].includes(action)) ||
-        (targetUserId === callerData.user.id && !["grant_badge", "revoke_badge"].includes(action)) ||
         reason.length < 5 || reason.length > 1000) {
       return json(400, { error: "اطلاعات اقدام مدیریتی معتبر نیست." });
     }

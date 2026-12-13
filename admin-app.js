@@ -53,6 +53,19 @@ function requireRole(allowed) {
   return true;
 }
 
+async function adminActionFailure(data, error, fallback) {
+  let failure = data;
+  if (error?.context instanceof Response) {
+    try { failure = await error.context.clone().json(); } catch { failure = data; }
+  }
+  const detail = [
+    failure?.stage ? "مرحله: " + failure.stage : "",
+    failure?.code ? "کد: " + failure.code : "",
+    failure?.detail || "",
+  ].filter(Boolean).join(" · ");
+  return (failure?.error || error?.message || fallback) + (detail ? " · " + detail : "");
+}
+
 async function ensureAdmin() {
   const { data: sessionData } = await supabase.auth.getSession();
   const user = sessionData.session?.user;
@@ -385,7 +398,7 @@ async function moderateReportedContent(reportId, targetType, targetId, targetUse
       reason: reason.trim(),
     },
   });
-  if (error || !data?.success) return notice(data?.error || "مخفی‌سازی انجام نشد.", true);
+  if (error || !data?.success) return notice(await adminActionFailure(data, error, "مخفی‌سازی انجام نشد."), true);
   await resolveReport(reportId, "resolved", "محتوا پس از بررسی مخفی شد.");
 }
 async function removeReportedContent(reportId, targetType, targetId, targetUserId) {
@@ -396,7 +409,7 @@ async function removeReportedContent(reportId, targetType, targetId, targetUserI
   const { data, error } = await supabase.functions.invoke("admin-user-action", {
     body: { target_user_id: targetUserId || null, target_type: targetType, target_id: targetId, action: "remove_content", reason: reason.trim() },
   });
-  if (error || !data?.success) return notice(data?.error || "حذف محتوا انجام نشد.", true);
+  if (error || !data?.success) return notice(await adminActionFailure(data, error, "حذف محتوا انجام نشد."), true);
   await resolveReport(reportId, "resolved", "محتوا پس از بررسی مدیر حذف شد: " + reason.trim());
 }
 async function resolveReport(reportId, reportStatus, reason = "گزارش بررسی شد.") {
@@ -410,7 +423,7 @@ async function resolveReport(reportId, reportStatus, reason = "گزارش برر
       target_type: "user",
     },
   });
-  if (error || !data?.success) return notice(data?.error || "بستن گزارش ناموفق بود.", true);
+  if (error || !data?.success) return notice(await adminActionFailure(data, error, "بستن گزارش ناموفق بود."), true);
   notice("گزارش به‌روزرسانی شد.");
   await loadReportQueue();
   await loadDashboard();
@@ -460,7 +473,7 @@ async function reviewRequest(requestId, userId, type, status) {
       const { data, error } = await supabase.functions.invoke("admin-user-action", {
         body: { target_user_id: userId, target_type: "user", action, reason },
       });
-      if (error || !data?.success) return notice(data?.error || "اعطای نشان انجام نشد.", true);
+      if (error || !data?.success) return notice(await adminActionFailure(data, error, "اعطای نشان انجام نشد."), true);
     }
   }
   const { error } = await supabase.from("account_requests").update({
@@ -629,7 +642,7 @@ async function reviewWeatherObservation(observationId, action) {
       reason: reason.trim(),
     },
   });
-  if (error || !data?.success) return notice(data?.error || "بررسی گزارش انجام نشد.", true);
+  if (error || !data?.success) return notice(await adminActionFailure(data, error, "بررسی گزارش انجام نشد."), true);
   notice(approved ? "گزارش مردمی تأیید شد." : "گزارش مردمی رد شد.");
   await loadWeatherVerificationQueue();
   await loadModerationHistory();
@@ -647,7 +660,7 @@ async function verifyWeatherPost(postId, authorId) {
       reason: reason.trim(),
     },
   });
-  if (error || !data?.success) return notice(data?.error || "تأیید گزارش انجام نشد.", true);
+  if (error || !data?.success) return notice(await adminActionFailure(data, error, "تأیید گزارش انجام نشد."), true);
   notice("گزارش اعتبارسنجی شد؛ نشان‌های واجد شرایط به‌روزرسانی می‌شوند.");
   await loadWeatherVerificationQueue();
   await loadModerationHistory();

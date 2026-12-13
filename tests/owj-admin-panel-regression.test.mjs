@@ -31,8 +31,8 @@ test("admin only offers supported placement and renews expired campaigns", () =>
 });
 
 test("admin and feed assets use the new cache versions", () => {
-  assert.ok(html.includes("admin-app.js?v=20261213e"));
-  assert.ok(sw.includes("owj-v37-admin-query-collections"));
+  assert.ok(html.includes("admin-app.js?v=20261213f"));
+  assert.ok(sw.includes("owj-v38-owner-self-actions"));
 });
 
 test("JPEG stories use the media policy contract instead of a nonexistent allowed flag", () => {
@@ -78,4 +78,20 @@ test("admin iterates repeated action controls with querySelectorAll collections"
   assert.ok(admin.includes('$$("[data-remove-report]")'));
   assert.ok(admin.includes('$$("[data-verify-weather]", panel)'));
   assert.ok(admin.includes('$$("[data-review-observation]", panel)'));
+});
+
+
+test("owner can use administrative actions on their own account while other staff remain blocked", () => {
+  const validationStart = edge.indexOf("if ((targetUserId !== null");
+  const roleStart = edge.indexOf("const role = String(callerRole.role);", validationStart);
+  assert.ok(validationStart >= 0 && roleStart > validationStart);
+  const preRoleValidation = edge.slice(validationStart, roleStart);
+  assert.ok(!preRoleValidation.includes("targetUserId === callerData.user.id"));
+  assert.ok(edge.includes('if (targetUserId === callerData.user.id && !isOwner)'));
+});
+
+test("admin moderation failures expose server stage and database detail to the panel", () => {
+  assert.ok(admin.includes("async function adminActionFailure(data, error, fallback)"));
+  assert.ok(admin.includes("failure?.stage ? \"مرحله: \" + failure.stage"));
+  assert.ok(admin.includes("failure?.detail || \"\""));
 });
