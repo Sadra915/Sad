@@ -45,7 +45,7 @@ async function updateContent(
   targetId: string,
   action: string,
 ) {
-  const update = action === "hide_content"
+  const update = action === "hide_content" || targetType === "story"
     ? { status: "hidden" }
     : { status: "hidden", deleted_at: new Date().toISOString() };
 
