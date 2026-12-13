@@ -42,14 +42,14 @@ test("JPEG stories use the media policy contract instead of a nonexistent allowe
 });
 
 test("post scoring can update reputation only from nested trusted trigger execution", () => {
-  assert.ok(regressionMigration.includes("pg_trigger_depth() <= 1"));
-  assert.ok(regressionMigration.includes("Trusted profile fields can only be changed by an administrator"));
+  assert.ok(regressionMigration.toLowerCase().includes("pg_trigger_depth() <= 1"));
+  assert.ok(regressionMigration.toLowerCase().includes("Trusted profile fields can only be changed by an administrator"));
 });
 
 test("anonymous poll visibility checks use a safe follow-status function", () => {
-  assert.ok(regressionMigration.includes("public.owj_is_following_user(p.author_id)"));
-  assert.ok(regressionMigration.includes("create policy \"post polls visible read\""));
-  assert.ok(regressionMigration.includes("create policy \"post poll options visible read\""));
+  assert.ok(regressionMigration.toLowerCase().includes("public.owj_is_following_user(p.author_id)"));
+  assert.ok(regressionMigration.toLowerCase().includes("create policy \"post polls visible read\""));
+  assert.ok(regressionMigration.toLowerCase().includes("create policy \"post poll options visible read\""));
 });
 
 test("admin actions reveal server-side failure details and validate suspension duration", () => {
