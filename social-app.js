@@ -2051,8 +2051,8 @@ function natureBotImageUrl(value) {
     const url = new URL(String(value ?? ""));
     const photoPath = url.pathname.toLowerCase();
     const filename = photoPath.split("/").pop() || "";
-    const isPhoto = /\\.(?:jpe?g|png|webp)$/.test(filename);
-    const looksLikeIcon = /\\b(?:symbol|icon|logo|flag|map|chart|diagram|clipart|coat of arms)\\b/i.test(filename);
+    const isPhoto = /\.(?:jpe?g|png|webp)$/.test(filename);
+    const looksLikeIcon = /\b(?:symbol|icon|logo|flag|map|chart|diagram|clipart|coat of arms)\b/i.test(filename);
     return url.protocol === "https:" &&
       url.hostname === "upload.wikimedia.org" &&
       photoPath.startsWith("/wikipedia/commons/") &&
