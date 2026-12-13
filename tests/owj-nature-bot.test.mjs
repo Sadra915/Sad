@@ -13,7 +13,7 @@ const upload = await read("../supabase/functions/owj-media-upload/index.ts");
 test("Nature Bot has a dedicated Explore gallery, separate from user feed cards", () => {
   assert.match(html, /id="natureBotGrid"/);
   assert.match(html, /id="natureBotStatus"/);
-  assert.match(html, /Sad Nature Bot/);
+  assert.match(html, /ربات طبیعت/);
   assert.match(social, /NATURE_BOT_BUCKET = "owj-nature-bot-cache"/);
   assert.match(social, /function renderNatureBotGallery/);
   assert.match(social, /function openNatureBotImage/);
