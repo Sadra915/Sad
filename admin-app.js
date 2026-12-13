@@ -571,47 +571,137 @@ async function loadCampaigns() {
     await loadCampaigns();
   }));
 }
+async function compressAdImage(file) {
+  if (!(file instanceof File) || !["image/jpeg","image/png","image/webp"].includes(file.type)) {
+    throw new Error("برای تبلیغ فقط تصویر JPG، PNG یا WebP انتخاب کن.");
+  }
+  if (file.size > 15 * 1024 * 1024) throw new Error("حجم تصویر تبلیغ نباید بیشتر از ۱۵ مگابایت باشد.");
+  if (typeof createImageBitmap !== "function") return file;
+  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  try {
+    const scale = Math.min(1, 1800 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("امکان آماده‌سازی تصویر وجود ندارد.");
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/webp", 0.84));
+    if (!blob) throw new Error("بهینه‌سازی تصویر ناموفق بود.");
+    return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".webp", {
+      type: "image/webp", lastModified: Date.now(),
+    });
+  } finally {
+    bitmap.close?.();
+  }
+}
+
+async function uploadAdCreative(file) {
+  const optimized = await compressAdImage(file);
+  const body = new FormData();
+  body.set("folder", "ads");
+  body.set("file", optimized, optimized.name);
+  const { data, error } = await supabase.functions.invoke("owj-media-upload", { body });
+  if (error || !data?.path || data.type !== "image") {
+    let detail = data?.error || error?.message || "آپلود تصویر تبلیغ ناموفق بود.";
+    if (error?.context instanceof Response) {
+      try { detail = (await error.context.clone().json())?.error || detail; } catch { /* use fallback */ }
+    }
+    throw new Error(detail);
+  }
+  return data.path;
+}
+
 function openNewCampaign() {
   if (!requireRole(["owner","admin","ads_manager"])) return;
-  showModal("ایجاد کمپین تبلیغاتی", `
-    <form id="newCampaignForm" style="display:grid;gap:9px;font:10px Vazirmatn">
-      <label>عنوان<input name="title" required minlength="3" maxlength="120" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"></label>
-      <label>متن تبلیغ<textarea name="body" maxlength="500" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"></textarea></label>
-      <label>پیوند مقصد<input name="destination_url" type="url" placeholder="https://" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"></label>
-      <label>جایگاه<select name="placement" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"><option value="feed_inline">داخل فید (پس از چند پست)</option></select></label>\n      <label>محدوده نمایش<select name="target_city" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"><option value="همه شهرها">همه شهرها</option><option value="بیرجند">فقط بیرجند</option></select></label>\n      <label>بودجه کل کمپین<input name="total_budget" type="number" min="0" step="1000" placeholder="اختیاری" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"></label>\n      <label style="display:flex;align-items:center;gap:8px"><input name="premium_excluded" type="checkbox"> عدم نمایش به کاربران پرمیوم</label>
-      <label>شروع<input name="starts_at" type="datetime-local" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"></label>
-      <label>پایان<input name="ends_at" type="datetime-local" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"></label>
-      <label>سقف نمایش روزانه<input name="daily_impression_cap" type="number" min="1" placeholder="بدون سقف" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"></label>
-      <button class="modal-submit">ثبت کمپین</button>
-    </form>`);
-  $("#newCampaignForm").addEventListener("submit", async event => {
+  const markup =
+    '<form id="newCampaignForm" style="display:grid;gap:9px;font:10px Vazirmatn">' +
+    '<label>عنوان<input name="title" required minlength="3" maxlength="120" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"></label>' +
+    '<label>متن تبلیغ<textarea name="body" maxlength="500" placeholder="توضیح کوتاه و روشن" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"></textarea></label>' +
+    '<label>تصویر تبلیغ (اختیاری · JPG/PNG/WebP)<input name="creative_image" type="file" accept="image/jpeg,image/png,image/webp" style="display:block;width:100%;padding:8px;border:1px dashed #b9ccd6;border-radius:10px"></label>' +
+    '<div id="adCreativePreview" style="display:none"><img alt="پیش‌نمایش تصویر تبلیغ" style="display:block;max-width:100%;max-height:180px;object-fit:contain;border-radius:12px"></div>' +
+    '<label>پیوند مقصد<input name="destination_url" type="url" placeholder="https://..." style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"></label>' +
+    '<label>جایگاه نمایش<select name="placement" required style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px">' +
+    '<option value="home_banner">بنر بالای صفحهٔ اصلی</option><option value="feed_inline">بین پست‌های فید</option><option value="weather_panel">پنل هواشناسی</option><option value="explore_featured">بخش ویژهٔ اکسپلور</option></select></label>' +
+    '<label>محدوده نمایش<select name="target_city" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"><option value="همه شهرها">همه شهرها</option><option value="بیرجند">فقط بیرجند</option></select></label>' +
+    '<label>بودجه کل کمپین<input name="total_budget" type="number" min="0" step="1000" placeholder="اختیاری · صرفاً اطلاعاتی" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"></label>' +
+    '<label style="display:flex;align-items:center;gap:8px"><input name="premium_excluded" type="checkbox"> عدم نمایش به کاربران پرمیوم</label>' +
+    '<label>شروع<input name="starts_at" type="datetime-local" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"></label>' +
+    '<label>پایان<input name="ends_at" type="datetime-local" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"></label>' +
+    '<label>سقف نمایش روزانه<input name="daily_impression_cap" type="number" min="1" placeholder="بدون سقف" style="display:block;width:100%;padding:10px;border:1px solid #e4edf1;border-radius:10px"></label>' +
+    '<small class="footnote">بودجه در این نسخه فقط ثبت می‌شود و پرداخت خودکار انجام نمی‌دهد.</small>' +
+    '<button class="modal-submit" type="submit">ثبت و انتشار کمپین</button></form>';
+  showModal("ایجاد کمپین تبلیغاتی", markup);
+  const formEl = $("#newCampaignForm");
+  const imageInput = $('input[name="creative_image"]', formEl);
+  let previewUrl = null;
+  imageInput.addEventListener("change", () => {
+    const file = imageInput.files?.[0];
+    const preview = $("#adCreativePreview", formEl);
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = file ? URL.createObjectURL(file) : null;
+    preview.hidden = !file;
+    preview.style.display = file ? "block" : "none";
+    $("img", preview).src = previewUrl || "";
+  });
+  formEl.addEventListener("submit", async event => {
     event.preventDefault();
-    const form = Object.fromEntries(new FormData(event.currentTarget));
-    if (form.starts_at && form.ends_at && new Date(form.ends_at) <= new Date(form.starts_at)) return notice("زمان پایان باید بعد از زمان شروع باشد.", true);
-    const { error } = await supabase.from("ad_campaigns").insert({
-      advertiser_id: adminUser.id,
-      title: String(form.title).trim(),
-      body: String(form.body || "").trim(),
-      destination_url: String(form.destination_url || "").trim() || null,
-      placement: form.placement,
-      target_city: form.target_city || "بیرجند",
-      status: "approved",
-      starts_at: form.starts_at ? new Date(form.starts_at).toISOString() : new Date().toISOString(),
-      ends_at: form.ends_at ? new Date(form.ends_at).toISOString() : null,
-      daily_impression_cap: form.daily_impression_cap ? Number(form.daily_impression_cap) : null,
-      total_budget: form.total_budget ? Number(form.total_budget) : null,
-      premium_excluded: form.premium_excluded === "on",
-      reviewed_by: adminUser.id,
-      reviewed_at: new Date().toISOString(),
-      review_note: "ایجاد و تأیید توسط مدیر.",
-    });
-    if (error) return notice(error.message, true);
-    closeModal();
-    notice("کمپین در فید ثبت و فعال شد. بدون زمان پایان، تا توقف دستی فعال می‌ماند. بودجه هنوز صرفاً اطلاعاتی است.");
-    await loadCampaigns();
-    await loadDashboard();
+    if (!requireRole(["owner","admin","ads_manager"])) return;
+    const button = $('button[type="submit"]', formEl);
+    button.disabled = true;
+    button.textContent = "در حال ذخیره کمپین…";
+    let creativePath = null;
+    try {
+      const values = Object.fromEntries(new FormData(formEl));
+      const destination = String(values.destination_url || "").trim();
+      if (destination) {
+        const url = new URL(destination);
+        if (!["https:","http:"].includes(url.protocol)) throw new Error("پیوند مقصد باید با https یا http شروع شود.");
+      }
+      if (values.starts_at && values.ends_at && new Date(values.ends_at) <= new Date(values.starts_at)) {
+        throw new Error("زمان پایان باید بعد از زمان شروع باشد.");
+      }
+      const file = imageInput.files?.[0];
+      if (file) {
+        button.textContent = "در حال آپلود تصویر امن…";
+        creativePath = await uploadAdCreative(file);
+      }
+      button.textContent = "در حال ثبت کمپین…";
+      const { error: insertError } = await supabase.from("ad_campaigns").insert({
+        advertiser_id: adminUser.id,
+        title: String(values.title).trim(),
+        body: String(values.body || "").trim(),
+        creative_path: creativePath,
+        destination_url: destination || null,
+        placement: values.placement,
+        target_city: values.target_city || "همه شهرها",
+        status: "approved",
+        starts_at: values.starts_at ? new Date(values.starts_at).toISOString() : new Date().toISOString(),
+        ends_at: values.ends_at ? new Date(values.ends_at).toISOString() : null,
+        daily_impression_cap: values.daily_impression_cap ? Number(values.daily_impression_cap) : null,
+        total_budget: values.total_budget ? Number(values.total_budget) : null,
+        premium_excluded: values.premium_excluded === "on",
+        reviewed_by: adminUser.id,
+        reviewed_at: new Date().toISOString(),
+        review_note: "ایجاد و تأیید توسط مدیر.",
+      });
+      if (insertError) {
+        if (creativePath) await supabase.storage.from("owj-media").remove([creativePath]);
+        throw new Error(insertError.message);
+      }
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      closeModal();
+      notice("کمپین با جایگاه انتخاب‌شده ثبت و فعال شد.");
+      await loadCampaigns();
+      await loadDashboard();
+    } catch (error) {
+      button.disabled = false;
+      button.textContent = "ثبت و انتشار کمپین";
+      notice(error.message || "ثبت کمپین ناموفق بود.", true);
+    }
   });
 }
+
 async function loadWeatherVerificationQueue() {
   const panel = $("#weatherVerificationList");
   if (!panel || !adminUser) return;
