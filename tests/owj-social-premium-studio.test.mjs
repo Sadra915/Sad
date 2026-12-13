@@ -49,7 +49,7 @@ test("social motion is subtle and respects reduced-motion preference", () => {
   assert.ok(css.includes(".story-reaction-bar"));
   assert.ok(css.includes(".studio-preview-panels"));
   assert.ok(css.includes(".notification-card"));
-  assert.ok(worker.includes("owj-v39-social-premium-studio"));
+  assert.ok(worker.includes("owj-v40-social-premium-studio"));
 });
 
 test("social app version is cache-busted when Studio ships", () => {
