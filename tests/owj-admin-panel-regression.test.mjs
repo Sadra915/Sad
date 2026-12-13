@@ -43,7 +43,7 @@ test("JPEG stories use the media policy contract instead of a nonexistent allowe
 
 test("post scoring can update reputation only from nested trusted trigger execution", () => {
   assert.ok(regressionMigration.toLowerCase().includes("pg_trigger_depth() <= 1"));
-  assert.ok(regressionMigration.toLowerCase().includes("Trusted profile fields can only be changed by an administrator"));
+  assert.ok(regressionMigration.toLowerCase().includes("trusted profile fields can only be changed by an administrator"));
 });
 
 test("anonymous poll visibility checks use a safe follow-status function", () => {
