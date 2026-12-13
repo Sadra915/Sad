@@ -488,11 +488,53 @@ async function reviewRequest(requestId, userId, type, status) {
   await loadDashboard();
 }
 
+async function loadGrowthMetrics() {
+  let panel = $("#growthMetrics");
+  const campaignPanel = $("#campaignList");
+  if (!campaignPanel || !adminUser) return;
+  if (!panel) {
+    panel = document.createElement("section");
+    panel.id = "growthMetrics";
+    panel.className = "section panel";
+    panel.style.cssText = "margin:0 0 15px;padding:14px;border:1px solid #e6edf1;border-radius:16px;background:#fff";
+    panel.innerHTML = '<div class="section-title"><h2>ورود و رشد کاربران · ۷ روز اخیر</h2><small>آمار از زمان فعال شدن سنجش بازدید؛ بدون IP و اطلاعات تماس</small></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px"><div><b data-growth="views">—</b><small>بازدید صفحه</small></div><div><b data-growth="visitors">—</b><small>نشست یکتا</small></div><div><b data-growth="signups">—</b><small>ثبت‌نام موفق</small></div><div><b data-growth="posts">—</b><small>اولین پست‌ها</small></div></div><p data-growth-sources class="footnote" style="margin:10px 0 0">در حال دریافت آمار…</p>';
+    campaignPanel.insertAdjacentElement("beforebegin", panel);
+  }
+  const since = new Date(Date.now() - 7 * 86400000).toISOString();
+  const { data, error } = await supabase.from("site_events")
+    .select("session_id,event_type,utm_source,created_at")
+    .gte("created_at", since).limit(5000);
+  if (error) {
+    $("[data-growth-sources]", panel).textContent = "آمار بازدید در دسترس نیست: " + error.message;
+    return;
+  }
+  const events = data ?? [];
+  const pageViews = events.filter(item => item.event_type === "page_view");
+  const sessions = new Set(pageViews.map(item => item.session_id));
+  const signups = events.filter(item => item.event_type === "signup_completed").length;
+  const posts = events.filter(item => item.event_type === "post_published").length;
+  $('[data-growth="views"]', panel).textContent = pageViews.length.toLocaleString("fa-IR");
+  $('[data-growth="visitors"]', panel).textContent = sessions.size.toLocaleString("fa-IR");
+  $('[data-growth="signups"]', panel).textContent = signups.toLocaleString("fa-IR");
+  $('[data-growth="posts"]', panel).textContent = posts.toLocaleString("fa-IR");
+  const sources = new Map();
+  for (const event of pageViews) {
+    const source = event.utm_source || "مستقیم / بدون برچسب";
+    sources.set(source, (sources.get(source) ?? 0) + 1);
+  }
+  const top = [...sources.entries()].sort((a,b) => b[1] - a[1]).slice(0,4)
+    .map(([source,count]) => escapeHtml(source) + ": " + count.toLocaleString("fa-IR")).join(" · ");
+  $("[data-growth-sources]", panel).textContent = top
+    ? "منابع ورودی: " + top
+    : "هنوز بازدید ثبت‌شده‌ای برای این بازه ثبت نشده است.";
+}
+
 async function loadCampaigns() {
   const panel = $("#campaignList");
   if (!panel || !adminUser) return;
+  await loadGrowthMetrics();
   const { data, error } = await supabase.from("ad_campaigns")
-    .select("id,title,body,placement,status,target_city,starts_at,ends_at,daily_impression_cap,total_budget,premium_excluded,created_at")
+    .select("id,title,body,creative_path,destination_url,placement,status,target_city,starts_at,ends_at,daily_impression_cap,total_budget,premium_excluded,created_at")
     .order("created_at", { ascending: false }).limit(30);
   if (error) {
     panel.innerHTML = '<p class="footnote">دسترسی تبلیغات محدود است یا داده‌ای موجود نیست.</p>';
@@ -511,15 +553,15 @@ async function loadCampaigns() {
     const metrics = eventCounts.get(campaign.id) || { impressions: 0, clicks: 0 };
     const ctr = metrics.impressions ? (metrics.clicks / metrics.impressions * 100).toFixed(1) : "0.0";
     const expired = !!(campaign.ends_at && new Date(campaign.ends_at) <= new Date());
-    const needsFeedActivation = campaign.status !== "approved" || expired || campaign.placement !== "feed_inline" || campaign.premium_excluded;
+    const needsFeedActivation = campaign.status !== "approved" || expired;
     return `
-    <div class="ad-row"><span><b>${escapeHtml(campaign.title)}</b><small style="display:block;color:#9aaab4">${escapeHtml(campaign.placement)} · ${escapeHtml(campaign.target_city)} · ${escapeHtml(campaign.status)}${expired ? " · پایان‌یافته" : ""}<br>نمایش: ${metrics.impressions.toLocaleString("fa-IR")} · کلیک: ${metrics.clicks.toLocaleString("fa-IR")} · CTR: ${ctr}%<br>سقف روزانه: ${campaign.daily_impression_cap ?? "—"} · بودجه ثبت‌شده: ${campaign.total_budget ?? "—"} · ${campaign.premium_excluded ? "بدون نمایش به پرمیوم" : "نمایش برای همه"}</small></span><span><button class="back" data-toggle-ad="${escapeHtml(campaign.id)}" data-state="${escapeHtml(campaign.status)}" data-repair="${needsFeedActivation ? "true" : "false"}">${needsFeedActivation ? "فعال‌سازی در فید" : "توقف"}</button></span></div>`;
+    <div class="ad-row"><span><b>${escapeHtml(campaign.title)}</b><small style="display:block;color:#9aaab4">${escapeHtml(campaign.placement)} · ${escapeHtml(campaign.target_city)} · ${escapeHtml(campaign.status)}${expired ? " · پایان‌یافته" : ""}<br>نمایش: ${metrics.impressions.toLocaleString("fa-IR")} · کلیک: ${metrics.clicks.toLocaleString("fa-IR")} · CTR: ${ctr}%<br>سقف روزانه: ${campaign.daily_impression_cap ?? "—"} · بودجه ثبت‌شده: ${campaign.total_budget ?? "—"} · ${campaign.premium_excluded ? "بدون نمایش به پرمیوم" : "نمایش برای همه"}</small></span><span><button class="back" data-toggle-ad="${escapeHtml(campaign.id)}" data-state="${escapeHtml(campaign.status)}" data-repair="${needsFeedActivation ? "true" : "false"}" data-expired="${expired ? "true" : "false"}">${needsFeedActivation ? (expired ? "تمدید و فعال‌سازی" : "فعال‌سازی") : "توقف"}</button></span></div>`;
   }).join("") || '<p class="footnote">کمپینی ثبت نشده است.</p>';
   $$("[data-toggle-ad]").forEach(button => button.addEventListener("click", async () => {
     if (!requireRole(["owner","admin","ads_manager"])) return;
     const repair = button.dataset.repair === "true";
     const patch = repair
-      ? { status: "approved", placement: "feed_inline", target_city: "همه شهرها", starts_at: new Date().toISOString(), ends_at: null, premium_excluded: false, reviewed_by: adminUser.id, reviewed_at: new Date().toISOString(), review_note: "تمدید و فعال‌سازی در فید برای همه شهرها." }
+      ? { status: "approved", ...(button.dataset.expired === "true" ? { starts_at: new Date().toISOString(), ends_at: null } : {}), reviewed_by: adminUser.id, reviewed_at: new Date().toISOString(), review_note: "فعال‌سازی از پنل تبلیغات؛ جایگاه، شهر هدف و تنظیمات کمپین حفظ شدند." }
       : { status: "paused", reviewed_by: adminUser.id, reviewed_at: new Date().toISOString(), review_note: "توقف از پنل مدیریت." };
     const { error: updateError } = await supabase.from("ad_campaigns")
       .update(patch)
