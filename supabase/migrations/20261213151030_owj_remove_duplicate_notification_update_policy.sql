@@ -1,0 +1,1 @@
+DROP POLICY IF EXISTS "notifications recipient read marker" ON public.notifications;
