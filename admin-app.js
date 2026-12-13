@@ -549,13 +549,19 @@ async function loadCampaigns() {
     if (event.event_type === "click") current.clicks++;
     eventCounts.set(event.campaign_id, current);
   });
-  panel.innerHTML = (data ?? []).map(campaign => {
+  const campaignRows = await Promise.all((data ?? []).map(async campaign => ({
+    ...campaign,
+    creativeUrl: campaign.creative_path
+      ? (await supabase.storage.from("owj-media").createSignedUrl(campaign.creative_path, 900)).data?.signedUrl ?? ""
+      : "",
+  })));
+  panel.innerHTML = campaignRows.map(campaign => {
     const metrics = eventCounts.get(campaign.id) || { impressions: 0, clicks: 0 };
     const ctr = metrics.impressions ? (metrics.clicks / metrics.impressions * 100).toFixed(1) : "0.0";
     const expired = !!(campaign.ends_at && new Date(campaign.ends_at) <= new Date());
     const needsFeedActivation = campaign.status !== "approved" || expired;
     return `
-    <div class="ad-row"><span><b>${escapeHtml(campaign.title)}</b><small style="display:block;color:#9aaab4">${escapeHtml(campaign.placement)} · ${escapeHtml(campaign.target_city)} · ${escapeHtml(campaign.status)}${expired ? " · پایان‌یافته" : ""}<br>نمایش: ${metrics.impressions.toLocaleString("fa-IR")} · کلیک: ${metrics.clicks.toLocaleString("fa-IR")} · CTR: ${ctr}%<br>سقف روزانه: ${campaign.daily_impression_cap ?? "—"} · بودجه ثبت‌شده: ${campaign.total_budget ?? "—"} · ${campaign.premium_excluded ? "بدون نمایش به پرمیوم" : "نمایش برای همه"}</small></span><span><button class="back" data-toggle-ad="${escapeHtml(campaign.id)}" data-state="${escapeHtml(campaign.status)}" data-repair="${needsFeedActivation ? "true" : "false"}" data-expired="${expired ? "true" : "false"}">${needsFeedActivation ? (expired ? "تمدید و فعال‌سازی" : "فعال‌سازی") : "توقف"}</button></span></div>`;
+    <div class="ad-row"><span style="display:flex;align-items:flex-start;gap:10px">${campaign.creativeUrl ? `<img src="${escapeHtml(campaign.creativeUrl)}" alt="" style="width:76px;height:60px;object-fit:cover;border-radius:10px;flex-shrink:0">` : `<span style="width:76px;height:60px;border-radius:10px;display:grid;place-items:center;background:#edf4f7;color:#7194a6;flex-shrink:0">بدون عکس</span>`}<span><b>${escapeHtml(campaign.title)}</b><small style="display:block;color:#9aaab4">${escapeHtml(campaign.placement)} · ${escapeHtml(campaign.target_city)} · ${escapeHtml(campaign.status)}${expired ? " · پایان‌یافته" : ""}<br>نمایش: ${metrics.impressions.toLocaleString("fa-IR")} · کلیک: ${metrics.clicks.toLocaleString("fa-IR")} · CTR: ${ctr}%<br>سقف روزانه: ${campaign.daily_impression_cap ?? "—"} · بودجه ثبت‌شده: ${campaign.total_budget ?? "—"} · ${campaign.premium_excluded ? "بدون نمایش به پرمیوم" : "نمایش برای همه"}</small></span><span><button class="back" data-toggle-ad="${escapeHtml(campaign.id)}" data-state="${escapeHtml(campaign.status)}" data-repair="${needsFeedActivation ? "true" : "false"}" data-expired="${expired ? "true" : "false"}">${needsFeedActivation ? (expired ? "تمدید و فعال‌سازی" : "فعال‌سازی") : "توقف"}</button></span></div>`;
   }).join("") || '<p class="footnote">کمپینی ثبت نشده است.</p>';
   $$("[data-toggle-ad]").forEach(button => button.addEventListener("click", async () => {
     if (!requireRole(["owner","admin","ads_manager"])) return;
