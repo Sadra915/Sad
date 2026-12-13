@@ -365,7 +365,7 @@ function wireNavigation() {
     const button = event.target.closest("[data-explore-content]");
     if (!button) return;
     exploreContentFilter = button.dataset.exploreContent || "all";
-    $("#exploreContentFilters button").forEach(item => item.classList.toggle("selected", item === button));
+    $$("#exploreContentFilters button").forEach(item => item.classList.toggle("selected", item === button));
     exploreGalleryOffset = 0;
     void loadExploreGallery(false);
   });
