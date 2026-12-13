@@ -76,7 +76,7 @@ body.dark #adminModal section p,body.dark #adminModal section small,body.dark #a
   <button data-section="ads"><span>▤</span> تبلیغات</button>
   <button data-section="rooms"><span>◌</span> اتاق‌های گفتگو</button>
   <button data-section="settings"><span>⚙</span> تنظیمات</button>
-  <button data-section="security" id="securityNav"><span>🛡</span> امنیت و تست نفوذ</button>
+  <button data-section="security" id="securityNav" hidden><span>🛡</span> امنیت و تست نفوذ</button>
  </nav>
  <div class="side-bottom">اوج · بیرجند<br>تمام اقدامات حساس با کنترل سمت سرور و ثبت تاریخچه انجام می‌شوند.</div>
 </aside>
@@ -101,7 +101,7 @@ body.dark #adminModal section p,body.dark #adminModal section small,body.dark #a
  <section class="section panel" id="users"><div class="section-title"><h2>مدیریت کاربران</h2><small>پس از ورود مدیر، کاربران را جست‌وجو و مدیریت کن</small></div><p class="footnote">جست‌وجوی کاربران و اقدامات مدیریتی پس از احراز نقش نمایش داده می‌شوند.</p></section>
  <section class="section grid-two" id="requests"><div class="panel"><div class="section-title"><h2>درخواست‌های تیک و پرمیوم</h2><small>اعطای دستی توسط مدیر</small></div><div id="requestQueue"><p class="footnote">برای مشاهدهٔ درخواست‌ها وارد پنل مدیریت شوید.</p></div></div><div class="panel" id="ads"><div class="section-title"><h2>وضعیت تبلیغات</h2><small>مدیریت کمپین‌ها</small></div><p class="footnote">آمار و کمپین‌ها پس از ورود مدیر بارگذاری می‌شوند.</p></div></section>
 
- <section class="section panel security-panel" id="security" style="scroll-margin-top:18px">
+ <section class="section panel security-panel" id="security" hidden style="scroll-margin-top:18px">
   <div class="section-title"><div><h2>مرکز امنیت و تست نفوذ</h2><small>بررسی پایگاه داده و گزارش موارد نیازمند اصلاح</small></div><span class="security-date">آخرین بررسی زنده: ۱۳ دسامبر ۲۰۲۶</span></div>
   <div class="security-summary">
    <div><strong id="securityCriticalCount">—</strong><small>بحرانی / بالا</small></div>
