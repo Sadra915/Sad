@@ -113,7 +113,8 @@ function safeImageUrl(value: unknown): string | null {
     if (
       url.protocol !== "https:" ||
       url.hostname !== "upload.wikimedia.org" ||
-      !url.pathname.startsWith("/wikipedia/commons/")
+      !url.pathname.startsWith("/wikipedia/commons/") ||
+      !/\\.(?:jpe?g|png|webp)$/i.test(url.pathname)
     ) return null;
     return url.href;
   } catch {
@@ -144,6 +145,25 @@ function safeLicenseUrl(value: unknown): string | null {
   } catch {
     return null;
   }
+}
+
+function isValidNatureImage(value: unknown): value is NatureImage {
+  if (!value || typeof value !== "object") return false;
+  const item = value as Partial<NatureImage>;
+  const title = String(item.title || "");
+  const description = String(item.description || "");
+  return Boolean(
+    item.id &&
+    natureBotPhotoTextAllowed(title + " " + description) &&
+    safeImageUrl(item.imageUrl) &&
+    safeCommonsUrl(item.sourceUrl) &&
+    item.license &&
+    isReusableLicense(item.license)
+  );
+}
+
+function natureBotPhotoTextAllowed(value: string): boolean {
+  return !/\\b(?:symbol|icon|logo|flag|map|chart|diagram|clipart|coat of arms|weather symbol)\\b/i.test(value);
 }
 
 function isReusableLicense(value: string): boolean {
@@ -200,8 +220,8 @@ async function readManifest(admin: ReturnType<typeof createAdminClient>): Promis
     return {
       ...emptyManifest(),
       ...parsed,
-      items: Array.isArray(parsed.items) ? parsed.items.slice(-MAX_FEED_ITEMS) : [],
-      pool: Array.isArray(parsed.pool) ? parsed.pool.slice(0, MAX_BATCH_SIZE) : [],
+      items: Array.isArray(parsed.items) ? parsed.items.filter(isValidNatureImage).slice(-MAX_FEED_ITEMS) : [],
+      pool: Array.isArray(parsed.pool) ? parsed.pool.filter(isValidNatureImage).slice(0, MAX_BATCH_SIZE) : [],
       seen: Array.isArray(parsed.seen) ? parsed.seen.slice(-MAX_SEEN_IDS) : [],
     };
   } catch {
