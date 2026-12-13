@@ -111,7 +111,10 @@
   const metricNames={relative_humidity_2m:["رطوبت ساعتی","%"],pressure_msl:["فشار هوا","hPa"],cloud_cover:["پوشش ابر","%"],wind_speed_10m:["سرعت باد","km/h"],wind_direction_10m:["جهت باد","°"],dew_point_2m:["نقطه شبنم","°C"],visibility:["دید افقی","m"],uv_index:["شاخص UV",""],temperature_2m_max:["حداکثر دما","°C"],temperature_2m_min:["حداقل دما","°C"],precipitation_sum:["مجموع بارش","mm"],precipitation_probability_max:["احتمال بارش","%"],wind_speed_10m_max:["بیشینه سرعت باد","km/h"],wind_gusts_10m_max:["بیشینه تندباد","km/h"],uv_index_max:["شاخص UV",""],snowfall_sum:["بارش برف","cm"]};
   function renderWeatherExplorer(data) {
     const daily=data?.forecast?.daily,hourly=data?.forecast?.hourly;if(!daily?.time?.length)return;
-    const range=$("#weatherRangeSelect")?.value||"daily",metric=$("#weatherMetricSelect")?.value||"temperature_2m_max";
+    const metric=$("#weatherMetricSelect")?.value||"temperature_2m_max";
+    const hourlyOnly=["relative_humidity_2m","pressure_msl","cloud_cover","wind_speed_10m","wind_direction_10m","dew_point_2m","visibility","uv_index"];
+    const range=hourlyOnly.includes(metric)?"hourly":($("#weatherRangeSelect")?.value||"daily");
+    if(hourlyOnly.includes(metric) && $("#weatherRangeSelect")) $("#weatherRangeSelect").value="hourly";
     const hourlyField={temperature_2m_max:"temperature_2m",temperature_2m_min:"temperature_2m",precipitation_sum:"precipitation_probability",precipitation_probability_max:"precipitation_probability",wind_speed_10m_max:"wind_speed_10m",wind_gusts_10m_max:"wind_speed_10m",uv_index_max:"uv_index",snowfall_sum:"snow_depth",relative_humidity_2m:"relative_humidity_2m",pressure_msl:"pressure_msl",cloud_cover:"cloud_cover",wind_speed_10m:"wind_speed_10m",wind_direction_10m:"wind_direction_10m",dew_point_2m:"dew_point_2m",visibility:"visibility",uv_index:"uv_index"};
     const field=range==="hourly"?(hourlyField[metric]||"temperature_2m"):metric,source=range==="hourly"?hourly:daily,count=range==="hourly"?24:7;
     const times=(source?.time||[]).slice(0,count),values=(source?.[field]||[]).slice(0,count),meta=metricNames[metric]||["وضعیت هوا",""];
