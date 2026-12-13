@@ -222,6 +222,7 @@
       <section id="view-premium" class="view">
         <div class="premium-hero"><div><p class="eyebrow">امکانات کاربردی ویژه</p><h1>اوج پرمیوم ✦</h1><p>ابزارهای بیشتر برای گزارش‌دهی حرفه‌ای، آرشیو شخصی گسترده‌تر و ارسال رسانه باکیفیت.</p><button class="premium-cta" id="requestPremium">درخواست عضویت پرمیوم</button><button class="secondary-button" id="requestBlueTick">درخواست تیک آبی</button></div><div class="premium-cloud">✧</div></div>
         <div class="premium-benefits"><article><span>🎥</span><b>ارسال ویدئو</b><small>MP4 و WebM تا ۲۵ مگابایت</small></article><article><span>🖼️</span><b>تصویر بدون فشرده‌سازی</b><small>حفظ کیفیت اصلی رسانه</small></article><article><span>📍</span><b>۲۰ شهر ذخیره‌شده</b><small>در برابر سقف ۳ شهر در حساب عادی</small></article><article><span>✦</span><b>ظاهرهای اختصاصی</b><small>قاب، پوسته و افکت‌های ویژه</small></article></div>
+        <section class="league-panel watchlist-panel"><div class="section-heading"><div><p class="eyebrow">ابزار شخصی هواشناسی</p><h2>شهرهای موردعلاقهٔ من</h2></div><span class="premium-chip">رایگان: ۳ · پرمیوم: ۲۰</span></div><p class="modal-hint">شهرها را ذخیره کن تا سریع‌تر وضعیت آب‌وهوای نقاط مهم استان را دنبال کنی.</p><form id="weatherWatchlistForm" class="watchlist-form"><select id="watchlistCity" required aria-label="انتخاب شهر"></select><button class="modal-submit" type="submit">افزودن شهر +</button></form><div id="weatherWatchlist" class="watchlist-items"><div class="loading-line">در حال بارگذاری شهرهای ذخیره‌شده…</div></div></section>
         <div class="section-heading"><div><p class="eyebrow">قاب‌ها و پوسته‌ها</p><h2>کاتالوگ ظاهرها</h2></div><span class="premium-chip">FREE + PREMIUM</span></div>
         <div id="cosmeticsGrid" class="cosmetics-grid"><div class="inline-empty">برای دریافت کاتالوگ به دیتابیس اوج متصل شو.</div></div>
       </section>
@@ -266,6 +267,7 @@
   <div id="toast" class="toast" role="status"></div>
 
   <footer class="app-footer"><span>اوج · برای مردم خراسان جنوبی، از آسمان استان.</span><a href="./home.html">بازگشت به هواشناسی</a><a href="./admin.html">پنل مدیریت</a></footer>
+  <script src="./config.js"></script>
   <script type="module" src="./social-app.js"></script>
 <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js").catch(()=>{}));}</script>
 </body>
