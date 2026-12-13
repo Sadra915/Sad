@@ -267,6 +267,10 @@ async function openUserActions(userId, displayName) {
         const { data, error } = await supabase.functions.invoke("admin-user-action", {
           body: { target_user_id: userId, target_type: "user", action: form.badge_action, badge_id: form.badge_id, reason: String(form.badge_reason).trim() },
         });
+        let failure = data;
+        if (!failure && error?.context instanceof Response) {
+          try { failure = await error.context.clone().json(); } catch { failure = null; }
+        }
         const { data: verifyRows, error: verifyError } = await supabase.from("user_badges").select("badge_id").eq("user_id", userId).eq("badge_id", form.badge_id);
         const isGranted = (verifyRows || []).length > 0;
         const expected = typeof data?.badge_verified === "boolean"
@@ -274,8 +278,12 @@ async function openUserActions(userId, displayName) {
           : (form.badge_action === "grant_badge" ? isGranted : !isGranted);
         if (!expected) {
           if (submit) { submit.disabled = false; submit.textContent = "ثبت نشان"; }
-          const detail = data?.detail ? " [" + (data.stage || "server") + "] " + data.detail : "";
-          return notice((data?.error || error?.message || verifyError?.message || "تغییر نشان در پایگاه داده تأیید نشد.") + detail, true);
+          const detail = [
+            failure?.stage ? "مرحله: " + failure.stage : "",
+            failure?.code ? "کد: " + failure.code : "",
+            failure?.detail || verifyError?.message || "",
+          ].filter(Boolean).join(" · ");
+          return notice((failure?.error || error?.message || "تغییر نشان در پایگاه داده تأیید نشد.") + (detail ? " · " + detail : ""), true);
         }
         notice((form.badge_action === "grant_badge" ? "نشان در حساب کاربر ثبت شد." : "نشان از حساب کاربر برداشته شد.") + (data?.audit_warning ? " (ثبت تاریخچه مدیریتی با هشدار مواجه شد.)" : ""));
         await openUserActions(userId, displayName);
@@ -305,6 +313,12 @@ async function openUserActions(userId, displayName) {
     const durationFactor = ({hours:1,days:24,weeks:168,months:720})[formData.duration_unit] || 1;
     const durationHours = durationValue > 0 ? durationValue * durationFactor : 0;
     if (durationHours > 8760) return notice("حداکثر مدت قابل تنظیم ۳۶۵ روز است.", true);
+    if (formData.action === "suspend" && durationHours <= 0) {
+      return notice("برای تعلیق موقت، مقدار مدت را وارد کن.", true);
+    }
+    if (userId === adminUser?.id && !["grant_badge", "revoke_badge"].includes(formData.action)) {
+      return notice("این عملیات روی حساب خود مدیر مجاز نیست؛ یک کاربر دیگر را انتخاب کن.", true);
+    }
     const { data, error } = await supabase.functions.invoke("admin-user-action", {
       body: {
         target_user_id: userId,
@@ -314,7 +328,18 @@ async function openUserActions(userId, displayName) {
         reason: String(formData.reason).trim(),
       },
     });
-    if (error || !data?.success) return notice(data?.error || "اقدام انجام نشد.", true);
+    if (error || !data?.success) {
+      let failure = data;
+      if (!failure && error?.context instanceof Response) {
+        try { failure = await error.context.clone().json(); } catch { failure = null; }
+      }
+      const detail = [
+        failure?.stage ? "مرحله: " + failure.stage : "",
+        failure?.code ? "کد: " + failure.code : "",
+        failure?.detail || "",
+      ].filter(Boolean).join(" · ");
+      return notice((failure?.error || error?.message || "اقدام مدیریتی انجام نشد.") + (detail ? " · " + detail : ""), true);
+    }
     closeModal();
     notice("اقدام مدیریتی ثبت شد.");
     await loadDashboard();
