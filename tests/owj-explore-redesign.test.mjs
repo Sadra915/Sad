@@ -35,7 +35,7 @@ test("Explore reuses existing post actions, lazy media loading and pagination", 
   assert.match(social, /loadExploreGallery\(true\)/);
   assert.match(social, /new IntersectionObserver/);
   assert.match(social, /loading="lazy" decoding="async"/);
-  assert.match(worker, /owj-v40-explore-studio/);
+  assert.match(worker, /owj-v41-explore-cleanup/);
   assert.doesNotMatch(upload, /exploreGallery|data-explore-post|Wikimedia Commons|Nature Bot/);
 });
 test("Sad Nature Bot is scheduled and refreshed every three hours", () => {
