@@ -108,6 +108,11 @@ async function init(){
   const {data}=await client.auth.getSession();if(!data.session)return;
   const {data:staff,error}=await client.from("admin_users").select("role").eq("user_id",data.session.user.id).maybeSingle();
   if(error||!staff)return;role=staff.role;injectPanels();
+  if(!["owner","admin"].includes(role))$("#adminDirectoryPanel").hidden=true;
+  if(!["owner","admin","moderator"].includes(role)){
+    $("#adminAppealsPanel").hidden=true;
+    $("#adminReportsDetailPanel").hidden=true;
+  }
   if(["owner","admin"].includes(role))await loadDirectory(1);
   if(["owner","admin","moderator"].includes(role))await Promise.all([loadAppeals(),loadDetailedReports()]);
   client.auth.onAuthStateChange((_event,session)=>{if(!session){role=null;$("#adminDirectoryPanel")?.remove();$("#adminAppealsPanel")?.remove();$("#adminReportsDetailPanel")?.remove();}});
