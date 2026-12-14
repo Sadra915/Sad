@@ -38,8 +38,7 @@ test("Explore reuses existing post actions, lazy media loading and pagination", 
   assert.match(worker, /owj-v41-explore-cleanup/);
   assert.doesNotMatch(upload, /exploreGallery|data-explore-post|Wikimedia Commons|Nature Bot/);
 });
-test("Sad Nature Bot is scheduled and refreshed every three hours", () => {
-  assert.match(html, /تصویر تازه هر ۳ ساعت/);
-  assert.match(social, /به‌روزرسانی خودکار هر سه ساعت/);
-  assert.match(social, /3 \* 60 \* 60 \* 1000/);
+test("automatic nature bot has been fully removed from Explore", () => {
+  assert.doesNotMatch(html, /تصویر تازه هر ۳ ساعت|natureBotGrid|nature-bot-panel/);
+  assert.doesNotMatch(social, /NATURE_BOT_BUCKET|loadNatureBotFeed|startNatureBotRefresh|wireNatureBotGallery/);
 });
