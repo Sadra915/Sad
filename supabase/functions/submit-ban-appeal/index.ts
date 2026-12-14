@@ -27,16 +27,16 @@ Deno.serve(async(req:Request)=>{
     if(userError)throw userError;
     const matched=userResult.user;
     if(!matched||String(matched.email??"").toLowerCase()!==email)return json(200,{success:true,message:"اگر اطلاعات حساب با یک حساب محدودشده مطابقت داشته باشد، اعتراض ثبت خواهد شد."});
-    const {data:restriction,error:restrictionError}=await admin.from("user_restrictions").select("id,expires_at").eq("user_id",matched.id).eq("scope","account").is("revoked_at",null).order("created_at",{ascending:false}).limit(1).maybeSingle();
+    const {data:restriction,error:restrictionError}=await admin.from("user_restrictions").select("id,expires_at,reason").eq("user_id",matched.id).eq("scope","account").is("revoked_at",null).order("created_at",{ascending:false}).limit(1).maybeSingle();
     if(restrictionError)throw restrictionError;
     const banned=!!matched.banned_until&&new Date(matched.banned_until).getTime()>Date.now();
     const activeRestriction=!!restriction&&(!restriction.expires_at||new Date(restriction.expires_at).getTime()>Date.now());
     if(!banned&&!activeRestriction)return json(200,{success:true,message:"اگر این ایمیل به یک حساب محدودشده تعلق داشته باشد، اعتراض ثبت خواهد شد."});
     const {data:existing,error:existingError}=await admin.from("user_appeals").select("id").eq("user_id",matched.id).in("status",["pending","in_review"]).limit(1).maybeSingle();
     if(existingError)throw existingError;
-    if(existing)return json(200,{success:true,message:"برای این حساب یک اعتراض در انتظار بررسی وجود دارد."});
+    if(existing)return json(200,{success:true,message:"برای این حساب یک اعتراض در انتظار بررسی وجود دارد.",restriction_reason:restriction?.reason??"دلیل ثبت‌شده در دسترس نیست.",expires_at:restriction?.expires_at??matched.banned_until??null});
     const {error:insertError}=await admin.from("user_appeals").insert({user_id:matched.id,restriction_id:restriction?.id??null,reason,status:"pending"});
     if(insertError)throw insertError;
-    return json(200,{success:true,message:"اعتراض ثبت شد و برای بررسی به مدیریت اوج ارسال شد."});
+    return json(200,{success:true,message:"اعتراض ثبت شد و برای بررسی به مدیریت اوج ارسال شد.",restriction_reason:restriction?.reason??"دلیل ثبت‌شده در دسترس نیست.",expires_at:restriction?.expires_at??matched.banned_until??null});
   }catch(error){console.error("submit-ban-appeal failure",error);return json(400,{error:"ثبت اعتراض انجام نشد. کمی بعد دوباره تلاش کن."});}
 });
