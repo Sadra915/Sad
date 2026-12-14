@@ -35,11 +35,12 @@ test("Explore reuses existing post actions, lazy media loading and pagination", 
   assert.match(social, /loadExploreGallery\(true\)/);
   assert.match(social, /new IntersectionObserver/);
   assert.match(social, /loading="lazy" decoding="async"/);
-  assert.match(worker, /owj-v40-explore-studio/);
+  assert.match(worker, /owj-v41-explore-cleanup/);
   assert.doesNotMatch(upload, /exploreGallery|data-explore-post|Wikimedia Commons|Nature Bot/);
 });
-test("Sad Nature Bot is scheduled and refreshed every three hours", () => {
-  assert.match(html, /تصویر تازه هر ۳ ساعت/);
-  assert.match(social, /به‌روزرسانی خودکار هر سه ساعت/);
-  assert.match(social, /3 \* 60 \* 60 \* 1000/);
+test("Explore has no automatic nature gallery", () => {
+  const start = html.indexOf('<section id="view-explore"');
+  const end = html.indexOf('<section id="view-rooms"', start);
+  assert.doesNotMatch(html.slice(start, end), /nature-bot|natureBot|Wikimedia|ربات طبیعت/i);
+  assert.match(html.slice(start, end), /<h1>اکسپلور<\/h1>/);
 });
