@@ -67,6 +67,9 @@ Deno.serve(async (req: Request) => {
     });
 
     if (signInError || !sessionData.session) {
+      if (/banned|user is banned/i.test(String(signInError?.message || ""))) {
+        return json(403, { error: "این حساب مسدود شده است. برای ثبت اعتراض به صفحه بازبینی منتقل می‌شوی.", banned: true });
+      }
       return json(401, { error: "نام کاربری یا رمز عبور نادرست است." });
     }
 
