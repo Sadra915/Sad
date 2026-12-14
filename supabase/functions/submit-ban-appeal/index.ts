@@ -18,14 +18,15 @@ Deno.serve(async(req:Request)=>{
     const reason=String(body.reason??"").trim();
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||reason.length<10||reason.length>1500)return json(400,{error:"ایمیل یا متن اعتراض معتبر نیست."});
     const admin=createClient(url,secret,{auth:{autoRefreshToken:false,persistSession:false}});
-    let matched=null;
-    for(let page=1;page<=100;page++){
-      const {data,error}=await admin.auth.admin.listUsers({page,perPage:100});
-      if(error)throw error;
-      matched=(data.users??[]).find(user=>String(user.email??"").toLowerCase()===email)??null;
-      if(matched||(data.users??[]).length<100)break;
-    }
-    if(!matched)return json(200,{success:true,message:"اگر این ایمیل به یک حساب محدودشده تعلق داشته باشد، اعتراض ثبت خواهد شد."});
+    const username=String(body.username??"").trim().toLowerCase();
+    if(!/^[a-z0-9_]{3,24}$/.test(username))return json(400,{error:"نام کاربری معتبر نیست."});
+    const {data:profile,error:profileError}=await admin.from("profiles").select("id").eq("username",username).maybeSingle();
+    if(profileError)throw profileError;
+    if(!profile)return json(200,{success:true,message:"اگر اطلاعات حساب با یک حساب محدودشده مطابقت داشته باشد، اعتراض ثبت خواهد شد."});
+    const {data:userResult,error:userError}=await admin.auth.admin.getUserById(profile.id);
+    if(userError)throw userError;
+    const matched=userResult.user;
+    if(!matched||String(matched.email??"").toLowerCase()!==email)return json(200,{success:true,message:"اگر اطلاعات حساب با یک حساب محدودشده مطابقت داشته باشد، اعتراض ثبت خواهد شد."});
     const {data:restriction,error:restrictionError}=await admin.from("user_restrictions").select("id,expires_at").eq("user_id",matched.id).eq("scope","account").is("revoked_at",null).order("created_at",{ascending:false}).limit(1).maybeSingle();
     if(restrictionError)throw restrictionError;
     const banned=!!matched.banned_until&&new Date(matched.banned_until).getTime()>Date.now();
