@@ -12,7 +12,7 @@ const contentSources:Record<string,{table:string,columns:string}>={
   chat_message:{table:"chat_messages",columns:"id,author_id,body,media_path,media_type,created_at"},
   direct_message:{table:"direct_messages",columns:"id,sender_id,body,media_path,media_type,created_at"},
   advertisement:{table:"ad_campaigns",columns:"id,title,body,creative_path,created_at"},
-  weather_observation:{table:"weather_observations",columns:"id,reporter_id,observation_type,description,details,created_at"},
+  weather_observation:{table:"weather_observations",columns:"id,reporter_id,observation_type,description,city,neighborhood,observed_at,temperature_c,wind_speed_kmh,precipitation_mm,media_path,created_at"},
   profile:{table:"profiles",columns:"id,username,display_name,bio,avatar_path,profile_cover_path,created_at"},
   user:{table:"profiles",columns:"id,username,display_name,bio,avatar_path,profile_cover_path,created_at"},
 };
