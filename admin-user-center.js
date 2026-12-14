@@ -80,7 +80,7 @@ async function loadAppeals(){
 async function reviewAppeal(id,status){
   if(!["owner","admin","moderator"].includes(role))return;
   const note=prompt("یادداشت بررسی (حداقل ۵ نویسه):");if(!note||note.trim().length<5)return;
-  try{const {error}=await client.from("user_appeals").update({status,review_note:note.trim(),reviewed_by:(await client.auth.getUser()).data.user.id,reviewed_at:new Date().toISOString()}).eq("id",id);if(error)throw error;toast("نتیجه اعتراض ثبت شد.");await loadAppeals();}catch(e){toast(e.message,true);}
+  try{await callAction({target_user_id:null,target_type:"user",action:"resolve_appeal",appeal_id:id,appeal_status:status,reason:note.trim()});toast(status==="accepted"?"اعتراض پذیرفته شد و بن حساب رفع شد.":"اعتراض رد شد.");await loadAppeals();await loadDirectory(currentPage);}catch(e){toast(e.message,true);}
 }
 const contentTable={post:"posts",comment:"comments",story:"stories",chat_message:"chat_messages",direct_message:"direct_messages",advertisement:"ad_campaigns",weather_observation:"weather_observations"};
 async function loadDetailedReports(){
