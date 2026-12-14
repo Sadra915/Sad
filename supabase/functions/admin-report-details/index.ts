@@ -46,7 +46,7 @@ Deno.serve(async(req:Request)=>{
     }));
     const result=(reports??[]).map((report:any)=>{
       const target=content.get(report.target_type+":"+report.target_id)??null;
-      const contentOwnerId=target?.author_id??target?.sender_id??target?.reporter_id??null;
+      const contentOwnerId=target?.author_id??target?.sender_id??target?.reporter_id??((report.target_type==="profile"||report.target_type==="user")?target?.id:null);
       return {...report,reporter:users.get(report.reporter_id)??null,reported_user:users.get(report.reported_user_id??contentOwnerId)??null,reported_content:target};
     });
     return json(200,{reports:result});
