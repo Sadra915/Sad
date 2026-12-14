@@ -26,7 +26,7 @@ self.addEventListener("fetch", event => {
   const request = event.request;
   if (request.method !== "GET") return;
   const url = new URL(request.url);
-  if (/supabase\\.co$/i.test(url.hostname) || /\/rest\/v1\/|\/auth\/v1\/|\/functions\/v1\/|\/storage\/v1\//.test(url.pathname)) {
+  if (/supabase\.co$/i.test(url.hostname) || /\/rest\/v1\/|\/auth\/v1\/|\/functions\/v1\/|\/storage\/v1\//.test(url.pathname)) {
     event.respondWith(fetch(request));
     return;
   }
