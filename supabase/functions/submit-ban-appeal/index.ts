@@ -34,7 +34,7 @@ Deno.serve(async(req:Request)=>{
     if(!banned&&!activeRestriction)return json(200,{success:true,message:"اگر این ایمیل به یک حساب محدودشده تعلق داشته باشد، اعتراض ثبت خواهد شد."});
     const {data:existing,error:existingError}=await admin.from("user_appeals").select("id").eq("user_id",matched.id).in("status",["pending","in_review"]).limit(1).maybeSingle();
     if(existingError)throw existingError;
-    if(existing)return json(200,{success:true,message:"برای این حساب یک اعتراض در انتظار بررسی وجود دارد.",restriction_reason:restriction?.reason??"دلیل ثبت‌شده در دسترس نیست.",expires_at:restriction?.expires_at??matched.banned_until??null});
+    if(existing)return json(200,{success:true,message:"برای این حساب یک اعتراض در انتظار بررسی وجود دارد.",restriction_reason:restriction?.reason??"دلیل ثبت‌شده در دسترس نیست.",expires_at:restriction?.expires_at??null,permanent:!!restriction&&!restriction.expires_at});
     const {error:insertError}=await admin.from("user_appeals").insert({user_id:matched.id,restriction_id:restriction?.id??null,reason,status:"pending"});
     if(insertError)throw insertError;
     return json(200,{success:true,message:"اعتراض ثبت شد و برای بررسی به مدیریت اوج ارسال شد.",restriction_reason:restriction?.reason??"دلیل ثبت‌شده در دسترس نیست.",expires_at:restriction?.expires_at??matched.banned_until??null});
