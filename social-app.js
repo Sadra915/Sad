@@ -34,12 +34,6 @@ const PAGE_SIZE = 12;
 let toastTimer = null;
 let pendingFile = null;
 const signedUrlCache = new Map();
-const NATURE_BOT_BUCKET = "owj-nature-bot-cache";
-const NATURE_BOT_MANIFEST = "current.json";
-let natureBotItems = [];
-let natureBotManifestVersion = "";
-let natureBotLoadPromise = null;
-let natureBotRefreshTimer = null;
 
 
 const PROVINCE_CITY_NAMES = ["بیرجند","آرین‌شهر","اسدیه","آیسک","بشرویه","دیهوک","ارسک","اسفدن","عشق‌آباد","اسلامیه","فردوس","گزیک","قاین","حاجی‌آباد","خوسف","خضری دشت‌بیاض","مود","نهبندان","نیمبلوک","قهستان","سرایان","سربیشه","سه‌قلعه","شوسف","طبس","طبس مسینا","زیرکوه","زهان"];
@@ -187,8 +181,7 @@ function switchView(view) {
   if (view === "profile") loadProfileView();
   if (view === "premium") loadCosmetics();
   if (view === "league") loadLeague();
-  if (view === "explore") { loadExplore(); startNatureBotRefresh(); }
-  else stopNatureBotRefresh();
+  if (view === "explore") loadExplore();
   const savedPosition = viewScrollPositions.get(view) ?? 0;
   requestAnimationFrame(() => window.scrollTo({ top: savedPosition, behavior: "auto" }));
 }
@@ -352,7 +345,6 @@ function wireNavigation() {
   });
   $("#loadMorePosts").addEventListener("click", () => loadFeed(true));
   $("#loadMoreExplore").addEventListener("click", () => loadExploreGallery(true));
-  wireNatureBotGallery();
   $("#exploreFilters").addEventListener("click", event => {
     const button = event.target.closest("[data-explore-kind]");
     if (!button) return;
@@ -2075,183 +2067,6 @@ function weatherLabel(code) {
   return "آسمان صاف یا عمدتاً صاف";
 }
 
-function natureBotImageUrl(value) {
-  try {
-    const url = new URL(String(value ?? ""));
-    const photoPath = url.pathname.toLowerCase();
-    const filename = photoPath.split("/").pop() || "";
-    const isPhoto = /\.(?:jpe?g|png|webp)$/.test(filename);
-    const looksLikeIcon = /\b(?:symbol|icon|logo|flag|map|chart|diagram|clipart|coat of arms)\b/i.test(filename);
-    return url.protocol === "https:" &&
-      url.hostname === "upload.wikimedia.org" &&
-      photoPath.startsWith("/wikipedia/commons/") &&
-      isPhoto &&
-      !looksLikeIcon ? url.href : "";
-  } catch {
-    return "";
-  }
-}
-function natureBotSourceUrl(value) {
-  try {
-    const url = new URL(String(value ?? ""));
-    return url.protocol === "https:" && url.hostname === "commons.wikimedia.org" ? url.href : "";
-  } catch {
-    return "";
-  }
-}
-function natureBotLicenseUrl(value) {
-  try {
-    const url = new URL(String(value ?? ""));
-    return url.protocol === "https:" && (
-      url.hostname === "creativecommons.org" ||
-      url.hostname === "www.gnu.org" ||
-      url.hostname === "commons.wikimedia.org"
-    ) ? url.href : "";
-  } catch {
-    return "";
-  }
-}
-function renderNatureBotSkeleton() {
-  return Array.from({length: 6}, (_, index) =>
-    `<div class="nature-bot-skeleton" aria-hidden="true"><div class="nature-skeleton-image skeleton-${index % 3}"></div><div class="nature-skeleton-line"></div><div class="nature-skeleton-line short"></div></div>`
-  ).join("");
-}
-function renderNatureBotGallery(items) {
-  const grid = $("#natureBotGrid");
-  if (!grid) return;
-  grid.innerHTML = items.map(item => {
-    const imageUrl = natureBotImageUrl(item.imageUrl);
-    const sourceUrl = natureBotSourceUrl(item.sourceUrl);
-    if (!imageUrl || !sourceUrl) return "";
-    const width = Math.max(1, Math.min(8000, Number(item.width) || 1200));
-    const height = Math.max(1, Math.min(8000, Number(item.height) || 900));
-    const author = String(item.author || "").trim();
-    const license = String(item.license || "").trim();
-    return `
-      <article class="nature-bot-card" data-nature-bot-id="${esc(item.id)}">
-        <button type="button" class="nature-bot-image-button" data-nature-bot-open="${esc(item.id)}" aria-label="نمایش تصویر ${esc(item.title || "طبیعت")}">
-          <img src="${esc(imageUrl)}" alt="${esc(item.description || item.title || "تصویر طبیعت و آب‌وهوا")}" width="${width}" height="${height}" loading="lazy" decoding="async">
-          <span class="nature-bot-image-mark">⌕</span>
-          <span class="nature-bot-video-mark">✦ طبیعت</span>
-        </button>
-        <div class="nature-bot-card-info">
-          <div class="nature-bot-source-label"><span>☁</span> ربات طبیعت</div>
-          <b class="nature-bot-card-title">${esc(item.title || "تصویر طبیعت")}</b>
-          ${item.description ? `<p>${esc(item.description)}</p>` : ""}
-          <div class="nature-bot-credit">
-            ${author ? `<span>عکاس: ${esc(author)}</span>` : ""}
-            ${license ? `<span>مجوز: ${esc(license)}</span>` : ""}
-          </div>
-          <a class="nature-bot-source-link" href="${esc(sourceUrl)}" target="_blank" rel="noopener noreferrer">مشاهدهٔ منبع در Wikimedia Commons ↗</a>
-        </div>
-      </article>`;
-  }).join("");
-  grid.querySelectorAll("img").forEach(img => {
-    img.addEventListener("error", () => {
-      const card = img.closest(".nature-bot-card");
-      if (card) {
-        card.classList.add("image-unavailable");
-        const button = card.querySelector(".nature-bot-image-button");
-        if (button) button.insertAdjacentHTML("beforeend", '<span class="nature-bot-broken">این تصویر فعلاً در دسترس نیست.</span>');
-      }
-    }, {once: true});
-  });
-}
-function openNatureBotImage(id) {
-  const item = natureBotItems.find(entry => String(entry.id) === String(id));
-  if (!item) return;
-  const imageUrl = natureBotImageUrl(item.imageUrl);
-  const sourceUrl = natureBotSourceUrl(item.sourceUrl);
-  const licenseUrl = natureBotLicenseUrl(item.licenseUrl);
-  if (!imageUrl || !sourceUrl) return;
-  const attribution = [
-    item.author ? `<p><b>عکاس:</b> ${esc(item.author)}</p>` : "",
-    item.license ? `<p><b>مجوز:</b> ${esc(item.license)} ${licenseUrl ? `· <a href="${esc(licenseUrl)}" target="_blank" rel="noopener noreferrer">جزئیات مجوز</a>` : ""}</p>` : "",
-    `<p><a href="${esc(sourceUrl)}" target="_blank" rel="noopener noreferrer">صفحهٔ اصلی تصویر در Wikimedia Commons ↗</a></p>`,
-    item.publishedAt ? `<small class="chat-time">افزوده‌شده به اوج: ${esc(dateLabel(item.publishedAt))}</small>` : "",
-  ].join("");
-  openModal("تصویر طبیعت · ربات طبیعت", `
-    <div class="nature-bot-modal-media"><img src="${esc(imageUrl)}" alt="${esc(item.description || item.title || "تصویر طبیعت")}" loading="eager"></div>
-    <h3 class="nature-bot-modal-title">${esc(item.title || "تصویر طبیعت")}</h3>
-    ${item.description ? `<p class="modal-hint">${esc(item.description)}</p>` : ""}
-    <div class="nature-bot-modal-attribution">${attribution}</div>
-  `);
-}
-async function loadNatureBotFeed({quiet = false} = {}) {
-  const grid = $("#natureBotGrid");
-  const status = $("#natureBotStatus");
-  if (!grid) return;
-  if (natureBotLoadPromise) return natureBotLoadPromise;
-  if (!natureBotItems.length && !quiet) grid.innerHTML = renderNatureBotSkeleton();
-  natureBotLoadPromise = (async () => {
-    try {
-      if (!CFG.supabaseUrl) throw new Error("تنظیمات سرویس در دسترس نیست.");
-      const manifestUrl = `${String(CFG.supabaseUrl).replace(/\/$/, "")}/storage/v1/object/public/${NATURE_BOT_BUCKET}/${NATURE_BOT_MANIFEST}`;
-      const response = await fetch(manifestUrl, {cache: "no-store", headers: {Accept: "application/json"}});
-      if (!response.ok) throw new Error(`دریافت گالری ناموفق بود (${response.status}).`);
-      const manifest = await response.json();
-      const items = Array.isArray(manifest.items) ? manifest.items.filter(item =>
-        item && item.id && natureBotImageUrl(item.imageUrl) && natureBotSourceUrl(item.sourceUrl)
-      ).slice(-60) : [];
-      if (manifest.updated_at && manifest.updated_at !== natureBotManifestVersion) {
-        natureBotManifestVersion = manifest.updated_at;
-        natureBotItems = items;
-        renderNatureBotGallery([...items].reverse());
-      } else if (!natureBotItems.length && items.length) {
-        natureBotItems = items;
-        renderNatureBotGallery([...items].reverse());
-      }
-      if (!natureBotItems.length) {
-        grid.innerHTML = '<div class="nature-bot-empty"><span>☁</span><b>اولین تصویر هنوز آماده نشده است</b><p>ربات در حال انتخاب یک تصویر مجاز از طبیعت و آب‌وهواست.</p></div>';
-      }
-      if (status) {
-        const updated = manifest.updated_at ? dateLabel(manifest.updated_at) : "";
-        status.textContent = updated
-          ? `به‌روزرسانی خودکار هر سه ساعت · آخرین تصویر: ${updated}`
-          : "ربات هر سه ساعت گالری را تازه می‌کند.";
-      }
-    } catch (error) {
-      console.warn("ربات طبیعت feed:", error);
-      if (status) status.textContent = "اتصال به گالری ربات برقرار نشد.";
-      if (!natureBotItems.length) {
-        grid.innerHTML = `<div class="nature-bot-empty"><span>🌦️</span><b>گالری موقتاً در دسترس نیست</b><p>${esc(error.message || "خطا در دریافت تصاویر.")}</p><button type="button" class="secondary-button" id="retryNatureBot">تلاش دوباره</button></div>`;
-        $("#retryNatureBot")?.addEventListener("click", () => loadNatureBotFeed());
-      } else if (status) {
-        status.textContent += " · تصاویر قبلی در دسترس‌اند.";
-      }
-    }
-  })();
-  try {
-    await natureBotLoadPromise;
-  } finally {
-    natureBotLoadPromise = null;
-  }
-}
-function startNatureBotRefresh() {
-  if (natureBotRefreshTimer) clearInterval(natureBotRefreshTimer);
-  void loadNatureBotFeed();
-  natureBotRefreshTimer = setInterval(() => {
-    if (activeView === "explore" && document.visibilityState === "visible") {
-      void loadNatureBotFeed({quiet: true});
-    }
-  }, 3 * 60 * 60 * 1000);
-}
-function stopNatureBotRefresh() {
-  if (natureBotRefreshTimer) clearInterval(natureBotRefreshTimer);
-  natureBotRefreshTimer = null;
-}
-function wireNatureBotGallery() {
-  $("#natureBotGrid")?.addEventListener("click", event => {
-    const button = event.target.closest("[data-nature-bot-open]");
-    if (button) openNatureBotImage(button.dataset.natureBotOpen);
-  });
-  document.addEventListener("visibilitychange", () => {
-    if (activeView === "explore" && document.visibilityState === "visible") {
-      void loadNatureBotFeed({quiet: true});
-    }
-  });
-}
-
 function exploreSafeSearchTerm(value) {
   return String(value || "").replace(/[%_(),]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
 }
@@ -2488,7 +2303,7 @@ async function openExplorePublicProfile(userId) {
 }
 async function loadExplore() {
   const term=$("#exploreSearch")?.value||"";
-  await Promise.all([loadExploreGallery(false),loadExplorePeople(term),loadNatureBotFeed({quiet:!!natureBotItems.length})]);
+  await Promise.all([loadExploreGallery(false),loadExplorePeople(term)]);
 }
 function setupInfiniteScroll() {
   const entries = [

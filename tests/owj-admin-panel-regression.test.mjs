@@ -43,7 +43,7 @@ test("admin only offers supported placement and renews expired campaigns", () =>
 
 test("admin and feed assets use the new cache versions", () => {
   assert.ok(html.includes("admin-app.js?v=20261213g"));
-  assert.ok(sw.includes("owj-v40-explore-studio"));
+  assert.ok(sw.includes("owj-v41-explore-cleanup"));
 });
 
 test("JPEG stories use the media policy contract instead of a nonexistent allowed flag", () => {

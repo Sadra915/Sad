@@ -49,7 +49,7 @@ jobs:
         run: node --test tests/owj-admin-panel-regression.test.mjs
       - name: Test ads and growth funnel
         run: node --test tests/owj-ads-growth.test.mjs
-      - name: Test Sad Nature Bot isolation and image cache
+      - name: Test Explore nature-bot removal and user upload preservation
         run: node --test tests/owj-nature-bot.test.mjs
       - name: Test Explore redesign and real-data access
         run: node --test tests/owj-explore-redesign.test.mjs
