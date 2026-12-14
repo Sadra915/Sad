@@ -7,6 +7,8 @@ const html = await read("../community.html");
 const social = await read("../social-app.js");
 const worker = await read("../service-worker.js");
 const upload = await read("../supabase/functions/owj-media-upload/index.ts");
+const retiredFunction = await read("../supabase/functions/sad-nature-bot/index.ts");
+const retirementMigration = await read("../supabase/migrations/20261214130000_owj_remove_nature_bot.sql");
 
 test("Explore keeps its title and normal user gallery, without the automatic nature bot", () => {
   const explore = html.split('id="view-explore"')[1]?.split('id="view-rooms"')[0] || "";
@@ -16,6 +18,9 @@ test("Explore keeps its title and normal user gallery, without the automatic nat
   assert.doesNotMatch(explore, /nature-bot|natureBot|Wikimedia|ربات طبیعت|گالری خودکار طبیعت/i);
   assert.doesNotMatch(social, /NATURE_BOT_BUCKET|natureBot|startNatureBotRefresh|stopNatureBotRefresh|SadNatureBot/i);
   assert.doesNotMatch(worker, /owj-nature-bot|NATURE_MANIFEST_CACHE|NATURE_IMAGE_CACHE|natureManifestNetworkFirst|natureImageCacheFirst/i);
+  assert.match(retiredFunction, /status: 410/);
+  assert.match(retirementMigration, /cron\.unschedule/);
+  assert.match(retirementMigration, /DROP FUNCTION IF EXISTS public\.owj_nature_bot_/);
 });
 
 test("the user media upload pipeline remains intact and independent", () => {
