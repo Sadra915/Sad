@@ -425,10 +425,12 @@ Deno.serve(async (req: Request) => {
       target_user_id: targetUserId,
       target_type: targetType === "chat_message" ? "room_message" : targetType === "advertisement" ? "ad" : targetType,
       target_id: targetId ?? targetUserId,
-      action,
+      action: action === "resolve_appeal"
+        ? (actionMetadata.appeal_status === "accepted" ? "restore" : "warn")
+        : action,
       reason,
       expires_at: expiresAt,
-      metadata: actionMetadata,
+      metadata: action === "resolve_appeal" ? { ...actionMetadata, audit_action: "resolve_appeal" } : actionMetadata,
     });
     const badgeAuditWarning = !!auditError && ["grant_badge", "revoke_badge"].includes(action);
     if (auditError && !badgeAuditWarning) throw auditError;
