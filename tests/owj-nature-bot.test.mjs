@@ -22,6 +22,7 @@ test("Explore keeps its title and normal user gallery, without the automatic nat
   assert.doesNotMatch(styles, /nature-bot|natureBot|Sad Nature Bot|Sad design/i);
   assert.match(styles, /animation:explore-skeleton-shimmer/);
   assert.match(styles, /@keyframes explore-skeleton-shimmer/);
+  assert.match(styles, /\.explore-card,\.explore-skeleton\{/);
   assert.match(retiredFunction, /status: 410/);
   assert.match(retirementMigration, /cron\.unschedule/);
   assert.match(retirementMigration, /DROP FUNCTION IF EXISTS public\.owj_nature_bot_/);
