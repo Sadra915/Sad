@@ -548,7 +548,26 @@ function updateAuthHeader() {
     $("#composerAvatar").textContent = "ا";
   }
 }
+async function enforceAccountRestriction() {
+  if (!currentUser) return false;
+  const { data, error } = await supabase.from("user_restrictions")
+    .select("id,reason,expires_at").eq("user_id", currentUser.id)
+    .eq("scope", "account").is("revoked_at", null).order("created_at", { ascending: false }).limit(5);
+  if (error) {
+    console.warn("Account restriction check unavailable:", error.message);
+    return false;
+  }
+  const active = (data || []).find(item => !item.expires_at || new Date(item.expires_at).getTime() > Date.now());
+  if (!active) return false;
+  await supabase.auth.signOut();
+  session = null;
+  currentUser = null;
+  profile = null;
+  location.href = "./appeal.html";
+  return true;
+}
 async function afterLogin() {
+  if (await enforceAccountRestriction()) return;
   await loadMyProfile();
   updateAuthHeader();
   await Promise.all([loadFeed(), loadStories(), loadRooms(), loadNotifications()]);
@@ -2357,6 +2376,7 @@ async function init() {
       if (_event === "INITIAL_SESSION") return;
       session = newSession;
       currentUser = newSession?.user ?? null;
+      if (currentUser && await enforceAccountRestriction()) return;
       await loadMyProfile();
       updateAuthHeader();
       if (currentUser) {
