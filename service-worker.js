@@ -1,10 +1,10 @@
-const CACHE_VERSION = "owj-v41-explore-cleanup";
+const CACHE_VERSION = "owj-v42-admin-user-center";
 const SHELL_CACHE = CACHE_VERSION + "-shell";
 const DATA_CACHE = CACHE_VERSION + "-weather";
 const SHELL_FILES = [
   "./","./index.html","./home.html","./dashboard.html",
   "./home.css","./style-2.css","./config.js","./weathercodes.js","./state.js","./api.js","./dust.js","./advice.js","./alerts.js","./ui.js","./map.js","./charts.js","./effects.js","./app.js","./home.js","./weather-alerts.js","./community.html","./community.css","./social-app.js","./media-policy.mjs","./ads.js","./analytics.js",
-  "./admin.html","./admin-app.js","./runtime-config.js","./manifest.json","./favicon.svg",
+  "./admin.html","./admin-app.js","./admin-user-center.js","./runtime-config.js","./manifest.json","./favicon.svg",
   "./private-preview.html","./private-preview.js","./launch-gate.js"
 ];
 
