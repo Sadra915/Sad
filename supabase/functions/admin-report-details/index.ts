@@ -38,7 +38,7 @@ Deno.serve(async(req:Request)=>{
     await Promise.all(Object.entries(contentSources).map(async([type,source])=>{
       const targetIds=[...new Set((reports??[]).filter((r:any)=>r.target_type===type).map((r:any)=>r.target_id).filter(Boolean))];
       if(!targetIds.length)return;
-      const {data,error}=await admin.from(source.table).select(source.columns).in("id",targetIds);
+      const {data,error}=await (admin as any).from(source.table).select(source.columns).in("id",targetIds);
       if(error){console.warn("report target unavailable",type,error.message);return;}
       for(const row of data??[])content.set(type+":"+row.id,row);
     }));
