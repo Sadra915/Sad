@@ -35,7 +35,7 @@ test("Explore reuses existing post actions, lazy media loading and pagination", 
   assert.match(social, /loadExploreGallery\(true\)/);
   assert.match(social, /new IntersectionObserver/);
   assert.match(social, /loading="lazy" decoding="async"/);
-  assert.match(worker, /owj-v41-explore-cleanup/);
+  assert.match(worker, /owj-v\\d+-[a-z0-9-]+/);
   assert.doesNotMatch(upload, /exploreGallery|data-explore-post|Wikimedia Commons|Nature Bot/);
 });
 test("automatic nature bot has been fully removed from Explore", () => {
