@@ -86,25 +86,17 @@ const contentTable={post:"posts",comment:"comments",story:"stories",chat_message
 async function loadDetailedReports(){
   if(!["owner","admin","moderator"].includes(role))return;
   const host=$("#reportsDetailList");if(!host)return;
-  const {data,error}=await client.from("content_reports").select("id,tracking_code,reporter_id,target_type,target_id,reported_user_id,reason,details,status,created_at").in("status",["new","in_review"]).order("created_at",{ascending:false}).limit(40);
-  if(error){host.innerHTML='<p class="footnote">گزارش‌ها دریافت نشدند: '+esc(error.message)+'</p>';return;}
-  if(!data?.length){host.innerHTML='<p class="footnote">گزارش باز وجود ندارد.</p>';return;}
-  const userIds=[...new Set(data.flatMap(r=>[r.reporter_id,r.reported_user_id].filter(Boolean)))];
-  const {data:profiles}=await client.from("profiles").select("id,display_name,username").in("id",userIds);
-  const users=new Map((profiles||[]).map(p=>[p.id,p]));
-  const content=new Map();
-  await Promise.all(Object.entries(contentTable).map(async([type,table])=>{
-    const ids=[...new Set(data.filter(r=>r.target_type===type).map(r=>r.target_id).filter(Boolean))];if(!ids.length)return;
-    let query=client.from(table).select("*").in("id",ids);
-    const result=await query;
-    if(!result.error)for(const item of result.data||[])content.set(type+":"+item.id,item);
-  }));
-  host.innerHTML=data.map(r=>{
-    const reporter=users.get(r.reporter_id)||{},reported=users.get(r.reported_user_id)||{};
-    const item=content.get(r.target_type+":"+r.target_id);
-    const original=item?(item.body||item.caption||item.title||item.description||item.content||"محتوای متنی ثبت نشده است."):"محتوای اصلی دریافت نشد یا حذف شده است.";
+  host.innerHTML='<p class="footnote">در حال دریافت گزارش‌ها و شواهد اصلی از سرور امن…</p>';
+  const {data,error}=await client.functions.invoke("admin-report-details",{body:{}});
+  if(error||!data?.reports){host.innerHTML='<p class="footnote">جزئیات گزارش‌ها دریافت نشدند. تابع امن admin-report-details باید روی Supabase فعال باشد.</p>';return;}
+  const reports=data.reports;
+  if(!reports.length){host.innerHTML='<p class="footnote">گزارش باز وجود ندارد.</p>';return;}
+  host.innerHTML=reports.map(r=>{
+    const reporter=r.reporter||{},reported=r.reported_user||{},item=r.reported_content;
+    const original=item?(item.body||item.caption||item.title||item.description||item.details||item.content||"محتوای متنی ثبت نشده است."):"محتوای اصلی دریافت نشد یا قبلاً حذف شده است.";
     const media=item?.media_path||item?.creative_path||"";
-    return '<article class="panel" style="margin:10px 0;padding:14px;border-radius:14px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>⚑ '+esc(r.reason)+' · '+esc(r.target_type)+'</b><small>'+esc(date(r.created_at))+' · '+esc(r.tracking_code)+'</small></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:10px 0"><div class="security-note"><b>گزارش‌دهنده</b><br>'+esc(reporter.display_name||"حساب ناشناس")+' · @'+esc(reporter.username||"—")+'</div><div class="security-note"><b>گزارش‌شده</b><br>'+esc(reported.display_name||"نامشخص")+' · @'+esc(reported.username||"—")+'</div></div><div style="background:var(--surface,#f4f8fa);padding:12px;border-radius:12px"><b>محتوای گزارش‌شده</b><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(original)+'</p>'+(media?'<small>رسانه: '+esc(media)+'</small>':"")+'</div><p>'+esc(r.details||"بدون توضیح تکمیلی")+'</p><div class="actions"><button class="approve" data-report-hide="'+esc(r.id)+'" data-type="'+esc(r.target_type)+'" data-id="'+esc(r.target_id)+'">مخفی‌سازی</button><button class="report" data-report-close="'+esc(r.id)+'">بستن گزارش</button></div></article>';
+    const canHide=["post","comment","story","chat_message","direct_message","advertisement"].includes(r.target_type);
+    return '<article class="panel" style="margin:10px 0;padding:14px;border-radius:14px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>⚑ '+esc(r.reason)+' · '+esc(r.target_type)+'</b><small>'+esc(date(r.created_at))+' · '+esc(r.tracking_code)+'</small></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:10px 0"><div class="security-note"><b>گزارش‌دهنده</b><br>'+esc(reporter.display_name||"حساب ناشناس")+' · @'+esc(reporter.username||"—")+'</div><div class="security-note"><b>گزارش‌شده</b><br>'+esc(reported.display_name||"نامشخص")+' · @'+esc(reported.username||"—")+'</div></div><div style="background:var(--surface,#f4f8fa);padding:12px;border-radius:12px"><b>محتوای گزارش‌شده</b><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(original)+'</p>'+(media?'<small>مسیر رسانه: '+esc(media)+'</small>':"")+'</div><p>'+esc(r.details||"بدون توضیح تکمیلی")+'</p><div class="actions">'+(canHide?'<button class="approve" data-report-hide="'+esc(r.id)+'" data-type="'+esc(r.target_type)+'" data-id="'+esc(r.target_id)+'">مخفی‌سازی</button>':"")+'<button class="report" data-report-close="'+esc(r.id)+'">بستن گزارش</button></div></article>';
   }).join("");
   host.querySelectorAll("[data-report-hide]").forEach(b=>b.onclick=async()=>{const reason=prompt("دلیل مخفی‌سازی (حداقل ۵ نویسه):");if(!reason||reason.trim().length<5)return;try{await callAction({target_user_id:null,target_type:b.dataset.type,target_id:b.dataset.id,action:"hide_content",reason:reason.trim()});await callAction({target_user_id:null,target_type:"user",action:"resolve_report",report_id:b.dataset.reportHide,report_status:"resolved",reason:reason.trim()});toast("محتوا مخفی و گزارش رسیدگی شد.");await loadDetailedReports();}catch(e){toast(e.message,true);}});
   host.querySelectorAll("[data-report-close]").forEach(b=>b.onclick=async()=>{const reason=prompt("دلیل بستن گزارش:");if(!reason||reason.trim().length<5)return;try{await callAction({target_user_id:null,target_type:"user",action:"resolve_report",report_id:b.dataset.reportClose,report_status:"dismissed",reason:reason.trim()});toast("گزارش بسته شد.");await loadDetailedReports();}catch(e){toast(e.message,true);}});
