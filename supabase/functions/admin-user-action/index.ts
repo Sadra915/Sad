@@ -27,7 +27,7 @@ const moderatorActions = new Set([
   "warn", "restrict_post", "restrict_comment", "restrict_chat", "restrict_social",
   "suspend", "ban", "restore", "hide_content", "remove_content", "resolve_report",
   "verify_weather_post", "unverify_weather_post",
-  "verify_weather_observation", "unverify_weather_observation", "reject_weather_observation",
+  "verify_weather_observation", "unverify_weather_observation", "reject_weather_observation", "resolve_appeal",
 ]);
 
 const administratorActions = new Set([
@@ -136,7 +136,7 @@ Deno.serve(async (req: Request) => {
 
     if ((targetUserId !== null && !validUuid(targetUserId)) ||
         (targetId !== null && !validUuid(targetId)) ||
-        (targetUserId === null && !["hide_content", "remove_content", "resolve_report", "verify_weather_post", "unverify_weather_post", "verify_weather_observation", "unverify_weather_observation", "reject_weather_observation"].includes(action)) ||
+        (targetUserId === null && !["hide_content", "remove_content", "resolve_report", "resolve_appeal", "verify_weather_post", "unverify_weather_post", "verify_weather_observation", "unverify_weather_observation", "reject_weather_observation"].includes(action)) ||
         reason.length < 5 || reason.length > 1000) {
       return json(400, { error: "اطلاعات اقدام مدیریتی معتبر نیست." });
     }
@@ -175,6 +175,7 @@ Deno.serve(async (req: Request) => {
     if ((moderatorActions.has(action) && !isModerator) ||
         (administratorActions.has(action) && !isAdmin) ||
         (action === "resolve_report" && !isModerator) ||
+        (action === "resolve_appeal" && !isModerator) ||
         (action === "grant_admin_tick" || action === "revoke_admin_tick") && !isOwner ||
         (!moderatorActions.has(action) && !administratorActions.has(action) &&
           action !== "grant_admin_tick" && action !== "revoke_admin_tick")) {
@@ -183,6 +184,9 @@ Deno.serve(async (req: Request) => {
 
     if (action === "resolve_report" && !validUuid(body.report_id)) {
       return json(400, { error: "شناسهٔ گزارش معتبر نیست." });
+    }
+    if (action === "resolve_appeal" && !validUuid(body.appeal_id)) {
+      return json(400, { error: "شناسهٔ اعتراض معتبر نیست." });
     }
     if ((action === "verify_weather_post" || action === "unverify_weather_post") &&
         (targetType !== "post" || !validUuid(targetId))) {
@@ -272,6 +276,26 @@ Deno.serve(async (req: Request) => {
       }).eq("id", String(body.report_id));
       if (error) throw error;
       actionMetadata = { report_id: body.report_id, report_status: reportStatus };
+    } else if (action === "resolve_appeal") {
+      const appealStatus = String(body.appeal_status ?? "");
+      if (!["accepted", "rejected"].includes(appealStatus)) return json(400, { error: "نتیجهٔ اعتراض معتبر نیست." });
+      const { data: appeal, error: appealLookupError } = await admin.from("user_appeals")
+        .select("id,user_id,restriction_id,status").eq("id", String(body.appeal_id)).maybeSingle();
+      if (appealLookupError) throw appealLookupError;
+      if (!appeal || !["pending", "in_review"].includes(appeal.status)) return json(404, { error: "اعتراض باز پیدا نشد." });
+      if (appealStatus === "accepted") {
+        const { error: unbanError } = await admin.auth.admin.updateUserById(appeal.user_id, { ban_duration: "none" });
+        if (unbanError) throw unbanError;
+        const { error: restrictionRevokeError } = await admin.from("user_restrictions").update({
+          revoked_at: now, revoked_by: callerData.user.id, revoke_reason: "اعتراض پذیرفته شد: " + reason,
+        }).eq("user_id", appeal.user_id).eq("scope", "account").is("revoked_at", null);
+        if (restrictionRevokeError) throw restrictionRevokeError;
+      }
+      const { error: appealUpdateError } = await admin.from("user_appeals").update({
+        status: appealStatus, review_note: reason, reviewed_by: callerData.user.id, reviewed_at: now,
+      }).eq("id", appeal.id);
+      if (appealUpdateError) throw appealUpdateError;
+      actionMetadata = { appeal_id: appeal.id, appeal_status: appealStatus, target_user_id: appeal.user_id };
     } else if (action === "suspend" || action === "ban") {
       const banDuration = action === "suspend"
         ? `${durationHours}h`
