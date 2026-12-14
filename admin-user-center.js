@@ -69,11 +69,12 @@ function banForm(user){
 async function loadAppeals(){
   if(!["owner","admin","moderator"].includes(role))return;
   const host=$("#appealsList");if(!host)return;
-  const {data,error}=await client.from("user_appeals").select("id,user_id,restriction_id,report_id,reason,status,created_at").in("status",["pending","in_review"]).order("created_at",{ascending:false}).limit(50);
-  if(error){host.innerHTML='<p class="footnote">اعتراض‌ها بارگذاری نشدند: '+esc(error.message)+'</p>';return;}
-  if(!data?.length){host.innerHTML='<p class="footnote">اعتراض در انتظار بررسی وجود ندارد.</p>';return;}
-  const ids=[...new Set(data.map(x=>x.user_id))];const {data:profiles}=await client.from("profiles").select("id,display_name,username").in("id",ids);const map=new Map((profiles||[]).map(p=>[p.id,p]));
-  host.innerHTML=data.map(a=>{const p=map.get(a.user_id)||{};return '<article class="queue-item"><div class="thumb text">⚖</div><div class="queue-info"><b>'+esc(p.display_name||"کاربر")+' · @'+esc(p.username||"—")+'</b><p>'+esc(a.reason)+'</p><small>'+esc(date(a.created_at))+' · '+esc(a.status)+'</small></div><div class="actions"><button class="approve" data-appeal-accept="'+esc(a.id)+'">پذیرش</button><button class="reject" data-appeal-reject="'+esc(a.id)+'">رد</button></div></article>';}).join("");
+  host.innerHTML='<p class="footnote">در حال دریافت اعتراض‌ها از سرور امن…</p>';
+  const {data,error}=await client.functions.invoke("admin-appeal-details",{body:{}});
+  if(error||!data?.appeals){host.innerHTML='<p class="footnote">اعتراض‌ها دریافت نشدند. تابع امن admin-appeal-details باید فعال باشد.</p>';return;}
+  const appeals=data.appeals;
+  if(!appeals.length){host.innerHTML='<p class="footnote">اعتراض در انتظار بررسی وجود ندارد.</p>';return;}
+  host.innerHTML=appeals.map(a=>{const p=a.user||{};return '<article class="queue-item"><div class="thumb text">⚖</div><div class="queue-info"><b>'+esc(p.display_name||"کاربر")+' · @'+esc(p.username||"—")+'</b><p>'+esc(a.reason)+'</p><small>'+esc(date(a.created_at))+' · '+esc(a.status)+'</small></div><div class="actions"><button class="approve" data-appeal-accept="'+esc(a.id)+'">پذیرش</button><button class="reject" data-appeal-reject="'+esc(a.id)+'">رد</button></div></article>';}).join("");
   host.querySelectorAll("[data-appeal-accept]").forEach(b=>b.onclick=()=>reviewAppeal(b.dataset.appealAccept,"accepted"));
   host.querySelectorAll("[data-appeal-reject]").forEach(b=>b.onclick=()=>reviewAppeal(b.dataset.appealReject,"rejected"));
 }
