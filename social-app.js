@@ -2303,7 +2303,7 @@ async function openExplorePublicProfile(userId) {
 }
 async function loadExplore() {
   const term=$("#exploreSearch")?.value||"";
-  await Promise.all([loadExploreGallery(false),loadExplorePeople(term),loadNatureBotFeed({quiet:!!natureBotItems.length})]);
+  await Promise.all([loadExploreGallery(false),loadExplorePeople(term)]);
 }
 function setupInfiniteScroll() {
   const entries = [
