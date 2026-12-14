@@ -96,7 +96,7 @@ async function loadDetailedReports(){
     const reporter=r.reporter||{},reported=r.reported_user||{},item=r.reported_content;
     const original=item?(item.body||item.caption||item.title||item.description||item.details||item.content||"محتوای متنی ثبت نشده است."):"محتوای اصلی دریافت نشد یا قبلاً حذف شده است.";
     const media=item?.media_path||item?.creative_path||"";
-    const canHide=["post","comment","story","chat_message","direct_message","advertisement"].includes(r.target_type);
+    const canHide=["post","comment","story","chat_message","direct_message","advertisement","profile"].includes(r.target_type);
     return '<article class="panel" style="margin:10px 0;padding:14px;border-radius:14px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>⚑ '+esc(r.reason)+' · '+esc(r.target_type)+'</b><small>'+esc(date(r.created_at))+' · '+esc(r.tracking_code)+'</small></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:10px 0"><div class="security-note"><b>گزارش‌دهنده</b><br>'+esc(reporter.display_name||"حساب ناشناس")+' · @'+esc(reporter.username||"—")+'</div><div class="security-note"><b>گزارش‌شده</b><br>'+esc(reported.display_name||"نامشخص")+' · @'+esc(reported.username||"—")+'</div></div><div style="background:var(--surface,#f4f8fa);padding:12px;border-radius:12px"><b>محتوای گزارش‌شده</b><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(original)+'</p>'+(media?'<small>مسیر رسانه: '+esc(media)+'</small>':"")+'</div><p>'+esc(r.details||"بدون توضیح تکمیلی")+'</p><div class="actions">'+(canHide?'<button class="approve" data-report-hide="'+esc(r.id)+'" data-type="'+esc(r.target_type)+'" data-id="'+esc(r.target_id)+'">مخفی‌سازی</button>':"")+'<button class="report" data-report-close="'+esc(r.id)+'">بستن گزارش</button></div></article>';
   }).join("");
   host.querySelectorAll("[data-report-hide]").forEach(b=>b.onclick=async()=>{const reason=prompt("دلیل مخفی‌سازی (حداقل ۵ نویسه):");if(!reason||reason.trim().length<5)return;try{await callAction({target_user_id:null,target_type:b.dataset.type,target_id:b.dataset.id,action:"hide_content",reason:reason.trim()});await callAction({target_user_id:null,target_type:"user",action:"resolve_report",report_id:b.dataset.reportHide,report_status:"resolved",reason:reason.trim()});toast("محتوا مخفی و گزارش رسیدگی شد.");await loadDetailedReports();}catch(e){toast(e.message,true);}});
@@ -108,6 +108,11 @@ async function init(){
   const {data}=await client.auth.getSession();if(!data.session)return;
   const {data:staff,error}=await client.from("admin_users").select("role").eq("user_id",data.session.user.id).maybeSingle();
   if(error||!staff)return;role=staff.role;injectPanels();
+  if(!["owner","admin"].includes(role))$("#adminDirectoryPanel").hidden=true;
+  if(!["owner","admin","moderator"].includes(role)){
+    $("#adminAppealsPanel").hidden=true;
+    $("#adminReportsDetailPanel").hidden=true;
+  }
   if(["owner","admin"].includes(role))await loadDirectory(1);
   if(["owner","admin","moderator"].includes(role))await Promise.all([loadAppeals(),loadDetailedReports()]);
   client.auth.onAuthStateChange((_event,session)=>{if(!session){role=null;$("#adminDirectoryPanel")?.remove();$("#adminAppealsPanel")?.remove();$("#adminReportsDetailPanel")?.remove();}});
