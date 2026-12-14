@@ -6,6 +6,7 @@ const read = path => readFile(new URL(path, import.meta.url), "utf8");
 const html = await read("../community.html");
 const social = await read("../social-app.js");
 const worker = await read("../service-worker.js");
+const styles = await read("../community.css");
 const upload = await read("../supabase/functions/owj-media-upload/index.ts");
 const retiredFunction = await read("../supabase/functions/sad-nature-bot/index.ts");
 const retirementMigration = await read("../supabase/migrations/20261214130000_owj_remove_nature_bot.sql");
@@ -18,6 +19,10 @@ test("Explore keeps its title and normal user gallery, without the automatic nat
   assert.doesNotMatch(explore, /nature-bot|natureBot|Wikimedia|ربات طبیعت|گالری خودکار طبیعت/i);
   assert.doesNotMatch(social, /NATURE_BOT_BUCKET|natureBot|startNatureBotRefresh|stopNatureBotRefresh|SadNatureBot/i);
   assert.doesNotMatch(worker, /owj-nature-bot|NATURE_MANIFEST_CACHE|NATURE_IMAGE_CACHE|natureManifestNetworkFirst|natureImageCacheFirst/i);
+  assert.doesNotMatch(styles, /nature-bot|natureBot|Sad Nature Bot|Sad design/i);
+  assert.match(styles, /animation:explore-skeleton-shimmer/);
+  assert.match(styles, /@keyframes explore-skeleton-shimmer/);
+  assert.match(styles, /\.explore-card,\.explore-skeleton\{/);
   assert.match(retiredFunction, /status: 410/);
   assert.match(retirementMigration, /cron\.unschedule/);
   assert.match(retirementMigration, /DROP FUNCTION IF EXISTS public\.owj_nature_bot_/);
