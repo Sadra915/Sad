@@ -466,6 +466,11 @@ async function signIn(form) {
       body: { username: String(data.identity).trim().toLowerCase(), password: String(data.password) },
     });
     if (error || !response?.access_token || !response?.refresh_token) {
+      const message = String(response?.error || error?.message || "");
+      if (/banned|ban_duration|user is banned|مسدود|بن شده/i.test(message)) {
+        location.href = "./appeal.html";
+        return;
+      }
       return toast(response?.error || "ورود ناموفق بود. نام کاربری و رمز عبور را بررسی کن.", true);
     }
     const sessionResult = await supabase.auth.setSession({
@@ -478,7 +483,13 @@ async function signIn(form) {
     const { data: authData, error } = await supabase.auth.signInWithPassword({
       email: String(data.identity).trim(), password: String(data.password),
     });
-    if (error) return toast(error.message, true);
+    if (error) {
+      if (/banned|ban_duration|user is banned|مسدود|بن شده/i.test(String(error.message || ""))) {
+        location.href = "./appeal.html";
+        return;
+      }
+      return toast(error.message, true);
+    }
     result = authData;
   }
   session = result.session;
