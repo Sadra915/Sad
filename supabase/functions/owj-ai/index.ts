@@ -45,7 +45,7 @@ async function searchKnowledge(question: string) {
     })) };
   } catch (error) { console.warn("Knowledge search unavailable", error); return null; }
 }
-async function searchOwjKnowledge(admin: ReturnType<typeof createClient>, question: string) {
+async function searchOwjKnowledge(admin: any, question: string) {
   const stop = new Set(["برای","درباره","هواشناسی","اطلاعات","کن","میشه","چیست","است","هست","این","اون","یک","های","the","and","what","how"]);
   const terms = [...new Set(question.normalize("NFKC").replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/u)
     .map(term => term.trim()).filter(term => term.length >= 3 && !stop.has(term)))].slice(0, 6);
@@ -372,8 +372,8 @@ Deno.serve(async req => {
         if (String(auditStartError.code) === "23505") return json(200,{replied:false,duplicate:true},origin);
         throw auditStartError;
       }
+      const dmStartedAt = Date.now();
       try {
-        const dmStartedAt = Date.now();
         const dmCompletion = await fetch("https://api.groq.com/openai/v1/chat/completions",{
           signal:AbortSignal.timeout(35000),method:"POST",
           headers:{Authorization:"Bearer "+groqKey,"Content-Type":"application/json"},
