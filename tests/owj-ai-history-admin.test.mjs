@@ -79,7 +79,7 @@ test("user history endpoint restricts access to owner/admin and returns score, m
 });
 
 test("service worker cache version is bumped for the standalone AI assets", () => {
-  assert.match(worker, /owj-v59-ai-minimal/);
+  assert.match(worker, /owj-v62-ai-token-balance/);
   assert.match(pageCss, /quiet, minimal interface pass/);
   assert.match(pageCss, /\.insight-rail\{display:none!important\}/);
   assert.match(page, /owj-ai\.css\?v=20261215-minimal/);
