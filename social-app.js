@@ -1220,7 +1220,7 @@ async function renderPost(post, author, likes, liked, comments, commentProfiles 
           <small>@${esc(author?.username || "owj_user")} · ${dateMetaMarkup(post.published_at || post.created_at, post.edited_at)}</small>
         </button>
         ${!isOwnPost ? `<button class="follow-user ${isFollowing ? "following" : ""}" data-user-id="${esc(post.author_id)}">${isFollowing ? "دنبال می‌کنی" : "دنبال‌کردن"}</button>` : ""}
-        <button class="more-button" data-report-type="post" data-report-id="${esc(post.id)}" aria-label="گزارش پست">•••</button>
+        ${isOwnPost ? `<button class="post-report" data-delete-post="${esc(post.id)}" type="button">حذف پست</button>` : `<button class="more-button" data-report-type="post" data-report-id="${esc(post.id)}" aria-label="گزارش پست">•••</button>`}
       </header>
       <span class="post-kind">${esc(kindLabel(post.kind))}</span>
       <h3 class="post-title">${esc(post.title)}</h3>
@@ -1246,7 +1246,7 @@ function renderCommentLine(comment, author) {
     <button type="button" class="comment-author-profile" data-explore-profile="${esc(comment.author_id)}">${esc(author?.display_name || author?.username || "کاربر اوج")} ${ticksMarkup(author)}</button>
     ${esc(comment.body)}
     <small class="comment-meta">${dateMetaMarkup(comment.created_at, comment.edited_at)}</small>
-    <button class="post-report" data-report-type="comment" data-report-id="${esc(comment.id)}" data-reported-user-id="${esc(comment.author_id)}">گزارش</button>
+    ${currentUser?.id === comment.author_id ? `<button class="post-report" type="button" data-delete-comment="${esc(comment.id)}">حذف</button>` : `<button class="post-report" data-report-type="comment" data-report-id="${esc(comment.id)}" data-reported-user-id="${esc(comment.author_id)}">گزارش</button>`}
   </div>`;
 }
 function kindLabel(kind) {
@@ -1267,7 +1267,17 @@ function wirePostActions(container = document) {
     const form = `[data-post-id="${CSS.escape(button.dataset.postId)}"] .comment-form input`;
     $(form)?.focus();
   }));
-  $$(".save-post", container).forEach(button => button.addEventListener("click", () => savePost(button.dataset.postId)));
+  $(".save-post", container).forEach(button => button.addEventListener("click", () => savePost(button.dataset.postId)));
+  $("[data-delete-post]", container).forEach(button => {
+    if (button.dataset.deleteBound) return;
+    button.dataset.deleteBound = "1";
+    button.addEventListener("click", () => deleteOwnContent("post", button.dataset.deletePost, button));
+  });
+  $("[data-delete-comment]", container).forEach(button => {
+    if (button.dataset.deleteBound) return;
+    button.dataset.deleteBound = "1";
+    button.addEventListener("click", () => deleteOwnContent("comment", button.dataset.deleteComment, button));
+  });
   $$("[data-poll-vote]", container).forEach(button => {
     if (button.dataset.pollBound) return;
     button.dataset.pollBound = "1";
@@ -1363,6 +1373,30 @@ async function submitComment(event) {
   if (card && createdComment) await prependCommentToCard(card, createdComment);
   toast("دیدگاهت منتشر شد.");
 }
+async function deleteOwnContent(kind, id, button) {
+  if (!requireAuth() || !requireBackend() || !id) return;
+  const labels = { post: "این پست", comment: "این دیدگاه", chat_message: "این پیام" };
+  if (!confirm(labels[kind] + " برای همه حذف شود؟")) return;
+  if (button) button.disabled = true;
+  try {
+    const table = kind === "post" ? "posts" : kind === "comment" ? "comments" : "chat_messages";
+    const patch = kind === "post" ? { deleted_at: new Date().toISOString() } :
+      { deleted_at: new Date().toISOString(), body: kind === "comment" ? "این دیدگاه حذف شد." : "این پیام حذف شد." };
+    const { data, error } = await supabase.from(table).update(patch)
+      .eq("id", id).eq("author_id", currentUser.id).is("deleted_at", null)
+      .select("id").maybeSingle();
+    if (error) throw error;
+    if (!data?.id) throw new Error("محتوا پیدا نشد یا اجازهٔ حذف آن را نداری.");
+    if (kind === "post") $("[data-post-id]").filter(node => node.dataset.postId === id).forEach(node => node.remove());
+    else if (kind === "comment") $("[data-comment-id]").filter(node => node.dataset.commentId === id).forEach(node => node.remove());
+    else await loadRoomMessages();
+    toast(kind === "post" ? "پست حذف شد." : kind === "comment" ? "دیدگاه حذف شد." : "پیام حذف شد.");
+  } catch (error) {
+    toast(error.message || "حذف انجام نشد.", true);
+    if (button) button.disabled = false;
+  }
+}
+
 async function savePost(postId) {
   if (!requireAuth() || !requireBackend()) return;
   const { error } = await supabase.from("post_saves").insert({ user_id: currentUser.id, post_id: postId });
@@ -1530,13 +1564,15 @@ async function loadRoomMessages() {
         <div class="chat-bubble-wrap">
           <button type="button" class="chat-bubble-author profile-name-trigger" data-explore-profile="${esc(message.author_id)}">${esc(author?.display_name || "کاربر اوج")} ${ticksMarkup(author)}</button>
           <div class="chat-bubble ${chatTheme} ${messageEffect}">${message.body ? esc(message.body) : ""}${mediaHtml}</div>
-          <small class="chat-time">${dateMetaMarkup(message.created_at)} · <button class="post-report" data-chat-report="${esc(message.id)}" data-author="${esc(message.author_id)}">گزارش</button></small>
+          <small class="chat-time">${dateMetaMarkup(message.created_at)} · ${isMine ? `<button class="post-report" data-delete-chat-message="${esc(message.id)}">حذف پیام</button>` : `<button class="post-report" data-chat-report="${esc(message.id)}" data-author="${esc(message.author_id)}">گزارش</button>`}</small>
         </div>
       </article>`;
   }));
   $("#chatMessages").innerHTML = messages.join("") || '<div class="inline-empty">هنوز پیامی در این اتاق ارسال نشده است.</div>';
-  $$("[data-chat-report]").forEach(button => button.addEventListener("click", () =>
+  $("[data-chat-report]").forEach(button => button.addEventListener("click", () =>
     openReport("chat_message", button.dataset.chatReport, button.dataset.author)));
+  $("[data-delete-chat-message]").forEach(button => button.addEventListener("click", () =>
+    deleteOwnContent("chat_message", button.dataset.deleteChatMessage, button)));
   $("#chatMessages").scrollTop = $("#chatMessages").scrollHeight;
 }
 async function sendChat(event) {
