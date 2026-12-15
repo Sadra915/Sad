@@ -1063,7 +1063,7 @@ function initBroadcastCenter() {
       const { data: result, error } = await supabase.functions.invoke("admin-user-action", {
         body: { target_user_id: null, target_type: "system", action: "broadcast",
           reason: ("پیام همگانی: " + String(data.title).trim()).slice(0, 1000),
-          title: String(data.title).trim(), message: String(data.message).trim() }
+          title: String(data.title).trim(), message: String(data.message).trim(), confirm_all: data.confirm_all === "on" }
       });
       if (error || !result?.success) throw new Error(await adminActionFailure(result, error, "ارسال پیام همگانی ناموفق بود."));
       const count = Number(result.metadata?.recipients ?? 0);
