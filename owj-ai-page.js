@@ -15,8 +15,51 @@ async function loadQuota(){const label=$("#quotaLabel");if(label){label.textCont
 async function loadConversations(){const host=$("#conversationList");if(!session){host.innerHTML='<div class="history-empty"><span>♧</span><p>برای ذخیره و همگام‌سازی گفتگوها وارد حساب شو.</p></div>';$("#memoryStatus").textContent="ورود برای فعال‌شدن حافظه";return;}try{const data=await apiGet("?action=conversations");host.replaceChildren();if(!data.conversations?.length){host.innerHTML='<div class="history-empty"><span>◌</span><p>هنوز گفتگویی ثبت نشده</p></div>';return;}for(const c of data.conversations){const row=document.createElement("div");row.className="conversation-item"+(c.id===conversationId?" active":"");const title=document.createElement("span");title.className="conversation-title";title.textContent=c.title||"گفتگوی اوج";title.title=title.textContent;title.addEventListener("click",()=>openConversation(c.id));const del=document.createElement("button");del.className="conversation-delete";del.type="button";del.textContent="×";del.title="حذف گفتگو";del.addEventListener("click",e=>{e.stopPropagation();deleteConversation(c.id);});row.append(title,del);host.append(row);}$("#memoryStatus").textContent="تاریخچهٔ خصوصی فعال است";}catch(e){host.innerHTML='<div class="history-empty"><p>تاریخچه فعلاً بارگذاری نشد.</p></div>';}}
 async function openConversation(id){if(busy)return;try{const d=await apiGet("?action=history&conversation_id="+encodeURIComponent(id));conversationId=id;messages.replaceChildren();welcome.hidden=true;for(const m of d.messages??[])appendMessage(m.role,m.content);await loadConversations();}catch(e){appendMessage("assistant",e.message);}}
 async function deleteConversation(id){if(!session||!confirm("این گفتگو و پیام‌های آن برای همیشه حذف شود؟"))return;try{const headers=await authHeaders();const r=await fetch(endpoint+"?conversation_id="+encodeURIComponent(id),{method:"DELETE",headers});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"حذف انجام نشد.");if(conversationId===id){conversationId=null;resetMessages();}await loadConversations();}catch(e){appendMessage("assistant",e.message);}}
-async function sendMessage(value){const question=String(value??"").trim();if(!question||busy)return;welcome.hidden=true;busy=true;send.disabled=true;input.disabled=true;appendMessage("user",question);const pending=appendMessage("assistant","");pending.querySelector("p").textContent="در حال بررسی درخواست و انتخاب ابزار مناسب…";typing.hidden=false;try{const headers=await authHeaders();const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify({message:question,conversation_id:conversationId,history:guestHistory.slice(-8)})});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"پاسخ‌گویی موقتاً در دسترس نیست.");pending.querySelector("p").textContent=data.answer||"پاسخی دریافت نشد.";if(data.conversation_id)conversationId=data.conversation_id;if(data.remaining_tokens!=null)renderQuota(data);else await loadQuota();if(data.history_saved===false&&session)$("#memoryStatus").textContent="ذخیرهٔ تاریخچه با تأخیر مواجه شد";guestHistory.push({role:"user",content:question},{role:"assistant",content:data.answer||""});if(session)await loadConversations();setStatus("هستهٔ اوج متصل است");}catch(e){pending.remove();appendMessage("assistant",e.message||"خطای ارتباط با دستیار.");}finally{typing.hidden=true;busy=false;send.disabled=false;input.disabled=false;input.focus();messages.scrollTop=messages.scrollHeight;}}
-$("#chatForm").addEventListener("submit",e=>{e.preventDefault();const q=input.value;input.value="";input.style.height="auto";sendMessage(q);});
+async function sendMessage(value,imageDataUrl=null){
+ const question=String(value??"").trim()|| (imageDataUrl?"عکس ابر را به‌عنوان کارآگاه ابر تحلیل کن.":"");
+ if(!question||busy)return;
+ welcome.hidden=true;busy=true;send.disabled=true;input.disabled=true;
+ const userArticle=appendMessage("user",question);
+ if(imageDataUrl){const img=document.createElement("img");img.src=imageDataUrl;img.alt="تصویر ارسالی برای تحلیل ابر";img.className="message-image";userArticle.querySelector(".message-content").append(img);}
+ const pending=appendMessage("assistant","");
+ pending.querySelector("p").textContent=imageDataUrl?"کارآگاه ابر در حال بررسی ساختار و ویژگی‌های تصویر است…":"در حال بررسی درخواست و انتخاب ابزار مناسب…";
+ window.OWJPersona?.setMood("thinking");
+ typing.hidden=false;
+ try{
+  const headers=await authHeaders();
+  const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify({message:question,image_data_url:imageDataUrl,conversation_id:conversationId,history:guestHistory.slice(-8)})});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||"پاسخ‌گویی موقتاً در دسترس نیست.");
+  pending.querySelector("p").textContent=data.answer||"پاسخی دریافت نشد.";
+  if(data.conversation_id)conversationId=data.conversation_id;
+  if(data.remaining_tokens!=null)renderQuota(data);else await loadQuota();
+  if(data.history_saved===false&&session)$("#memoryStatus").textContent="ذخیرهٔ تاریخچه با تأخیر مواجه شد";
+  guestHistory.push({role:"user",content:question},{role:"assistant",content:data.answer||""});
+  if(session)await loadConversations();
+  setStatus("هستهٔ اوج متصل است");
+  window.OWJPersona?.setResponse(data.answer||"");
+ }catch(e){pending.remove();appendMessage("assistant",e.message||"خطای ارتباط با دستیار.");window.OWJPersona?.setMood("concerned");}
+ finally{typing.hidden=true;busy=false;send.disabled=false;input.disabled=false;input.focus();messages.scrollTop=messages.scrollHeight;}
+}
+let pendingCloudImage=null;
+const cloudInput=$("#cloudImageInput"),imagePreview=$("#imagePreview"),imagePreviewImg=$("#imagePreviewImg");
+async function compressCloudImage(file){
+ if(!/^image\\/(jpeg|png|webp)$/.test(file.type))throw new Error("فقط تصویر JPG، PNG یا WebP قابل ارسال است.");
+ if(file.size>12*1024*1024)throw new Error("حجم تصویر اولیه باید کمتر از ۱۲ مگابایت باشد.");
+ const bitmap=await createImageBitmap(file);
+ const scale=Math.min(1,1500/Math.max(bitmap.width,bitmap.height));
+ const canvas=document.createElement("canvas");canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);
+ const ctx=canvas.getContext("2d");ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
+ return canvas.toDataURL("image/jpeg",0.78);
+}
+cloudInput?.addEventListener("change",async()=>{
+ const file=cloudInput.files?.[0];if(!file)return;
+ try{pendingCloudImage=await compressCloudImage(file);imagePreviewImg.src=pendingCloudImage;$("#imagePreviewName").textContent=file.name;imagePreview.hidden=false;$("#chatInput").placeholder="دربارهٔ ابر یا شرایط آسمان بپرس…";}
+ catch(error){appendMessage("assistant",error.message);}
+ cloudInput.value="";
+});
+$("#removeImage")?.addEventListener("click",()=>{pendingCloudImage=null;imagePreview.hidden=true;imagePreviewImg.removeAttribute("src");});
+$("#chatForm").addEventListener("submit",e=>{e.preventDefault();const q=input.value;input.value="";input.style.height="auto";const image=pendingCloudImage;pendingCloudImage=null;imagePreview.hidden=true;sendMessage(q,image);});
 input.addEventListener("input",()=>{input.style.height="auto";input.style.height=Math.min(input.scrollHeight,130)+"px";});
 input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("#chatForm").requestSubmit();}});
 $("#newChat").addEventListener("click",()=>{conversationId=null;resetMessages();});
@@ -42,3 +85,17 @@ async function runSelectedLiveTool(){const city=cityField.value.trim()||"بیر�
 document.querySelectorAll("[data-tool-action]").forEach(button=>button.addEventListener("click",()=>{activeLiveTool=button.dataset.toolAction;const titles={radar:"رادار بارش زنده",models:"مقایسه مدل‌های ECMWF و GFS",forecast:"پیش‌بینی هفت‌روزه",air:"کیفیت هوا و گردوغبار"};showLivePanel(titles[activeLiveTool]);runSelectedLiveTool();}));
 $("#runLiveTool")?.addEventListener("click",runSelectedLiveTool);$("#closeLivePanel")?.addEventListener("click",()=>{livePanel.hidden=true;});
 document.querySelectorAll(".owj-tool-card[data-prompt]").forEach(button=>button.addEventListener("click",()=>sendMessage(button.dataset.prompt)));
+
+const personaSpeakButton=$("#personaSpeakToggle");
+let personaLastAnswer="",personaSpeaking=false;
+window.OWJPersona={
+ setMood(mood){const el=$("#owjPersona");if(!el)return;el.dataset.mood=mood;const labels={idle:"آمادهٔ گفتگو",thinking:"در حال فکر و تحلیل",happy:"خوشحال از گفتگو",concerned:"با دقت و احتیاط",speaking:"در حال صحبت"};$("#personaMood").textContent=labels[mood]||labels.idle;},
+ setResponse(text){personaLastAnswer=String(text||"");const mood=/خطر|هشدار|احتیاط|عدم قطعیت|نامشخص/.test(personaLastAnswer)?"concerned":/عالی|خوشحال|تبریک|موفق/.test(personaLastAnswer)?"happy":"idle";this.setMood(mood);if(personaSpeaking)this.speak();},
+ speak(){if(!personaLastAnswer||!("speechSynthesis" in window)){this.setMood("concerned");$("#personaMood").textContent="صدای فارسی در این دستگاه در دسترس نیست";return;}
+ speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(personaLastAnswer.slice(0,2500));utterance.lang="fa-IR";utterance.rate=.96;utterance.pitch=1.03;
+ utterance.onstart=()=>this.setMood("speaking");utterance.onend=()=>{personaSpeaking=false;personaSpeakButton?.setAttribute("aria-pressed","false");this.setMood("idle");};utterance.onerror=()=>{personaSpeaking=false;this.setMood("concerned");};
+ personaSpeaking=true;personaSpeakButton?.setAttribute("aria-pressed","true");speechSynthesis.speak(utterance);
+ },
+ stop(){speechSynthesis?.cancel();personaSpeaking=false;personaSpeakButton?.setAttribute("aria-pressed","false");this.setMood("idle");}
+};
+personaSpeakButton?.addEventListener("click",()=>{if(personaSpeaking)window.OWJPersona.stop();else window.OWJPersona.speak();});
