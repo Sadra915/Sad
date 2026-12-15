@@ -759,9 +759,16 @@ async function moderatePendingPost(postId,action,button){
     if(verifyError)throw verifyError;const expected=approve?"approved":"rejected";
     if(post?.status!==expected||!post.moderated_at)throw new Error("وضعیت نهایی پست در دیتابیس تأیید نشد.");
     notice(approve?"پست تأیید و منتشر شد؛ وضعیت آن در دیتابیس تأیید شد.":"پست رد شد و وضعیت آن ثبت شد.");
-    await Promise.all([loadPendingPosts(),loadModerationHistory(),loadDashboard()]);
+    await Promise.all([loadPendingPosts(),loadModeratedPostsHistory(),loadModerationHistory(),loadDashboard()]);
   }catch(error){notice(error.message,true);}
   finally{if(button?.isConnected){button.disabled=false;button.textContent=oldText||"ثبت";}}
+}
+async function loadModeratedPostsHistory(){
+  const panel=$("#moderatedPostsList");if(!panel||!adminUser)return;
+  const {data,error}=await supabase.from("posts").select("id,title,status,moderation_note,moderated_at").not("moderated_at","is",null).order("moderated_at",{ascending:false}).limit(20);
+  if(error){panel.textContent="تاریخچه تأیید پست‌ها بارگذاری نشد: "+error.message;return;}
+  const labels={approved:"تأیید شده",rejected:"رد شده",hidden:"مخفی شده"};
+  panel.innerHTML=(data||[]).map(post=>`<article class="queue-item"><div class="thumb text">${post.status==="approved"?"✓":"×"}</div><div class="queue-info"><b>${escapeHtml(post.title||"پست بدون عنوان")}</b><p>${escapeHtml(post.moderation_note||"بدون یادداشت مدیر")}</p><small>وضعیت: <b style="color:${post.status==="approved"?"#438d6b":"#b65d62"}">${escapeHtml(labels[post.status]||post.status)}</b> · ${escapeHtml(new Date(post.moderated_at).toLocaleString("fa-IR"))}</small></div></article>`).join("")||'<p class="footnote">هنوز پستی در این بخش بررسی و تعیین‌تکلیف نشده است.</p>';
 }
 async function loadVerifiedWeatherPosts(){
   const panel=$("#verifiedWeatherList");if(!panel||!adminUser)return;
@@ -988,7 +995,7 @@ function injectLivePanels() {
     const panel = document.createElement("section");
     panel.id = "postModerationQueue";
     panel.className = "section panel";
-    panel.innerHTML = '<div class="section-title"><h2>صف تأیید پست‌ها</h2><small>تغییر وضعیت انتشار پست‌های در انتظار بررسی</small></div><div id="pendingPostsList"></div>';
+    panel.innerHTML = '<div class="section-title"><h2>صف تأیید پست‌ها</h2><small>تغییر وضعیت انتشار پست‌های در انتظار بررسی</small></div><div id="pendingPostsList"></div><div class="section-title" style="margin-top:18px"><h3 style="margin:0">آخرین وضعیت پست‌های بررسی‌شده</h3><small>نتیجهٔ تأیید یا رد پس از عملیات</small></div><div id="moderatedPostsList"></div>';
     $("#content")?.insertAdjacentElement("afterend", panel);
   }
   if (!$("#weatherVerificationQueue")) {
