@@ -156,3 +156,11 @@ test("public leaderboard omits account UUIDs and only exposes non-private profil
   assert.doesNotMatch(privacyMigration.split("as select")[1] ?? "", /s\.user_id\s*,/i);
   assert.match(social, /from\("league_public_leaderboard"\)/);
 });
+
+test("report targets and reported accounts are derived from real database rows", async () => {
+  const reportTargetMigration = await read("../supabase/migrations/20261215223000_owj_report_target_validation.sql");
+  assert.match(reportTargetMigration, /invalid_report_target/);
+  assert.match(reportTargetMigration, /new\.reported_user_id := v_reported_user/);
+  assert.match(reportTargetMigration, /conversation_members/);
+  assert.match(reportTargetMigration, /daily_report_limit_reached/);
+});
