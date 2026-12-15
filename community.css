@@ -160,3 +160,14 @@ body.dark .explore-detail-navigation button{background:#2a404b;color:#b8d2dc;bor
 @media(max-width:700px){.explore-hero{min-height:125px;padding:19px;border-radius:20px}.explore-hero-mark{left:10px;font-size:112px}.explore-grid{columns:3;column-gap:8px}.explore-card{margin-bottom:8px;border-radius:12px}.explore-card-copy{padding:7px}.explore-card-copy>b{font-size:8px}.explore-card-copy>small{font-size:7px}.explore-card-meta{padding:6px 7px}.explore-card-meta button{font-size:7px}.explore-detail-dialog{padding:12px;max-height:94vh}.explore-detail-card .post-card{padding:10px}.explore-filter-row,.explore-topic-row{align-items:flex-start;flex-direction:column;gap:6px}.explore-content-filters,.explore-topic-row .filter-tabs{max-width:100%;width:100%}.explore-profile-posts{columns:3;column-gap:6px}}
 @media(max-width:420px){.explore-grid{columns:3;column-gap:6px}.explore-card-copy>b{font-size:7px}.explore-card-meta span{font-size:6px}.explore-search{gap:5px}.explore-search button{padding:8px 10px}.explore-user-hit i{display:none}}
 @media(prefers-reduced-motion:reduce){.explore-card,.explore-skeleton{animation:none!important;transition:none!important}}
+
+
+/* Accessible profile links across community posts, comments and conversations */
+.profile-avatar-trigger{display:inline-grid;place-items:center;flex:0 0 auto;padding:0;border:0;border-radius:50%;background:transparent;line-height:0;cursor:pointer}
+.profile-avatar-trigger:focus-visible,.post-author-profile:focus-visible,.comment-author-profile:focus-visible,.profile-name-trigger:focus-visible{outline:2px solid #6fa8c2;outline-offset:3px}
+.post-author-profile{flex:1;min-width:0;cursor:pointer}
+.comment-author-profile{display:inline-flex;align-items:center;gap:4px;margin:0 4px 0 0;padding:0;border:0;background:transparent;color:#536f81;font-size:9px;font-weight:700;text-align:right;cursor:pointer}
+.chat-bubble-author.profile-name-trigger{display:block;width:max-content;max-width:100%;padding:0;border:0;background:transparent;color:inherit;font:inherit;line-height:1.6;text-align:right;cursor:pointer}
+.chat-profile-avatar .avatar{pointer-events:none}
+body.dark .comment-author-profile{color:#d1e2eb}
+body.dark .chat-bubble-author.profile-name-trigger{color:#b4cad6}
