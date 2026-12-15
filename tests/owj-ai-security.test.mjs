@@ -125,3 +125,12 @@ test("user-editable metadata cannot retain privilege-looking role fields", async
   assert.match(hardening, /raw_user_meta_data/);
   assert.match(hardening, /is_admin/);
 });
+
+test("Owj AI enforces a provider-wide daily and per-minute budget", async () => {
+  const globalQuota = await read("../supabase/migrations/20261215213000_owj_ai_global_provider_quota.sql");
+  assert.match(edge, /consume_owj_ai_minute_quota/);
+  assert.match(edge, /p_max_requests: 1/);
+  assert.match(edge, /p_max_tokens: 190000/);
+  assert.match(globalQuota, /owj_ai_minute_usage/);
+  assert.match(globalQuota, /p_max_tokens > 8000/);
+});
