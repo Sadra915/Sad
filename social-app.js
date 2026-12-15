@@ -499,45 +499,29 @@ async function signUp(form) {
 async function signIn(form) {
   if (!requireBackend()) return;
   const data = Object.fromEntries(new FormData(form));
-  const method = data.login_method || "email";
-  let result;
-  if (method === "username") {
-    const { data: response, error } = await supabase.functions.invoke("username-login", {
-      body: { username: String(data.identity).trim().toLowerCase(), password: String(data.password) },
-    });
-    if (error || !response?.access_token || !response?.refresh_token) {
-      const message = String(response?.error || error?.message || "");
-      if (/banned|ban_duration|user is banned|مسدود|بن شده/i.test(message)) {
-        location.href = "./appeal.html";
-        return;
-      }
-      return toast(response?.error || "ورود ناموفق بود. نام کاربری و رمز عبور را بررسی کن.", true);
+  const { data: response, error } = await supabase.functions.invoke("username-login", {
+    body: { identity: String(data.identity).trim(), password: String(data.password) },
+  });
+  if (error || !response?.access_token || !response?.refresh_token) {
+    const message = String(response?.error || error?.message || "");
+    if (/banned|ban_duration|user is banned|مسدود|بن شده/i.test(message)) {
+      location.href = "./appeal.html";
+      return;
     }
-    const sessionResult = await supabase.auth.setSession({
-      access_token: response.access_token,
-      refresh_token: response.refresh_token,
-    });
-    if (sessionResult.error) return toast("ساخت نشست کاربری ناموفق بود.", true);
-    result = sessionResult.data;
-  } else {
-    const { data: authData, error } = await supabase.auth.signInWithPassword({
-      email: String(data.identity).trim(), password: String(data.password),
-    });
-    if (error) {
-      if (/banned|ban_duration|user is banned|مسدود|بن شده/i.test(String(error.message || ""))) {
-        location.href = "./appeal.html";
-        return;
-      }
-      return toast(error.message, true);
-    }
-    result = authData;
+    return toast(response?.error || "ورود ناموفق بود. نام کاربری/ایمیل و رمز عبور را بررسی کن.", true);
   }
-  session = result.session;
-  currentUser = result.user;
+  const sessionResult = await supabase.auth.setSession({
+    access_token: response.access_token,
+    refresh_token: response.refresh_token,
+  });
+  if (sessionResult.error) return toast("ساخت نشست کاربری ناموفق بود.", true);
+  session = sessionResult.data.session;
+  currentUser = sessionResult.data.user;
   closeModal();
   await afterLogin();
   toast("ورود با موفقیت انجام شد.");
 }
+
 function openForgotPassword() {
   openModal("بازیابی رمز عبور", `
     <form id="forgotForm" class="modal-form">
