@@ -65,7 +65,7 @@ form?.addEventListener("submit", async event => {
     const answer = String(result.answer || "پاسخی دریافت نشد."); addMessage("assistant", answer);
     if (result.conversation_id) { conversationId = result.conversation_id; localStorage.setItem("owj-ai-conversation-id", conversationId); }
     history.push({ role: "user", content: question }, { role: "assistant", content: answer });
-    if (quota && result.remaining_requests != null) quota.textContent = "مانده دوره: " + result.remaining_requests + " درخواست";
+    if (quota && result.remaining_tokens != null) quota.textContent = "مانده توکن: " + Number(result.remaining_tokens).toLocaleString("fa-IR");
   } catch (error) { pending.remove(); addMessage("assistant", error.message || "خطای ارتباط با دستیار."); }
   finally { busy = false; send.disabled = false; send.textContent = "ارسال ↗"; input?.focus(); }
 });
