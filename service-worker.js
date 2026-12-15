@@ -1,4 +1,4 @@
-const CACHE_VERSION = "owj-v55-standalone-ai-memory";
+const CACHE_VERSION = "owj-v56-poll-rpc";
 const SHELL_CACHE = CACHE_VERSION + "-shell";
 const DATA_CACHE = CACHE_VERSION + "-weather";
 const SHELL_FILES = [
