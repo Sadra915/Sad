@@ -12,6 +12,7 @@ begin
   v_reason := case new.reason
     when 'spam' then 'اسپم یا تبلیغات ناخواسته'
     when 'harassment' then 'آزار یا توهین'
+    when 'nudity' then 'محتوای جنسی نامناسب'
     when 'hate' then 'محتوای نفرت‌پراکن'
     when 'impersonation' then 'جعل هویت'
     when 'privacy' then 'نقض حریم خصوصی'
