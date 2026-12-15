@@ -1267,13 +1267,13 @@ function wirePostActions(container = document) {
     const form = `[data-post-id="${CSS.escape(button.dataset.postId)}"] .comment-form input`;
     $(form)?.focus();
   }));
-  $(".save-post", container).forEach(button => button.addEventListener("click", () => savePost(button.dataset.postId)));
-  $("[data-delete-post]", container).forEach(button => {
+  $$(".save-post", container).forEach(button => button.addEventListener("click", () => savePost(button.dataset.postId)));
+  $$("[data-delete-post]", container).forEach(button => {
     if (button.dataset.deleteBound) return;
     button.dataset.deleteBound = "1";
     button.addEventListener("click", () => deleteOwnContent("post", button.dataset.deletePost, button));
   });
-  $("[data-delete-comment]", container).forEach(button => {
+  $$("[data-delete-comment]", container).forEach(button => {
     if (button.dataset.deleteBound) return;
     button.dataset.deleteBound = "1";
     button.addEventListener("click", () => deleteOwnContent("comment", button.dataset.deleteComment, button));
@@ -1387,8 +1387,8 @@ async function deleteOwnContent(kind, id, button) {
       .select("id").maybeSingle();
     if (error) throw error;
     if (!data?.id) throw new Error("محتوا پیدا نشد یا اجازهٔ حذف آن را نداری.");
-    if (kind === "post") $("[data-post-id]").filter(node => node.dataset.postId === id).forEach(node => node.remove());
-    else if (kind === "comment") $("[data-comment-id]").filter(node => node.dataset.commentId === id).forEach(node => node.remove());
+    if (kind === "post") $$("[data-post-id]").filter(node => node.dataset.postId === id).forEach(node => node.remove());
+    else if (kind === "comment") $$("[data-comment-id]").filter(node => node.dataset.commentId === id).forEach(node => node.remove());
     else await loadRoomMessages();
     toast(kind === "post" ? "پست حذف شد." : kind === "comment" ? "دیدگاه حذف شد." : "پیام حذف شد.");
   } catch (error) {
@@ -1569,9 +1569,9 @@ async function loadRoomMessages() {
       </article>`;
   }));
   $("#chatMessages").innerHTML = messages.join("") || '<div class="inline-empty">هنوز پیامی در این اتاق ارسال نشده است.</div>';
-  $("[data-chat-report]").forEach(button => button.addEventListener("click", () =>
+  $$("[data-chat-report]").forEach(button => button.addEventListener("click", () =>
     openReport("chat_message", button.dataset.chatReport, button.dataset.author)));
-  $("[data-delete-chat-message]").forEach(button => button.addEventListener("click", () =>
+  $$("[data-delete-chat-message]").forEach(button => button.addEventListener("click", () =>
     deleteOwnContent("chat_message", button.dataset.deleteChatMessage, button)));
   $("#chatMessages").scrollTop = $("#chatMessages").scrollHeight;
 }
