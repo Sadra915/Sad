@@ -1,4 +1,4 @@
-const CACHE_VERSION = "owj-v49-ai-security-hardening";
+const CACHE_VERSION = "owj-v50-notifications-ai-hardening";
 const SHELL_CACHE = CACHE_VERSION + "-shell";
 const DATA_CACHE = CACHE_VERSION + "-weather";
 const SHELL_FILES = [
