@@ -78,7 +78,7 @@ test("admin warning and broadcast actions create actual notifications", async ()
 
 test("AI token reservations are reconciled against provider usage", async () => {
   const quotaMigration = await read("../supabase/migrations/20261215193000_owj_ai_quota_settlement_and_rpc_hardening.sql");
-  assert.match(edge, /p_reserved_tokens: 8000/);
+  assert.match(edge, /p_reserved_tokens: 4500/);
   assert.match(edge, /result\.usage\?\.total_tokens/);
   assert.match(edge, /settle_owj_ai_quota/);
   assert.match(quotaMigration, /reserved_tokens - p_reserved_tokens/);
