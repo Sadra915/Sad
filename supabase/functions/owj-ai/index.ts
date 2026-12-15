@@ -69,7 +69,7 @@ async function getLiveWeather(question: string) {
       current: "temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m",
       hourly: "temperature_2m,precipitation_probability,precipitation,weather_code",
       daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max",
-      forecast_days: "3", timezone: "Asia/Tehran", wind_speed_unit: "kmh"
+      forecast_days: "3", timezone: "auto", wind_speed_unit: "kmh"
     });
     const optionalWeatherApiKey = Deno.env.get("WEATHERAPI_KEY");
     const requests = await Promise.allSettled([
@@ -78,7 +78,7 @@ async function getLiveWeather(question: string) {
       }).then(async response => response.ok ? response.json() : null),
       fetch("https://air-quality-api.open-meteo.com/v1/air-quality?" + new URLSearchParams({
         latitude: String(place.latitude), longitude: String(place.longitude),
-        current: "pm10,pm2_5,dust,us_aqi,european_aqi", timezone: "Asia/Tehran"
+        current: "pm10,pm2_5,dust,us_aqi,european_aqi", timezone: "auto"
       }).toString(), { signal: AbortSignal.timeout(6500) }).then(async response => response.ok ? response.json() : null),
       fetch("https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=" +
         encodeURIComponent(String(place.latitude)) + "&lon=" + encodeURIComponent(String(place.longitude)), {
