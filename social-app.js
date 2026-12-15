@@ -12,6 +12,7 @@ let activeRoomId = null;
 let activeRoomChannel = null;
 let activeDirectConversationId = null;
 let activeDirectChannel = null;
+let notificationChannel = null;
 let currentKind = "all";
 let feedOffset = 0;
 let exploreOffset = 0;
@@ -567,6 +568,8 @@ async function logout() {
   applyUploadAccepts();
   if (activeRoomChannel) await supabase.removeChannel(activeRoomChannel);
   if (activeDirectChannel) await supabase.removeChannel(activeDirectChannel);
+        if (notificationChannel) await supabase.removeChannel(notificationChannel);
+        notificationChannel = null;
   activeRoomChannel = null;
   activeDirectChannel = null;
   activeRoomId = null;
@@ -611,6 +614,7 @@ async function afterLogin() {
   await loadMyProfile();
   updateAuthHeader();
   await Promise.all([loadFeed(), loadStories(), loadRooms(), loadNotifications()]);
+  subscribeNotifications();
 }
 async function loadMyProfile() {
   if (!currentUser) return null;
@@ -2257,6 +2261,19 @@ async function loadNotifications() {
     button.append(badge);
   }
 }
+function subscribeNotifications() {
+  if (!currentUser || !supabase) return;
+  if (notificationChannel) supabase.removeChannel(notificationChannel);
+  notificationChannel = supabase.channel("owj-notifications-" + currentUser.id)
+    .on("postgres_changes", {
+      event: "INSERT", schema: "public", table: "notifications",
+      filter: "recipient_id=eq." + currentUser.id,
+    }, payload => {
+      loadNotifications();
+      const title = String(payload.new?.title ?? "اعلان جدید");
+      toast(title.slice(0, 100));
+    }).subscribe();
+}
 async function openNotifications() {
   if (!currentUser) { toast("برای مشاهدهٔ اعلانات ابتدا وارد شو.", true); return; }
   const { data, error } = await supabase.from("notifications")
@@ -2635,7 +2652,8 @@ async function init() {
       updateAuthHeader();
       if (currentUser) {
         applyUploadAccepts();
-        await Promise.all([loadFeed(), loadStories(), loadRooms()]);
+        await Promise.all([loadFeed(), loadStories(), loadRooms(), loadNotifications()]);
+        subscribeNotifications();
       } else {
         profile = null;
         clearSignedUrlCache();
