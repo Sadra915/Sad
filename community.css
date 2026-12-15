@@ -186,3 +186,19 @@ body.dark .chat-bubble-author.profile-name-trigger{color:#b4cad6}
     bottom: 144px;
   }
 }
+
+
+/* Owj AI assistant */
+.owj-ai-shell{max-width:850px;margin:18px auto;padding:18px;border:1px solid var(--line);border-radius:22px;background:var(--card,#fff);box-shadow:var(--shadow)}
+.owj-ai-intro{display:flex;align-items:center;gap:11px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.owj-ai-orb{display:grid;place-items:center;width:43px;height:43px;border-radius:15px;background:linear-gradient(135deg,#dceef4,#e8e7fb);color:#588eaa;font-size:24px}
+.owj-ai-intro>div{display:grid;gap:3px;flex:1}.owj-ai-intro b{font-size:13px}.owj-ai-intro small,.owj-ai-disclaimer{font-size:9px;color:var(--muted)}
+.owj-ai-limit{font-size:9px;color:#6c9a8a;background:#edf7f1;border-radius:20px;padding:6px 9px}
+.owj-ai-messages{display:flex;flex-direction:column;gap:12px;min-height:280px;max-height:55vh;overflow:auto;padding:16px 2px}
+.owj-ai-message{max-width:88%;padding:11px 14px;border-radius:15px;background:#f1f6f8;align-self:flex-start;line-height:1.9}
+.owj-ai-message.user{align-self:flex-end;background:#e4f0f5}.owj-ai-message b{font-size:9px;color:#56839a}.owj-ai-message p{margin:4px 0 0;font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere}
+.owj-ai-form{display:flex;gap:8px;align-items:stretch}.owj-ai-form textarea{flex:1;min-width:0;resize:vertical;border:1px solid var(--line);border-radius:13px;padding:11px;background:transparent;color:inherit;font:inherit;font-size:11px;outline-color:#83b7cb}
+.owj-ai-form button{border:0;border-radius:12px;padding:0 18px;background:#568fa9;color:white;font:inherit;font-size:11px;cursor:pointer}.owj-ai-form button:disabled{opacity:.5;cursor:wait}
+.owj-ai-disclaimer{display:block;margin-top:10px;line-height:1.8}
+body.dark .owj-ai-shell{background:#22343f;border-color:#3a505d}body.dark .owj-ai-message{background:#2b414e}body.dark .owj-ai-message.user{background:#314c59}body.dark .owj-ai-form textarea{border-color:#405864;color:#e6eef2}
+@media(max-width:600px){.owj-ai-shell{padding:12px;margin:10px 0}.owj-ai-message{max-width:95%}.owj-ai-form button{padding:0 12px}}
