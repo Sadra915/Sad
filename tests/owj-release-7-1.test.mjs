@@ -9,9 +9,10 @@ const html = await read("../community.html");
 const sw = await read("../service-worker.js");
 
 test("7.1 notifies users for likes, comments and follows", () => {
-  assert.match(migration, /post_like_notification_trigger/);
-  assert.match(migration, /comment_notification_trigger/);
-  assert.match(migration, /follow_notification_trigger/);
+  assert.match(migration, /function private\.notify_post_like/);
+  assert.match(migration, /function private\.notify_new_comment/);
+  assert.match(migration, /function private\.notify_new_follow/);
+  assert.doesNotMatch(migration, /create trigger .*notification_trigger/i);
   assert.match(migration, /notifications_social_event_once_idx/);
 });
 test("7.1 backfills prior social activity with a per-user cap", () => {
