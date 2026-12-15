@@ -87,14 +87,14 @@ test("AI token reservations are reconciled against provider usage", async () => 
   assert.match(quotaMigration, /reserved_tokens - p_reserved_tokens/);
 });
 
-test("Owj AI enriches weather answers with current and short-term forecasts", () => {
+test("Owj AI enriches weather answers with Open-Meteo, air quality and an independent MET Norway source", () => {
   assert.match(edge, /getLiveWeather/);
-    assert.match(edge, /api\.weatherapi\.com\/v1\/forecast\.json/);
-  assert.match(edge, /live_weather_forecast/);
-  assert.match(edge, /forecast_3_days/);
-  assert.match(edge, /WEATHERAPI_KEY/);
+  assert.match(edge, /api\\.open-meteo\\.com\\/v1\\/forecast/);
+  assert.match(edge, /air-quality-api\\.open-meteo\\.com/);
+  assert.match(edge, /api\\.met\\.no\\/weatherapi\\/locationforecast/);
+  assert.match(edge, /secondary_forecast/);
+  assert.match(edge, /air_quality/);
 });
-
 test("ad clicks have a database-enforced daily cap independent of client idempotency keys", async () => {
   const hardening = await read("../supabase/migrations/20261215210000_owj_ad_security_and_integrity_hardening.sql");
   const adFunction = await read("../supabase/functions/record-ad-event/index.ts");
@@ -199,4 +199,28 @@ test("email and username login, including admin login, use the rate-limited gate
   assert.match(social, /functions\.invoke\("username-login"/);
   assert.match(adminApp, /functions\.invoke\("username-login"/);
   assert.match(edgeLogin, /const isEmail = identity\.includes\("@"/);
+});
+
+test("AI token quotas reset in three-day UTC windows and admins can grant bonus tokens", async () => {
+  const quota = await read("../supabase/migrations/20261216000000_owj_ai_three_day_quota_and_token_grants.sql");
+  const adminEdge = await read("../supabase/functions/admin-user-action/index.ts");
+  const adminUi = await read("../admin-app.js");
+  assert.match(quota, /owj_ai_period_start/);
+  assert.match(quota, /date '2026-01-01'/);
+  assert.match(quota, /owj_ai_token_grants/);
+  assert.match(quota, /grant_owj_ai_tokens/);
+  assert.match(edge, /get_owj_ai_token_bonus/);
+  assert.match(adminEdge, /grant_owj_ai_tokens/);
+  assert.match(adminUi, /grant_ai_tokens/);
+});
+test("AI long-term memory is private, account-scoped and user-clearable", async () => {
+  const quota = await read("../supabase/migrations/20261216000000_owj_ai_three_day_quota_and_token_grants.sql");
+  assert.match(quota, /owj_ai_user_memory/);
+  assert.match(quota, /get_owj_ai_memory/);
+  assert.match(quota, /save_owj_ai_memory/);
+  assert.match(quota, /clear_owj_ai_memory/);
+  assert.match(edge, /clear_owj_ai_memory/);
+  assert.match(edge, /save_owj_ai_memory/);
+  assert.match(edge, /get_owj_ai_memory/);
+  assert.match(ai, /owjAiClearMemory/);
 });
