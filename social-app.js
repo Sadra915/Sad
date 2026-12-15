@@ -212,18 +212,14 @@ async function castPollVote(button) {
     button.disabled = false;
     return toast(error.code === "23505" ? "این گزینه را قبلاً انتخاب کرده‌ای." : error.message, true);
   }
-  const [votesResult, mineResult] = await Promise.all([
-    supabase.from("post_poll_votes").select("option_id").eq("poll_id", pollId),
-    supabase.from("post_poll_votes").select("option_id").eq("poll_id", pollId).eq("voter_id", currentUser.id),
-  ]);
-  if (votesResult.error || mineResult.error) {
+  const { data: pollResults, error: pollResultsError } = await supabase.rpc("get_owj_poll_results", { p_poll_id: pollId });
+  if (pollResultsError || !pollResults) {
     toast("رأی ثبت شد؛ اما شمارش تازه دریافت نشد.", true);
     return;
   }
-  const counts = new Map();
-  for (const vote of votesResult.data ?? []) counts.set(vote.option_id, (counts.get(vote.option_id) ?? 0) + 1);
-  const mine = new Set((mineResult.data ?? []).map(vote => vote.option_id));
-  const total = (votesResult.data ?? []).length;
+  const counts = new Map((pollResults.options ?? []).map(option => [option.id, Number(option.votes ?? 0)]));
+  const mine = new Set(pollResults.my_votes ?? []);
+  const total = Number(pollResults.total_votes ?? 0);
   const poll = button.closest(".post-poll");
   if (poll) {
     const multi = poll.dataset.allowMultiple === "true";
@@ -2621,7 +2617,7 @@ async function init() {
   }
   const query = new URLSearchParams(location.search);
   const requestedView = query.get("view");
-  if (["feed","explore","weather","rooms","saved","profile","premium","league"].includes(requestedView)) {
+  if (["feed","explore","weather","ai","rooms","saved","profile","premium","league"].includes(requestedView)) {
     switchView(requestedView);
   }
   if (query.get("signup") === "1") {
