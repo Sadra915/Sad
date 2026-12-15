@@ -1,4 +1,4 @@
-const CACHE_VERSION = "owj-v47-android-webview-safe-area";
+const CACHE_VERSION = "owj-v48-admin-moderation-feedback";
 const SHELL_CACHE = CACHE_VERSION + "-shell";
 const DATA_CACHE = CACHE_VERSION + "-weather";
 const SHELL_FILES = [
