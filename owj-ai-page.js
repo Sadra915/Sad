@@ -44,7 +44,7 @@ async function sendMessage(value,imageDataUrl=null){
 let pendingCloudImage=null;
 const cloudInput=$("#cloudImageInput"),imagePreview=$("#imagePreview"),imagePreviewImg=$("#imagePreviewImg");
 async function compressCloudImage(file){
- if(!/^image\\/(jpeg|png|webp)$/.test(file.type))throw new Error("فقط تصویر JPG، PNG یا WebP قابل ارسال است.");
+ if(!/^image\/(jpeg|png|webp)$/.test(file.type))throw new Error("فقط تصویر JPG، PNG یا WebP قابل ارسال است.");
  if(file.size>12*1024*1024)throw new Error("حجم تصویر اولیه باید کمتر از ۱۲ مگابایت باشد.");
  const bitmap=await createImageBitmap(file);
  const scale=Math.min(1,1500/Math.max(bitmap.width,bitmap.height));
