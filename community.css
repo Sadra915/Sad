@@ -271,3 +271,5 @@ body.dark .owj-ai-coming-card p,body.dark .owj-ai-coming-card small{color:#9fb7c
 .mobile-nav .mobile-ai-nav:after{content:"";position:absolute;top:1px;right:calc(50% - 16px);width:5px;height:5px;border-radius:50%;background:#77c9b2;box-shadow:0 0 0 3px rgba(119,201,178,.15);animation:aiNavPulse 2s ease-in-out infinite}
 @keyframes aiNavPulse{0%,100%{transform:scale(.85);opacity:.7}50%{transform:scale(1.2);opacity:1}}
 @media(prefers-reduced-motion:reduce){.mobile-nav .mobile-ai-nav:after{animation:none}}
+
+.ai-dm-preference{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:14px 17px;border-top:1px solid var(--line)}.ai-dm-preference label{display:flex;align-items:center;gap:9px;font-size:10px;color:var(--ink);cursor:pointer}.ai-dm-preference input{accent-color:#4d8ba8;width:16px;height:16px}.ai-dm-preference small{font-size:9px;line-height:1.8;color:var(--muted)}
