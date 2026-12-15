@@ -47,3 +47,39 @@ test("public post grants omit internal moderation columns", () => {
   assert.match(migration, /revoke select on public\.posts from anon, authenticated/i);
   assert.doesNotMatch(migration.split("grant select (")[2] ?? "", /moderation_note|moderated_by|moderated_at/);
 });
+
+test("user notifications display report warnings and support read acknowledgements", () => {
+  assert.match(html, /id="notificationsButton"/);
+  assert.match(social, /async function openNotifications/);
+  assert.match(social, /markAllNotificationsRead/);
+  assert.match(social, /data-notification-read/);
+});
+
+test("report notifications never reveal the reporter and report submissions are rate limited", async () => {
+  const reportMigration = await read("../supabase/migrations/20261215200000_owj_report_notifications.sql");
+  assert.match(reportMigration, /notify_content_report_parties/);
+  assert.match(reportMigration, /reported_user_id/);
+  assert.match(reportMigration, /daily_report_limit_reached/);
+  assert.match(reportMigration, /report_count < 10/);
+  assert.doesNotMatch(reportMigration, /new\.reporter_id\s*,\s*'restriction'/);
+});
+
+test("admin warning and broadcast actions create actual notifications", async () => {
+  const adminEdge = await read("../supabase/functions/admin-user-action/index.ts");
+  const adminHtml = await read("../admin.html");
+  const adminApp = await read("../admin-app.js");
+  assert.match(adminEdge, /action === "broadcast"/);
+  assert.match(adminEdge, /admin\.auth\.admin\.listUsers/);
+  assert.match(adminEdge, /event_type: "restriction"/);
+  assert.match(adminEdge, /event_type: "system"/);
+  assert.match(adminHtml, /id="broadcastForm"/);
+  assert.match(adminApp, /initBroadcastCenter/);
+});
+
+test("AI token reservations are reconciled against provider usage", async () => {
+  const quotaMigration = await read("../supabase/migrations/20261215193000_owj_ai_quota_settlement_and_rpc_hardening.sql");
+  assert.match(edge, /p_reserved_tokens: 8000/);
+  assert.match(edge, /result\.usage\?\.total_tokens/);
+  assert.match(edge, /settle_owj_ai_quota/);
+  assert.match(quotaMigration, /reserved_tokens - p_reserved_tokens/);
+});
