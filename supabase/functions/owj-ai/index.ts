@@ -74,6 +74,9 @@ Deno.serve(async req => {
     const body = await req.json();
     const message = typeof body.message === "string" ? body.message.trim().slice(0, 1200) : "";
     if (!message || message.length < 2) return json(400, { error: "پیام معتبر نیست." }, origin);
+    const normalizedMessage = message.normalize("NFKC").replace(/[يى]/g, "ی").replace(/ك/g, "ک");
+    const inScope = /(هواشناسی|آب.?وهوا|هوا|باران|بارون|برف|گرد.?وغبار|طوفان|باد|دما|اقلیم|پیش.?بینی|هشدار|خراسان|بیرجند|قاین|قائن|فردوس|طبس|نهبندان|سربیشه|سرایان|بشرویه|خوسف|درمیان|زیرکوه|اوج|سایت|وب.?سایت|جامعه|کانال|ایتا|سید محمدرضا|اعلان|اعلانات|پنل|مدیریت|اکسپلور|پروفایل|ثبت.?نام|ورود|پست|چت|گزارش|دستیار|هوش.?مصنوعی|api|سلام|ممنون|خداحافظ|کی هستی|چی هستی)/iu.test(normalizedMessage);
+    if (!inScope) return json(422, { error: "دستیار اوج فقط دربارهٔ هواشناسی خراسان جنوبی و سایت، جامعه و کانال اوج پاسخ می‌دهد." }, origin);
     const url = Deno.env.get("SUPABASE_URL")!;
     const secretRaw = Deno.env.get("SUPABASE_SECRET_KEYS") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
     let serviceKey = secretRaw;
