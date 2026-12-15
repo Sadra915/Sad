@@ -41,6 +41,40 @@ function showModal(title, html) {
   $("#adminModalBody", backdrop).innerHTML = html;
 }
 function closeModal() { $("#adminModal")?.remove(); }
+function askAdminNote(title, message, initialValue = "", submitLabel = "ثبت") {
+  return new Promise(resolve => {
+    showModal(title, `<form id="adminNoteForm" style="display:grid;gap:12px;font:10px Vazirmatn">
+      <p style="margin:0;color:#6f8796;line-height:1.9">${escapeHtml(message)}</p>
+      <label style="display:grid;gap:7px">دلیل / یادداشت
+        <textarea id="adminNoteText" name="reason" minlength="5" maxlength="1000" required rows="4" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #dce7ec;border-radius:12px;font:11px Vazirmatn;resize:vertical">${escapeHtml(initialValue)}</textarea>
+      </label>
+      <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="back" id="adminNoteCancel">انصراف</button><button type="submit" class="modal-submit" id="adminNoteSubmit" disabled>${escapeHtml(submitLabel)}</button></div>
+    </form>`);
+    const backdrop = $("#adminModal"), form = $("#adminNoteForm"), textarea = $("#adminNoteText"), submit = $("#adminNoteSubmit");
+    let settled = false;
+    const finish = value => { if (settled) return; settled = true; closeModal(); resolve(value); };
+    const update = () => { submit.disabled = textarea.value.trim().length < 5; };
+    textarea.addEventListener("input", update);
+    form.addEventListener("submit", event => { event.preventDefault(); const value = textarea.value.trim(); if (value.length < 5) { notice("دلیل باید حداقل ۵ نویسه باشد.", true); return; } finish(value); });
+    $("#adminNoteCancel", backdrop).onclick = () => finish(null);
+    $("#adminModalClose", backdrop).onclick = () => finish(null);
+    backdrop.onclick = event => { if (event.target === backdrop) finish(null); };
+    update(); textarea.focus();
+  });
+}
+function askAdminConfirm(title, message, confirmLabel = "تأیید") {
+  return new Promise(resolve => {
+    showModal(title, `<div style="display:grid;gap:14px;font:11px Vazirmatn"><p style="margin:0;line-height:2;color:#536d7c">${escapeHtml(message)}</p><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="back" id="adminConfirmCancel">انصراف</button><button type="button" class="reject" id="adminConfirmSubmit">${escapeHtml(confirmLabel)}</button></div></div>`);
+    const backdrop = $("#adminModal");
+    let settled = false;
+    const finish = value => { if (settled) return; settled = true; closeModal(); resolve(value); };
+    $("#adminConfirmCancel", backdrop).onclick = () => finish(false);
+    $("#adminConfirmSubmit", backdrop).onclick = () => finish(true);
+    $("#adminModalClose", backdrop).onclick = () => finish(false);
+    backdrop.onclick = event => { if (event.target === backdrop) finish(false); };
+  });
+}
+
 function ready() { return !!supabase; }
 function roleCanManageAds() { return ["owner", "admin", "ads_manager"].includes(adminRole); }
 function roleCanManageUsers() { return ["owner", "admin"].includes(adminRole); }
@@ -387,8 +421,8 @@ async function loadReportQueue() {
 }
 async function moderateReportedContent(reportId, targetType, targetId, targetUserId) {
   if (!requireRole(["owner","admin","moderator"])) return;
-  const reason = prompt("دلیل مخفی‌سازی را بنویس:");
-  if (!reason || reason.trim().length < 5) return;
+  const reason = await askAdminNote("مخفی‌سازی محتوای گزارش‌شده", "محتوا از دید کاربران خارج می‌شود. برای ثبت سابقه، دلیل را بنویس.", "", "مخفی‌سازی محتوا");
+  if (!reason) return;
   const { data, error } = await supabase.functions.invoke("admin-user-action", {
     body: {
       target_user_id: targetUserId || null,
@@ -403,9 +437,8 @@ async function moderateReportedContent(reportId, targetType, targetId, targetUse
 }
 async function removeReportedContent(reportId, targetType, targetId, targetUserId) {
   if (!requireRole(["owner","admin"])) return;
-  if (!confirm("این محتوا از دسترس کاربران خارج و به‌صورت حذف‌شده علامت‌گذاری می‌شود. ادامه می‌دهی؟")) return;
-  const reason = prompt("دلیل حذف را برای سابقهٔ مدیریتی بنویس:");
-  if (!reason || reason.trim().length < 5) return;
+  const reason = await askAdminNote("حذف محتوای گزارش‌شده", "این محتوا از دسترس کاربران خارج و به‌صورت حذف‌شده علامت‌گذاری می‌شود. برای ثبت سابقه، دلیل حذف را بنویس.", "", "حذف محتوا و بستن گزارش");
+  if (!reason) return;
   const { data, error } = await supabase.functions.invoke("admin-user-action", {
     body: { target_user_id: targetUserId || null, target_type: targetType, target_id: targetId, action: "remove_content", reason: reason.trim() },
   });
@@ -768,9 +801,10 @@ async function loadWeatherVerificationQueue() {
 async function reviewWeatherObservation(observationId, action) {
   if (!requireRole(["owner","admin","moderator"])) return;
   const approved = action === "verify_weather_observation";
-  const reason = prompt(approved ? "دلیل تأیید گزارش:" : "دلیل رد گزارش:", approved
-    ? "گزارش از نظر محتوای هواشناسی بررسی شد." : "گزارش شواهد کافی برای تأیید ندارد.");
-  if (!reason || reason.trim().length < 5) return;
+  const reason = await askAdminNote(approved ? "تأیید گزارش هواشناسی" : "رد گزارش هواشناسی", approved
+    ? "پس از بررسی محتوا و شواهد، دلیل تأیید را ثبت کن." : "دلیل رد گزارش را برای سابقهٔ مدیریتی ثبت کن.", approved
+    ? "گزارش از نظر محتوای هواشناسی بررسی شد." : "گزارش شواهد کافی برای تأیید ندارد.", approved ? "تأیید گزارش" : "رد گزارش");
+  if (!reason) return;
   const { data, error } = await supabase.functions.invoke("admin-user-action", {
     body: {
       target_user_id: null,
@@ -787,8 +821,8 @@ async function reviewWeatherObservation(observationId, action) {
 }
 async function verifyWeatherPost(postId, authorId) {
   if (!requireRole(["owner","admin","moderator"])) return;
-  const reason = prompt("دلیل تأیید گزارش (برای سابقهٔ مدیریتی):", "گزارش از نظر محتوای هواشناسی بررسی شد.");
-  if (!reason || reason.trim().length < 5) return;
+  const reason = await askAdminNote("تأیید گزارش هواشناسی", "گزارش را بررسی کن و دلیل تأیید را برای سابقهٔ مدیریتی ثبت کن.", "گزارش از نظر محتوای هواشناسی بررسی شد.", "تأیید گزارش");
+  if (!reason) return;
   const { data, error } = await supabase.functions.invoke("admin-user-action", {
     body: {
       target_user_id: authorId,
@@ -843,7 +877,8 @@ async function loadWeatherAlertsAdmin() {
 }
 async function cancelWeatherAlert(alertId) {
   if (!requireRole(["owner","admin","moderator"])) return;
-  if (!confirm("این هشدار از دید عموم خارج شود؟")) return;
+  const confirmed = await askAdminConfirm("لغو هشدار هواشناسی", "این هشدار از دید عموم خارج می‌شود و وضعیت آن به «لغو‌شده» تغییر می‌کند. ادامه می‌دهی؟", "لغو هشدار");
+  if (!confirmed) return;
   const { error } = await supabase.from("weather_alerts")
     .update({ status: "cancelled", updated_at: new Date().toISOString() }).eq("id", alertId);
   if (error) return notice(error.message, true);

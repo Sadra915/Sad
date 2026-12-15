@@ -1,4 +1,4 @@
-const CACHE_VERSION = "owj-v43-ban-appeal-center";
+const CACHE_VERSION = "owj-v44-admin-actions-fix";
 const SHELL_CACHE = CACHE_VERSION + "-shell";
 const DATA_CACHE = CACHE_VERSION + "-weather";
 const SHELL_FILES = [

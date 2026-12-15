@@ -15,6 +15,25 @@ function modal(title, html) {
   if(!node){node=document.createElement("div");node.id="adminCenterModal";node.style.cssText="position:fixed;inset:0;z-index:10000;background:#102c3dcc;backdrop-filter:blur(8px);display:grid;place-items:center;padding:14px";node.innerHTML='<section style="background:var(--panel,#fff);color:inherit;border-radius:20px;padding:20px;width:min(560px,100%);max-height:88vh;overflow:auto"><button id="adminCenterClose" class="back" style="float:left">بستن ✕</button><h2 id="adminCenterTitle" style="font:700 17px Vazirmatn;margin:8px 0 16px"></h2><div id="adminCenterBody"></div></section>';document.body.append(node);$("#adminCenterClose",node).onclick=()=>node.remove();node.onclick=e=>{if(e.target===node)node.remove();};}
   $("#adminCenterTitle",node).textContent=title;$("#adminCenterBody",node).innerHTML=html;
 }
+function askReason({title,description,label="دلیل اقدام",submitLabel="ثبت",initialValue=""}){
+  return new Promise(resolve=>{
+    modal(title,`<form id="adminCenterReasonForm" style="display:grid;gap:12px;font:12px Vazirmatn">
+      ${description?`<p style="margin:0;color:var(--muted,#789);line-height:1.9">${esc(description)}</p>`:""}
+      <label style="display:grid;gap:7px">${esc(label)}<textarea id="adminCenterReasonText" name="reason" minlength="5" maxlength="1000" required rows="4" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #dce7ec;border-radius:12px;font:12px Vazirmatn;resize:vertical">${esc(initialValue)}</textarea></label>
+      <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="back" id="adminCenterReasonCancel">انصراف</button><button type="submit" class="modal-submit" id="adminCenterReasonSubmit" disabled>${esc(submitLabel)}</button></div>
+    </form>`);
+    const overlay=$("#adminCenterModal"),form=$("#adminCenterReasonForm"),textarea=$("#adminCenterReasonText"),submit=$("#adminCenterReasonSubmit");
+    let settled=false;
+    const finish=value=>{if(settled)return;settled=true;overlay?.remove();resolve(value);};
+    const update=()=>{submit.disabled=textarea.value.trim().length<5;};
+    textarea.addEventListener("input",update);
+    form.addEventListener("submit",event=>{event.preventDefault();const value=textarea.value.trim();if(value.length<5){toast("دلیل باید حداقل ۵ نویسه باشد.",true);return;}finish(value);});
+    $("#adminCenterReasonCancel",overlay).onclick=()=>finish(null);
+    $("#adminCenterClose",overlay).onclick=()=>finish(null);
+    overlay.onclick=event=>{if(event.target===overlay)finish(null);};
+    update();textarea.focus();
+  });
+}
 async function callAction(body) {
   const {data,error}=await client.functions.invoke("admin-user-action",{body});
   if(error||!data?.success){let detail=data?.detail||error?.message||"عملیات ناموفق بود.";if(error?.context instanceof Response){try{detail=(await error.context.clone().json()).detail||detail;}catch{}}throw new Error(data?.error?data.error+" · "+detail:detail);}
@@ -60,7 +79,12 @@ function openAccount(user){
   const restrictions=(user.restrictions||[]).map(r=>'<div style="padding:10px;border:1px solid #e8eef1;border-radius:12px;margin:7px 0"><b>'+esc(({account:"بن حساب",post:"محدودیت انتشار",comment:"محدودیت دیدگاه",chat:"محدودیت چت",social:"محدودیت تعامل"}[r.scope]||r.scope))+'</b><p>'+esc(r.reason)+'</p><small>پایان: '+esc(date(r.expires_at))+'</small></div>').join("")||'<p class="footnote">محدودیت فعالی ثبت نشده است.</p>';
   modal("مدیریت حساب · "+(user.display_name||"کاربر"),'<div style="display:grid;gap:8px;font:12px Vazirmatn"><p><b>ایمیل:</b> '+esc(user.email||"—")+'</p><p><b>نام کاربری:</b> @'+esc(user.username||"—")+'</p><p><b>تاریخ ثبت‌نام:</b> '+esc(date(user.created_at))+'</p><p><b>آخرین ورود:</b> '+esc(date(user.last_sign_in_at))+'</p><p><b>وضعیت Auth:</b> '+esc(user.banned_until?date(user.banned_until):"بدون مسدودی Auth")+'</p><hr><b>محدودیت‌ها</b>'+restrictions+'<button id="accountBanBtn" class="reject" style="padding:11px;border:0;border-radius:10px">⛔ بن / مسدودسازی حساب</button><button id="accountRestoreBtn" class="approve" style="padding:11px;border:0;border-radius:10px">✓ رفع بن و محدودیت‌ها</button></div>');
   $("#accountBanBtn").onclick=()=>banForm(user);
-  $("#accountRestoreBtn").onclick=async()=>{const reason=prompt("دلیل رفع بن (حداقل ۵ نویسه):");if(!reason||reason.trim().length<5)return;try{await callAction({target_user_id:user.id,target_type:"user",action:"restore",reason:reason.trim()});$("#adminCenterModal")?.remove();toast("بن و محدودیت‌ها رفع شد.");await loadDirectory(currentPage);}catch(e){toast(e.message,true);}};
+  $("#accountRestoreBtn").onclick=async()=>{
+    const reason=await askReason({title:"رفع بن و محدودیت‌ها",description:"این عملیات مسدودی ورود و تمام محدودیت‌های فعال این حساب را لغو می‌کند.",label:"دلیل رفع بن",submitLabel:"تأیید رفع بن"});
+    if(!reason)return;
+    try{await callAction({target_user_id:user.id,target_type:"user",action:"restore",reason});toast("بن و محدودیت‌ها با موفقیت رفع شدند.");await loadDirectory(currentPage);}
+    catch(e){toast(e.message,true);openAccount(user);}
+  };
 }
 function banForm(user){
   modal("اعمال بن برای "+(user.display_name||"کاربر"),'<form id="banAccountForm" style="display:grid;gap:11px;font:12px Vazirmatn"><label>نوع بن<select name="duration" style="display:block;width:100%;padding:11px;border:1px solid #dce7ec;border-radius:10px"><option value="permanent">دائم</option><option value="1">۱ ساعت</option><option value="24">۱ روز</option><option value="72">۳ روز</option><option value="168">۷ روز</option><option value="720">۳۰ روز</option><option value="2160">۹۰ روز</option><option value="8760">۳۶۵ روز</option></select></label><label>دلیل دقیق بن<textarea name="reason" required minlength="5" maxlength="1000" rows="4" style="display:block;width:100%;padding:11px;border:1px solid #dce7ec;border-radius:10px"></textarea></label><small class="footnote">حساب پس از ثبت از ورود جدید منع می‌شود. بن دائمی در Auth با دوره بسیار طولانی اعمال می‌شود و تا زمان رفع دستی ادامه دارد.</small><button class="modal-submit">تأیید بن حساب</button></form>');
@@ -75,13 +99,23 @@ async function loadAppeals(){
   const appeals=data.appeals;
   if(!appeals.length){host.innerHTML='<p class="footnote">اعتراض در انتظار بررسی وجود ندارد.</p>';return;}
   host.innerHTML=appeals.map(a=>{const p=a.user||{};return '<article class="queue-item"><div class="thumb text">⚖</div><div class="queue-info"><b>'+esc(p.display_name||"کاربر")+' · @'+esc(p.username||"—")+'</b><p>'+esc(a.reason)+'</p><small>'+esc(date(a.created_at))+' · '+esc(a.status)+'</small></div><div class="actions"><button class="approve" data-appeal-accept="'+esc(a.id)+'">پذیرش</button><button class="reject" data-appeal-reject="'+esc(a.id)+'">رد</button></div></article>';}).join("");
-  host.querySelectorAll("[data-appeal-accept]").forEach(b=>b.onclick=()=>reviewAppeal(b.dataset.appealAccept,"accepted"));
-  host.querySelectorAll("[data-appeal-reject]").forEach(b=>b.onclick=()=>reviewAppeal(b.dataset.appealReject,"rejected"));
+  host.querySelectorAll("[data-appeal-accept]").forEach(b=>b.onclick=()=>reviewAppeal(b.dataset.appealAccept,"accepted",b));
+  host.querySelectorAll("[data-appeal-reject]").forEach(b=>b.onclick=()=>reviewAppeal(b.dataset.appealReject,"rejected",b));
 }
-async function reviewAppeal(id,status){
+async function reviewAppeal(id,status,triggerButton){
   if(!["owner","admin","moderator"].includes(role))return;
-  const note=prompt("یادداشت بررسی (حداقل ۵ نویسه):");if(!note||note.trim().length<5)return;
-  try{await callAction({target_user_id:null,target_type:"user",action:"resolve_appeal",appeal_id:id,appeal_status:status,reason:note.trim()});toast(status==="accepted"?"اعتراض پذیرفته شد و بن حساب رفع شد.":"اعتراض رد شد.");await loadAppeals();await loadDirectory(currentPage);}catch(e){toast(e.message,true);}
+  const accepted=status==="accepted";
+  const note=await askReason({title:accepted?"پذیرش اعتراض کاربر":"رد اعتراض کاربر",description:accepted?"با پذیرش اعتراض، بن ورود و محدودیت کامل حساب لغو می‌شود.":"با رد اعتراض، محدودیت فعلی حساب بدون تغییر باقی می‌ماند.",label:"یادداشت بررسی",submitLabel:accepted?"پذیرش اعتراض و رفع بن":"ثبت رد اعتراض"});
+  if(!note)return;
+  const oldText=triggerButton?.textContent;
+  if(triggerButton){triggerButton.disabled=true;triggerButton.textContent="در حال ثبت…";}
+  try{
+    const result=await callAction({target_user_id:null,target_type:"user",action:"resolve_appeal",appeal_id:id,appeal_status:status,reason:note});
+    if(result.action!=="resolve_appeal")throw new Error("پاسخ سرور با اقدام درخواستی مطابقت ندارد.");
+    toast(accepted?"اعتراض پذیرفته شد و بن حساب رفع شد.":"اعتراض رد شد.");
+    await Promise.all([loadAppeals(),loadDirectory(currentPage)]);
+  }catch(e){toast(e.message,true);await loadAppeals();}
+  finally{if(triggerButton?.isConnected){triggerButton.disabled=false;triggerButton.textContent=oldText||"ثبت";}}
 }
 const contentTable={post:"posts",comment:"comments",story:"stories",chat_message:"chat_messages",direct_message:"direct_messages",advertisement:"ad_campaigns",weather_observation:"weather_observations"};
 async function loadDetailedReports(){
@@ -100,8 +134,24 @@ async function loadDetailedReports(){
     const canHide=["post","comment","story","chat_message","direct_message","advertisement","profile"].includes(r.target_type);
     return '<article class="panel" style="margin:10px 0;padding:14px;border-radius:14px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>⚑ '+esc(r.reason)+' · '+esc(r.target_type)+'</b><small>'+esc(date(r.created_at))+' · '+esc(r.tracking_code)+'</small></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:10px 0"><div class="security-note"><b>گزارش‌دهنده</b><br>'+esc(reporter.display_name||"حساب ناشناس")+' · @'+esc(reporter.username||"—")+'</div><div class="security-note"><b>گزارش‌شده</b><br>'+esc(reported.display_name||"نامشخص")+' · @'+esc(reported.username||"—")+'</div></div><div style="background:var(--surface,#f4f8fa);padding:12px;border-radius:12px"><b>محتوای گزارش‌شده</b><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(original)+'</p>'+(evidenceMeta?'<small>'+esc(evidenceMeta)+'</small>':"")+(media?'<small>مسیر رسانه: '+esc(media)+'</small>':"")+'</div><p>'+esc(r.details||"بدون توضیح تکمیلی")+'</p><div class="actions">'+(canHide?'<button class="approve" data-report-hide="'+esc(r.id)+'" data-type="'+esc(r.target_type)+'" data-id="'+esc(r.target_id)+'">مخفی‌سازی</button>':"")+'<button class="report" data-report-close="'+esc(r.id)+'">بستن گزارش</button></div></article>';
   }).join("");
-  host.querySelectorAll("[data-report-hide]").forEach(b=>b.onclick=async()=>{const reason=prompt("دلیل مخفی‌سازی (حداقل ۵ نویسه):");if(!reason||reason.trim().length<5)return;try{await callAction({target_user_id:null,target_type:b.dataset.type,target_id:b.dataset.id,action:"hide_content",reason:reason.trim()});await callAction({target_user_id:null,target_type:"user",action:"resolve_report",report_id:b.dataset.reportHide,report_status:"resolved",reason:reason.trim()});toast("محتوا مخفی و گزارش رسیدگی شد.");await loadDetailedReports();}catch(e){toast(e.message,true);}});
-  host.querySelectorAll("[data-report-close]").forEach(b=>b.onclick=async()=>{const reason=prompt("دلیل بستن گزارش:");if(!reason||reason.trim().length<5)return;try{await callAction({target_user_id:null,target_type:"user",action:"resolve_report",report_id:b.dataset.reportClose,report_status:"dismissed",reason:reason.trim()});toast("گزارش بسته شد.");await loadDetailedReports();}catch(e){toast(e.message,true);}});
+  host.querySelectorAll("[data-report-hide]").forEach(b=>b.onclick=async()=>{
+    const reason=await askReason({title:"مخفی‌سازی محتوای گزارش‌شده",description:"محتوا از دید کاربران خارج می‌شود و گزارش پس از موفقیت عملیات بسته خواهد شد.",label:"دلیل مخفی‌سازی",submitLabel:"مخفی‌سازی و بستن گزارش"});
+    if(!reason)return;
+    b.disabled=true;
+    try{
+      await callAction({target_user_id:null,target_type:b.dataset.type,target_id:b.dataset.id,action:"hide_content",reason});
+      try{await callAction({target_user_id:null,target_type:"user",action:"resolve_report",report_id:b.dataset.reportHide,report_status:"resolved",reason});toast("محتوا مخفی شد و گزارش بسته شد.");}
+      catch(error){toast("محتوا مخفی شد، اما بستن گزارش ناموفق بود: "+error.message,true);}
+      await loadDetailedReports();
+    }catch(e){toast(e.message,true);b.disabled=false;}
+  });
+  host.querySelectorAll("[data-report-close]").forEach(b=>b.onclick=async()=>{
+    const reason=await askReason({title:"بستن گزارش",description:"گزارش به‌عنوان بررسی‌شده و فاقد اقدام بیشتر بسته می‌شود.",label:"دلیل بستن گزارش",submitLabel:"ثبت و بستن گزارش"});
+    if(!reason)return;
+    b.disabled=true;
+    try{await callAction({target_user_id:null,target_type:"user",action:"resolve_report",report_id:b.dataset.reportClose,report_status:"dismissed",reason});toast("گزارش بسته شد.");await loadDetailedReports();}
+    catch(e){toast(e.message,true);b.disabled=false;}
+  });
 }
 async function init(){
   if(!cfg.supabaseUrl||!cfg.publishableKey)return;
