@@ -2270,7 +2270,7 @@ async function openNotifications() {
       <div class="notification-toolbar"><span>${rows.filter(row => !row.read_at).length} اعلان خوانده‌نشده</span><button type="button" class="back" id="markAllNotificationsRead">خواندن همه</button></div>
       <div class="notification-list">${rows.length ? rows.map(row => `
         <article class="notification-item ${row.read_at ? "" : "unread"}">
-          <div><b>${esc(row.title || "اعلان اوج")}</b><p>${esc(row.body || "")}</p><small>${esc(formatDate(row.created_at))}</small></div>
+          <div><b>${esc(row.title || "اعلان اوج")}</b><p>${esc(row.body || "")}</p><small>${esc(new Date(row.created_at).toLocaleString("fa-IR"))}</small></div>
           ${row.read_at ? "" : `<button type="button" data-notification-read="${esc(row.id)}">خواندم</button>`}
         </article>`).join("") : '<p class="inline-empty">هنوز اعلانی نداری.</p>'}</div>
     </div>`);
