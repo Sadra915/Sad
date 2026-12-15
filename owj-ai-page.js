@@ -25,4 +25,5 @@ document.querySelectorAll("[data-prompt]").forEach(b=>b.addEventListener("click"
 $("#themeToggle").addEventListener("click",()=>{const dark=document.body.classList.toggle("dark");localStorage.setItem("owj-ai-theme",dark?"dark":"light");});
 if(localStorage.getItem("owj-ai-theme")==="dark")document.body.classList.add("dark");
 async function boot(){if(!client){setStatus("پیکربندی سرویس در دسترس نیست",false);send.disabled=true;return;}try{const {data}=await client.auth.getSession();session=data.session??null;$("#loginLink").textContent=session?"حساب کاربری":"ورود به حساب";const r=await fetch(endpoint,{headers:{apikey:cfg.publishableKey},cache:"no-store"});const d=await r.json().catch(()=>({}));if(!r.ok||!d.ready)throw new Error("سرویس هوش مصنوعی موقتاً آماده نیست.");setStatus("هستهٔ اوج متصل است");await Promise.all([loadQuota(),loadConversations()]);}catch(e){setStatus("اتصال هوش مصنوعی برقرار نشد",false);appendMessage("assistant",e.message||"سرویس در دسترس نیست.");send.disabled=true;}}
-client?.auth.onAuthStateChange(() => { queueMicrotask(() => { loadQuota(); }); });\nboot();
+client?.auth.onAuthStateChange(() => { queueMicrotask(() => { loadQuota(); }); });
+boot();
