@@ -1,4 +1,4 @@
-const CACHE_VERSION = "owj-v68-multimodal";
+const CACHE_VERSION = "owj-v69-multimodal";
 const SHELL_CACHE = CACHE_VERSION + "-shell";
 const DATA_CACHE = CACHE_VERSION + "-weather";
 const SHELL_FILES = [
