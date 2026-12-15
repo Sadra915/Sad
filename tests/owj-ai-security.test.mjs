@@ -25,6 +25,7 @@ test("AI browser client calls only the server-side function and does not embed p
 test("AI server scopes retrieved context to approved public content and excludes private messages", () => {
   assert.match(edge, /\.eq\("status", "approved"\).*\.eq\("visibility", "public"\)/s);
   assert.match(edge, /\.from\("chat_rooms"\).*\.eq\("is_active", true\)/s);
+  assert.match(edge, /if \(roomIds\.length && userId\)/);
   assert.match(edge, /\.from\("chat_messages"\).*\.eq\("status", "approved"\).*\.is\("deleted_at", null\)/s);
   assert.doesNotMatch(edge, /direct_messages|conversation_members|service_role.*profiles/i);
 });
