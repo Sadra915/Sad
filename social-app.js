@@ -25,6 +25,14 @@ let exploreGalleryLoading = false;
 let exploreGalleryReloadPending = false;
 let exploreGalleryRequestVersion = 0;
 let explorePeopleRequestVersion = 0;
+let publicProfileRequestVersion = 0;
+let feedNeedsRefresh = false;
+const profileCache = new Map();
+const profilePending = new Map();
+let profileCacheEpoch = 0;
+const PROFILE_CACHE_TTL_MS = 60_000;
+const signedUrlPending = new Map();
+let mediaCacheEpoch = 0;
 const EXPLORE_PAGE_SIZE = 24;
 
 const loadingFeedViews = new Set();
@@ -150,6 +158,7 @@ function requireAuth() {
 }
 
 function openModal(title, html) {
+  publicProfileRequestVersion += 1;
   $(".modal-card")?.classList.remove("explore-detail-dialog", "explore-profile-dialog");
   $("#modalTitle").textContent = title;
   $("#modalContent").innerHTML = html;
@@ -157,6 +166,7 @@ function openModal(title, html) {
   document.body.classList.add("modal-open");
 }
 function closeModal() {
+  publicProfileRequestVersion += 1;
   $("#modalBackdrop").hidden = true;
   document.body.classList.remove("modal-open");
 }
@@ -581,24 +591,40 @@ async function loadMyProfile() {
     return null;
   }
   profile = data;
+  if (data) cacheProfile(data);
   applyUploadAccepts();
   return profile;
 }
 
+function clearSignedUrlCache() {
+  mediaCacheEpoch += 1;
+  signedUrlCache.clear();
+  signedUrlPending.clear();
+}
 function signedUrl(path, seconds = 3600) {
-  if (!path) return Promise.resolve("");
+  if (!path || !supabase) return Promise.resolve("");
   const cached = signedUrlCache.get(path);
   if (cached && cached.expiresAt > Date.now() + 60_000) return Promise.resolve(cached.url);
-  return supabase.storage.from("owj-media").createSignedUrl(path, seconds)
+  const pending = signedUrlPending.get(path);
+  if (pending) return pending;
+  const epoch = mediaCacheEpoch;
+  const request = supabase.storage.from("owj-media").createSignedUrl(path, seconds)
     .then(({ data, error }) => {
       if (error || !data?.signedUrl) return "";
-      signedUrlCache.set(path, { url: data.signedUrl, expiresAt: Date.now() + seconds * 1000 });
+      if (epoch === mediaCacheEpoch) {
+        signedUrlCache.set(path, { url: data.signedUrl, expiresAt: Date.now() + seconds * 1000 });
+      }
       return data.signedUrl;
     })
     .catch(error => {
       console.warn("Media URL could not be refreshed:", error);
       return "";
+    })
+    .finally(() => {
+      if (signedUrlPending.get(path) === request) signedUrlPending.delete(path);
     });
+  signedUrlPending.set(path, request);
+  return request;
 }
 async function compressImage(file) {
   if (!file || !file.type.startsWith("image/")) return file;
@@ -840,17 +866,62 @@ async function openStoryComposer() {
     }
   });
 }
+function clearProfileCache() {
+  profileCacheEpoch += 1;
+  profileCache.clear();
+  profilePending.clear();
+}
+function cacheProfile(user) {
+  if (!user?.id) return;
+  profileCache.set(user.id, { value: user, expiresAt: Date.now() + PROFILE_CACHE_TTL_MS });
+}
 async function loadProfiles(userIds) {
-  const ids = [...new Set(userIds.filter(Boolean))];
-  if (!ids.length) return new Map();
-  const { data, error } = await supabase.from("profiles")
-    .select("id,username,display_name,bio,avatar_path,blue_tick,premium_tick,premium_expires_at,admin_tick,active_user,reputation,avatar_frame_slug")
-    .in("id", ids);
-  if (error) {
-    console.warn("Profile lookup:", error.message);
-    return new Map();
+  const ids = [...new Set((userIds ?? []).filter(Boolean))];
+  if (!ids.length || !supabase) return new Map();
+  const now = Date.now();
+  const missing = [];
+  const waits = [];
+  for (const id of ids) {
+    const cached = profileCache.get(id);
+    if (cached && cached.expiresAt > now) continue;
+    if (profilePending.has(id)) waits.push(profilePending.get(id));
+    else missing.push(id);
   }
-  return new Map((data ?? []).map(item => [item.id, item]));
+  if (missing.length) {
+    let finishBatch;
+    const batch = new Promise(resolve => { finishBatch = resolve; });
+    const epoch = profileCacheEpoch;
+    missing.forEach(id => profilePending.set(id, batch));
+    try {
+      const { data, error } = await supabase.from("profiles")
+        .select("id,username,display_name,bio,avatar_path,blue_tick,premium_tick,premium_expires_at,admin_tick,active_user,reputation,avatar_frame_slug,avatar_preset_slug,chat_theme_slug,message_effect_slug,profile_cover_path,profile_theme_slug,is_private")
+        .in("id", missing);
+      if (error) {
+        console.warn("Profile lookup:", error.message);
+      } else if (epoch === profileCacheEpoch) {
+        const found = new Map((data ?? []).map(item => [item.id, item]));
+        missing.forEach(id => profileCache.set(id, {
+          value: found.get(id) ?? null,
+          expiresAt: Date.now() + PROFILE_CACHE_TTL_MS,
+        }));
+      }
+    } catch (error) {
+      console.warn("Profile lookup:", error?.message || error);
+    } finally {
+      missing.forEach(id => {
+        if (profilePending.get(id) === batch) profilePending.delete(id);
+      });
+      finishBatch();
+    }
+    waits.push(batch);
+  }
+  if (waits.length) await Promise.all(waits);
+  const result = new Map();
+  for (const id of ids) {
+    const cached = profileCache.get(id);
+    if (cached && cached.expiresAt > Date.now() && cached.value) result.set(id, cached.value);
+  }
+  return result;
 }
 function ticksMarkup(user) {
   const ticks = [];
@@ -1743,6 +1814,7 @@ function openEditProfile() {
       if (error) throw error;
       if (!saved) throw new Error("حذف تصویر ذخیره نشد؛ دسترسی حساب را بررسی کن.");
       signedUrlCache.delete(oldPath);
+      profileCache.delete(currentUser.id);
       await supabase.storage.from("owj-media").remove([oldPath]);
       closeModal();
       await loadMyProfile();
@@ -2374,8 +2446,13 @@ async function init() {
     else updateAuthHeader();
     supabase.auth.onAuthStateChange(async (_event, newSession) => {
       if (_event === "INITIAL_SESSION") return;
+      const previousUserId = currentUser?.id ?? null;
       session = newSession;
       currentUser = newSession?.user ?? null;
+      if (previousUserId !== (currentUser?.id ?? null)) {
+        clearProfileCache();
+        clearSignedUrlCache();
+      }
       if (currentUser && await enforceAccountRestriction()) return;
       await loadMyProfile();
       updateAuthHeader();
@@ -2384,7 +2461,8 @@ async function init() {
         await Promise.all([loadFeed(), loadStories(), loadRooms()]);
       } else {
         profile = null;
-        signedUrlCache.clear();
+        clearSignedUrlCache();
+        clearProfileCache();
         applyUploadAccepts();
         if (activeRoomChannel) await supabase.removeChannel(activeRoomChannel);
         if (activeDirectChannel) await supabase.removeChannel(activeDirectChannel);
