@@ -213,7 +213,7 @@ async function ensureBotIdentity(admin: any): Promise<string> {
     const existingUser = (listed?.users ?? []).find((u: any) => String(u.email ?? "").toLowerCase() === botEmail);
     if (existingUser) botUserId = String(existingUser.id);
     else {
-      const random = crypto.getRandomValues(new Uint8Array(48));
+      const random = crypto.getRandomValues(new Uint8Array(24));
       const password = [...random].map(v => v.toString(16).padStart(2, "0")).join("") + "aA9!";
       const { data: created, error: createError } = await admin.auth.admin.createUser({
         email: botEmail, password, email_confirm: true,
