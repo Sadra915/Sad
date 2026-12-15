@@ -92,7 +92,7 @@ function openAccount(user){
       if(stillBanned||stillRestricted)throw new Error("سرور عملیات را پذیرفت اما وضعیت حساب هنوز محدود است؛ دوباره بررسی کن.");
       toast(result.audit_warning?"محدودیت‌ها رفع شد؛ ثبت تاریخچه هشدار دارد.":"رفع بن و تمام محدودیت‌ها تأیید شد.");
       if(updated)openAccount(updated);else $("#adminCenterModal")?.remove();
-    }catch(e){toast(e.message,true);button.disabled=false;button.textContent="✓ رفع بن و محدودیت‌ها";}
+    }catch(e){toast(e.message,true);openAccount(user);}
   };
 }
 function banForm(user){
