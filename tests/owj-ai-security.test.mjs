@@ -89,9 +89,9 @@ test("AI token reservations are reconciled against provider usage", async () => 
 
 test("Owj AI enriches weather answers with Open-Meteo, air quality and an independent MET Norway source", () => {
   assert.match(edge, /getLiveWeather/);
-  assert.match(edge, /api\\.open-meteo\\.com\\/v1\\/forecast/);
-  assert.match(edge, /air-quality-api\\.open-meteo\\.com/);
-  assert.match(edge, /api\\.met\\.no\\/weatherapi\\/locationforecast/);
+  assert.match(edge, /api\.open-meteo\.com\/v1\/forecast/);
+  assert.match(edge, /air-quality-api\.open-meteo\.com/);
+  assert.match(edge, /api\.met\.no\/weatherapi\/locationforecast/);
   assert.match(edge, /secondary_forecast/);
   assert.match(edge, /air_quality/);
 });
