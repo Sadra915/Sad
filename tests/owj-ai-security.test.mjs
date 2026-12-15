@@ -177,3 +177,10 @@ test("username login is rate limited and resists account-enumeration timing", as
   assert.match(loginMigration, /username_login_rate_limits/);
   assert.match(loginMigration, /interval '15 minutes'/);
 });
+
+test("public leaderboard view uses invoker security and a private curated function", async () => {
+  const leaderboardMigration = await read("../supabase/migrations/20261215233000_owj_leaderboard_invoker_view.sql");
+  assert.match(leaderboardMigration, /security_invoker = true/);
+  assert.match(leaderboardMigration, /private\.get_public_league_rows/);
+  assert.doesNotMatch(leaderboardMigration, /security_definer_view/i);
+});
