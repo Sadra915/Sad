@@ -48,4 +48,5 @@ test("7.1 awards a new badge after verified observations from three distinct cit
   assert.match(migration, /count\(distinct city\)/);
   assert.match(migration, /award_province_sky_scout_badge/);
   assert.match(migration, /badge_awarded/);
+  assert.match(migration, /having count\(distinct city\)>=3/);
 });
