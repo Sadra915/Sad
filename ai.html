@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#081827">
-  <title>هوش مصنوعی اوج | دستیار هوشمند هواشناسی</title>
-  <meta name="description" content="دستیار هوشمند اوج؛ گفت‌وگوی تخصصی درباره هواشناسی خراسان جنوبی و جامعه اوج با حافظه پایدار مکالمات.">
+  <title>هوش مصنوعی اوج | دستیار هوشمند عمومی و هواشناسی</title>
+  <meta name="description" content="دستیار هوشمند عمومی اوج با تخصص هواشناسی، پیش‌بینی آب‌وهوا، جست‌وجو، ترجمه، محاسبات و ابزارهای هوشمند.">
   <script src="./webview-mode.js?v=20261215b"></script>
   <script src="./runtime-config.js"></script>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -82,9 +82,13 @@
           <div class="hero-orbit orbit-a"></div><div class="hero-orbit orbit-b"></div>
           <div class="hero-emblem"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M27 61h44a15 15 0 0 0 1-30A23 23 0 0 0 27 39a12 12 0 0 0 0 22Z"/><path d="m39 74 3-8m17 8 3-8m-13-16 5-7 5 7"/></svg><span>✦</span></div>
         </div>
-        <h1>آسمان را بهتر <em>بفهم.</em></h1>
-        <p class="hero-description">از پیش‌بینی هوا تا شناخت شهرهای خراسان جنوبی؛ یک گفت‌وگوی هوشمند، دقیق و همیشه همراه.</p>
+        <h1>هوشمندتر <em>کشف کن.</em></h1>
+        <p class="hero-description">از هواشناسی تخصصی اوج تا دانش، فناوری، جست‌وجو و ابزارهای کاربردی؛ یک دستیار عمومی همیشه همراه.</p>
         <div class="suggestion-grid">
+          <button class="suggestion" data-prompt="هوای توکیو را برای امروز و سه روز آینده با دما، بارش و باد بررسی کن."><span class="suggestion-icon weather">🌦</span><span><b>آب‌وهوای شهرها</b><small>پیش‌بینی شهرهای ایران و جهان</small></span><i>↗</i></button>
+          <button class="suggestion" data-prompt="در وب و منابع معتبر دربارهٔ آخرین پیشرفت‌های هوش مصنوعی جست‌وجو کن و منابع را معرفی کن."><span class="suggestion-icon radar">⌕</span><span><b>جست‌وجوی اطلاعات</b><small>بررسی موضوع و منابع</small></span><i>↗</i></button>
+          <button class="suggestion" data-prompt="ابزار ماشین‌حساب را اجرا کن و ۱۸۷۵ ضربدر ۳۶۴ را محاسبه کن."><span class="suggestion-icon community">∑</span><span><b>ماشین‌حساب</b><small>محاسبات و تبدیل واحد</small></span><i>↗</i></button>
+          <button class="suggestion" data-prompt="این جمله را به انگلیسی ترجمه کن: اوج، دستیار هوشمند هواشناسی و اطلاعات عمومی است."><span class="suggestion-icon dust">文</span><span><b>ترجمه و نگارش</b><small>ترجمه، بازنویسی و تولید متن</small></span><i>↗</i></button>
           <button class="suggestion" data-prompt="پیش‌بینی هوای بیرجند برای امروز و فردا چطوره؟"><span class="suggestion-icon weather">☀</span><span><b>پیش‌بینی هوا</b><small>وضعیت امروز و روزهای آینده</small></span><i>↗</i></button>
           <button class="suggestion" data-prompt="وضعیت گردوغبار و کیفیت هوای خراسان جنوبی رو بررسی کن."><span class="suggestion-icon dust">〰</span><span><b>کیفیت هوا</b><small>گردوغبار و شرایط جوی</small></span><i>↗</i></button>
           <button class="suggestion" data-prompt="امکانات و قابلیت‌های جامعهٔ اوج رو معرفی کن."><span class="suggestion-icon community">⌘</span><span><b>دنیای اوج</b><small>راهنمای سایت و جامعه</small></span><i>↗</i></button>
@@ -101,7 +105,7 @@
 
       <div class="composer-wrap">
         <form id="chatForm" class="composer">
-          <textarea id="chatInput" rows="1" maxlength="1200" placeholder="از آسمان شهرت بپرس…"></textarea>
+          <textarea id="chatInput" rows="1" maxlength="1200" placeholder="هر چیزی می‌خواهی بپرس یا از ابزارهای اوج استفاده کن…"></textarea>
           <div class="composer-bottom"><div class="composer-tools"><span class="secure-label"><span>⌑</span> گفتگوی امن و خصوصی</span><span id="quotaLabel" class="quota-label" data-state="loading" aria-live="polite">در حال دریافت موجودی توکن…</span></div><button id="sendButton" type="submit" aria-label="ارسال پیام"><svg viewBox="0 0 24 24"><path d="m5 12 14-7-4 14-3-6-7-1Z"/><path d="m12 13 7-8"/></svg></button></div>
         </form>
         <p class="composer-note">پاسخ‌های هوش مصنوعی ممکن است خطا داشته باشند؛ برای هشدارهای رسمی، اطلاعیه‌های سازمان هواشناسی را بررسی کن.</p>
