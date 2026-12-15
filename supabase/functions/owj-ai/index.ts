@@ -233,7 +233,7 @@ Deno.serve(async req => {
         return json(500, { error: "دریافت تاریخچه انجام نشد." }, origin);
       }
     }
-    return json(200, { ready: !!Deno.env.get("GROQ_API_KEY"), model: "openai/gpt-oss-20b" }, origin);
+    return json(200, { ready: !!Deno.env.get("GROQ_API_KEY"), model: "openai/gpt-oss-20b", google_weather_configured: !!Deno.env.get("GOOGLE_WEATHER_API_KEY"), vision_configured: !!Deno.env.get("GROQ_API_KEY"), vision_model: "qwen/qwen3.8-27b" }, origin);
   }
   if (req.method === "DELETE") {
     const auth = req.headers.get("Authorization") ?? "";
@@ -437,7 +437,7 @@ Deno.serve(async req => {
     const dedupe = (rows: Array<Record<string, unknown>>, key: string) => [...new Map(rows.map(row => [String(row[key]), row])).values()];
     const matchedPosts = dedupe(postSearches.flatMap(result => result.data ?? []) as Array<Record<string, unknown>>, "title");
     const matchedMessages = dedupe(chatSearches.flatMap(result => result.data ?? []) as Array<Record<string, unknown>>, "body");
-    const wantsWeather = /(هواشناسی|آب.?و.?هوا|هوای|دما|باران|بارش|برف|باد|گرد.?وغبار|پیش.?بینی|رطوبت|کیفیت هوا)/iu.test(message);
+    const wantsWeather = /(هواشناسی|آب.?و.?هوا|هوای|دما|ابر|باران|بارش|برف|باد|گرد.?وغبار|پیش.?بینی|رطوبت|کیفیت هوا|سامانه)/iu.test(message);
     const wantsSearch = /(جستجو|جست‌وجو|بگرد|منبع|لینک|آخرین|جدیدترین|اطلاعات درباره|پیدا کن)/iu.test(message);
     const [liveWeather, searchResults, knowledgeResults] = await Promise.all([
       wantsWeather ? getLiveWeather(message) : Promise.resolve(null),
