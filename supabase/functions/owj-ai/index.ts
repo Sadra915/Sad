@@ -65,7 +65,7 @@ async function searchOwjKnowledge(admin: ReturnType<typeof createClient>, questi
 }
 async function getLiveWeather(question: string) {
   const knownCity = Object.keys(SOUTH_KHORASAN_CITIES).find((city: string) => question.includes(city));
-  const cityMatch = question.match(/(?:هوای|آب.?و.?هوای|وضعیت(?:\s+هوای)?|پیش.?بینی(?:\s+هوای)?)\s+([آ-یA-Za-z\u0600-\u06FF][آ-یA-Za-z\u0600-\u06FF\s-]{1,35}?)(?:\s+(?:امروز|فردا|پس.?فردا|این هفته|را|رو|چطوره|چگونه|چیست)|[؟?،,.]|$)/u);
+  const cityMatch = question.match(/(?:هوای|آب.?و.?هوای|وضعیت(?:\s+هوای)?|پیش.?بینی(?:\s+هوای)?|در|شهر|منطقه)\s+([آ-یA-Za-z\u0600-\u06FF][آ-یA-Za-z\u0600-\u06FF\s-]{1,35}?)(?:\s+(?:امروز|فردا|پس.?فردا|این هفته|را|رو|چطوره|چگونه|چیست)|[؟?،,.]|$)/u);
   const requestedCity = knownCity ?? cityMatch?.[1]?.trim() ?? "بیرجند";
   const providerCity = SOUTH_KHORASAN_CITIES[requestedCity] ?? requestedCity;
   try {
