@@ -134,3 +134,8 @@ test("Owj AI enforces a provider-wide daily and per-minute budget", async () => 
   assert.match(globalQuota, /owj_ai_minute_usage/);
   assert.match(globalQuota, /p_max_tokens > 8000/);
 });
+
+test("Owj AI rejects out-of-domain questions before consuming model quota", () => {
+  assert.match(edge, /const inScope =/);
+  assert.match(edge, /if \(!inScope\) return json\(422/);
+});
