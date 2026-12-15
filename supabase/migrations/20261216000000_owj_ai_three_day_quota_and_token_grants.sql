@@ -189,3 +189,120 @@ as $$
 $$;
 revoke all on function public.clear_owj_ai_memory(uuid) from public, anon, authenticated;
 grant execute on function public.clear_owj_ai_memory(uuid) to service_role;
+
+
+-- AI chat abuse reports are visible only to authenticated moderation staff.
+create table if not exists public.owj_ai_moderation_reports (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  excerpt text not null check (length(excerpt) <= 300),
+  matched_terms text[] not null default '{}',
+  strike_count integer not null check (strike_count >= 1),
+  blocked_until timestamptz,
+  status text not null default 'new' check (status in ('new','reviewed','dismissed')),
+  created_at timestamptz not null default now(),
+  reviewed_by uuid references auth.users(id),
+  reviewed_at timestamptz
+);
+create index if not exists owj_ai_moderation_reports_status_created_idx
+  on public.owj_ai_moderation_reports(status, created_at desc);
+alter table public.owj_ai_moderation_reports enable row level security;
+revoke all on public.owj_ai_moderation_reports from public, anon, authenticated;
+grant select, update on public.owj_ai_moderation_reports to authenticated;
+create policy "AI abuse reports visible to moderators"
+  on public.owj_ai_moderation_reports for select to authenticated
+  using (private.is_admin());
+create policy "AI abuse reports reviewed by moderators"
+  on public.owj_ai_moderation_reports for update to authenticated
+  using (private.is_admin()) with check (private.is_admin());
+
+create table if not exists private.owj_ai_user_blocks (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  strike_count integer not null default 0 check (strike_count >= 0),
+  strike_period_start date not null,
+  blocked_until timestamptz,
+  updated_at timestamptz not null default now()
+);
+revoke all on private.owj_ai_user_blocks from public, anon, authenticated;
+
+create or replace function public.get_owj_ai_block_status(p_user_id uuid)
+returns timestamptz
+language sql
+security definer
+set search_path = ''
+as $$
+  select blocked_until from private.owj_ai_user_blocks
+  where user_id = p_user_id and blocked_until > now();
+$$;
+revoke all on function public.get_owj_ai_block_status(uuid) from public, anon, authenticated;
+grant execute on function public.get_owj_ai_block_status(uuid) to service_role;
+
+create or replace function public.register_owj_ai_abuse(
+  p_user_id uuid,
+  p_excerpt text,
+  p_matched_terms text[],
+  p_quota_key text
+) returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_period date := private.owj_ai_period_start(now());
+  v_strikes integer;
+  v_blocked_until timestamptz;
+  v_report_id uuid;
+  v_admin record;
+begin
+  if p_user_id is null or length(coalesce(p_excerpt,'')) > 300
+    or cardinality(coalesce(p_matched_terms, array[]::text[])) < 1
+    or cardinality(p_matched_terms) > 8
+    or length(coalesce(p_quota_key,'')) <> 64 then
+    raise exception 'invalid AI moderation event';
+  end if;
+
+  insert into private.owj_ai_user_blocks(user_id, strike_count, strike_period_start, blocked_until, updated_at)
+  values (p_user_id, 1, v_period, null, now())
+  on conflict (user_id) do update
+    set strike_count = case
+          when private.owj_ai_user_blocks.strike_period_start = v_period
+            then private.owj_ai_user_blocks.strike_count + 1
+          else 1 end,
+        strike_period_start = v_period,
+        blocked_until = case
+          when private.owj_ai_user_blocks.strike_period_start = v_period
+            and private.owj_ai_user_blocks.strike_count + 1 >= 2
+            then now() + interval '24 hours'
+          else private.owj_ai_user_blocks.blocked_until end,
+        updated_at = now()
+  returning strike_count, blocked_until into v_strikes, v_blocked_until;
+
+  if v_strikes >= 2 then
+    insert into private.owj_ai_daily_usage(quota_key, usage_day, requests, reserved_tokens)
+    values (p_quota_key, v_period, 100, 250000)
+    on conflict (quota_key, usage_day) do update
+      set requests = 100, reserved_tokens = 250000, updated_at = now();
+  end if;
+
+  insert into public.owj_ai_moderation_reports(user_id, excerpt, matched_terms, strike_count, blocked_until)
+  values (p_user_id, left(p_excerpt,300), p_matched_terms, v_strikes, v_blocked_until)
+  returning id into v_report_id;
+
+  for v_admin in
+    select au.user_id from public.admin_users au where au.role in ('owner','admin','moderator')
+  loop
+    insert into public.notifications(recipient_id, event_type, entity_type, entity_id, title, body)
+    values (
+      v_admin.user_id, 'system', 'ai_moderation', v_report_id,
+      'گزارش رفتار نامناسب در دستیار اوج',
+      case when v_strikes >= 2
+        then 'کاربر پس از تکرار توهین، دسترسی به دستیار اوج را برای ۲۴ ساعت از دست داد و سهمیهٔ سه‌روزهٔ هوش مصنوعی او مصرف شد.'
+        else 'یک پیام دارای واژه‌های توهین‌آمیز شناسایی شد؛ اخطار اولیه برای کاربر ثبت شد.' end
+    );
+  end loop;
+
+  return jsonb_build_object('strikes', v_strikes, 'blocked_until', v_blocked_until, 'report_id', v_report_id);
+end;
+$$;
+revoke all on function public.register_owj_ai_abuse(uuid, text, text[], text) from public, anon, authenticated;
+grant execute on function public.register_owj_ai_abuse(uuid, text, text[], text) to service_role;
