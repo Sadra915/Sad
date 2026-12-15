@@ -10,7 +10,7 @@
   <script src="./runtime-config.js"></script>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/vazirmatn@33.0.3/Vazirmatn-font-face.css">
-  <link rel="stylesheet" href="./owj-ai.css?v=20261216-knowledge">
+  <link rel="stylesheet" href="./owj-ai.css?v=20261216-multimodal">\n  <link rel="stylesheet" href="https://cesium.com/downloads/cesiumjs/releases/1.130/Build/Cesium/Widgets/widgets.css">
   <style id="ai-minimal-fallback">
     .ai-layout{grid-template-columns:210px minmax(0,1fr)!important;max-width:1320px!important;gap:18px!important}
     .insight-rail{display:none!important}
@@ -138,12 +138,27 @@
             <button class="owj-tool-card knowledge" data-prompt="مستندات ابزارهای اوج را دربارهٔ Open-Meteo، RainViewer، MET Norway و محدودیت APIها توضیح بده."><span>🧰</span><b>مستندات ابزارها</b><small>API، مجوز و محدودیت داده</small></button>
             <button class="owj-tool-card knowledge" data-prompt="استاندارد آرشیو داده‌های اوج را شرح بده و بگو چگونه گزارش‌های مردمی و داده‌های مدل ثبت و اعتبارسنجی می‌شوند."><span>🗄️</span><b>آرشیو داده‌های اوج</b><small>ثبت، اعتبارسنجی و تاریخچه</small></button>
           </div></div>
+
+          <div class="owj-globe-card">
+            <div class="owj-globe-head"><div><span>OWJ 3D EARTH</span><b>زمین زندهٔ اوج</b><small>کرهٔ سه‌بعدی، ماهواره و رادار بارش</small></div><span id="owjGlobeStatus">در حال آماده‌سازی…</span></div>
+            <div class="owj-globe-controls"><button type="button" data-globe-layer="satellite" class="active">🛰️ نمای ماهواره‌ای</button><button type="button" data-globe-layer="radar">🌧️ رادار بارش</button><button type="button" data-globe-layer="clear">🌐 نمای پایه</button></div>
+            <div id="owjEarthGlobe" class="owj-earth-globe" aria-label="کرهٔ سه‌بعدی زمین"></div>
+            <div class="owj-globe-foot"><span id="owjGlobePoint">برای دریافت دما، باد، ابر و بارش روی یک نقطه از زمین بزن.</span><span id="owjGlobeTime"></span></div>
+          </div>
           <div class="owj-live-panel" id="owjLivePanel" hidden>
             <div class="live-panel-head"><div><b id="livePanelTitle">ابزار هواشناسی</b><small id="livePanelStatus">آماده اجرا</small></div><button type="button" id="closeLivePanel" aria-label="بستن ابزار">×</button></div>
             <div class="live-controls"><label for="weatherCityInput">شهر یا منطقه</label><input id="weatherCityInput" value="بیرجند" maxlength="70" placeholder="نام شهر را وارد کن"><button type="button" id="runLiveTool">اجرای ابزار</button></div>
             <div id="liveToolOutput" class="live-tool-output" aria-live="polite"><p>یک ابزار زنده را انتخاب کن.</p></div>
           </div>
         </section>
+      <section class="owj-live-persona" aria-label="شخصیت زنده اوج">
+        <div class="owj-persona-orbit"><div class="owj-persona-avatar" id="owjPersona" data-mood="idle" aria-label="آواتار زنده دستیار اوج">
+          <svg viewBox="0 0 180 180" role="img" aria-hidden="true"><defs><linearGradient id="owjFace" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d5f6ff"/><stop offset="1" stop-color="#78b8d8"/></linearGradient><linearGradient id="owjCoat" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1f6684"/><stop offset="1" stop-color="#102b50"/></linearGradient></defs><circle cx="90" cy="90" r="85" fill="#0b2439"/><path d="M22 172 Q30 125 90 124 Q150 125 158 172Z" fill="url(#owjCoat)"/><path d="M62 131 L90 151 L118 131 L110 174 L70 174Z" fill="#d7f4ff"/><path d="M51 75 Q48 29 90 27 Q132 29 129 75 L126 112 Q117 139 90 140 Q63 139 54 112Z" fill="url(#owjFace)"/><path d="M49 78 Q38 33 81 19 Q129 9 137 60 L130 74 Q123 47 96 43 Q76 58 49 78Z" fill="#163b5b"/><path d="M48 75 Q36 60 43 45 Q53 66 63 67" fill="#163b5b"/><ellipse cx="73" cy="87" rx="5" ry="7" fill="#15364d" class="owj-eye"/><ellipse cx="107" cy="87" rx="5" ry="7" fill="#15364d" class="owj-eye"/><path d="M82 111 Q90 116 98 111" fill="none" stroke="#27627b" stroke-width="3" stroke-linecap="round" class="owj-mouth"/><path d="M66 100 Q73 105 80 100 M100 100 Q107 105 114 100" fill="none" stroke="#6a9eb5" stroke-width="2" opacity=".5"/><path d="M80 58 Q90 49 100 58" fill="none" stroke="#4e93b1" stroke-width="2"/><circle cx="131" cy="48" r="10" fill="#7ee8ed" opacity=".9"/></svg>
+          <span class="persona-aura"></span>
+        </div></div>
+        <div class="owj-persona-copy"><div><b>اوج، همراه زندهٔ تو</b><span id="personaMood">آمادهٔ گفتگو</span></div><p>با توجه به مکالمه واکنش نشان می‌دهم و پاسخ را با صدای دستگاهت می‌خوانم.</p></div>
+        <button type="button" id="personaSpeakToggle" class="persona-speak" aria-pressed="false">🔊 خواندن پاسخ</button>
+      </section>
       <section class="conversation-area" aria-label="گفتگوی هوش مصنوعی">
         <div id="messages" class="messages" aria-live="polite">
           <article class="message assistant welcome-message"><div class="assistant-avatar">✦</div><div class="message-content"><div class="message-meta"><b>دستیار اوج</b><span>همراه هوشمند شما</span></div><p>سلام رفیق! 🌦️ من دستیار هوشمند اوجم. دربارهٔ آب‌وهوا، شهرهای خراسان جنوبی و امکانات اوج هر سؤالی داری بپرس. اگر وارد حسابت باشی، تاریخچهٔ گفتگوهایت هم به‌صورت خصوصی ذخیره می‌شود.</p></div></article>
@@ -153,8 +168,9 @@
 
       <div class="composer-wrap">
         <form id="chatForm" class="composer">
+          <div id="imagePreview" class="owj-image-preview" hidden><img id="imagePreviewImg" alt="پیش‌نمایش تصویر ابر"><span id="imagePreviewName"></span><button type="button" id="removeImage" aria-label="حذف تصویر">×</button></div>
           <textarea id="chatInput" rows="1" maxlength="1200" placeholder="هر چیزی می‌خواهی بپرس یا از ابزارهای اوج استفاده کن…"></textarea>
-          <div class="composer-bottom"><div class="composer-tools"><span class="secure-label"><span>⌑</span> گفتگوی امن و خصوصی</span><span id="quotaLabel" class="quota-label" data-state="loading" aria-live="polite">در حال دریافت موجودی توکن…</span></div><button id="sendButton" type="submit" aria-label="ارسال پیام"><svg viewBox="0 0 24 24"><path d="m5 12 14-7-4 14-3-6-7-1Z"/><path d="m12 13 7-8"/></svg></button></div>
+          <div class="composer-bottom"><div class="composer-tools"><label class="owj-upload-button" for="cloudImageInput" title="ارسال عکس برای تحلیل کارآگاه ابر">☁️ عکس ابر</label><input id="cloudImageInput" type="file" accept="image/jpeg,image/png,image/webp" hidden><span class="secure-label"><span>⌑</span> گفتگوی امن و خصوصی</span><span id="quotaLabel" class="quota-label" data-state="loading" aria-live="polite">در حال دریافت موجودی توکن…</span></div><div class="composer-tools"><span class="secure-label"><span>⌑</span> گفتگوی امن و خصوصی</span><span id="quotaLabel" class="quota-label" data-state="loading" aria-live="polite">در حال دریافت موجودی توکن…</span></div><button id="sendButton" type="submit" aria-label="ارسال پیام"><svg viewBox="0 0 24 24"><path d="m5 12 14-7-4 14-3-6-7-1Z"/><path d="m12 13 7-8"/></svg></button></div>
         </form>
         <p class="composer-note">پاسخ‌های هوش مصنوعی ممکن است خطا داشته باشند؛ برای هشدارهای رسمی، اطلاعیه‌های سازمان هواشناسی را بررسی کن.</p>
       </div>
@@ -173,6 +189,6 @@
       <div class="insight-bottom"><span class="shield">✓</span><p><b>محافظت سمت سرور</b><small>دسترسی تاریخچه با احراز هویت و بررسی مالکیت گفتگو</small></p></div>
     </aside>
   </main>
-  <script type="module" src="./owj-ai-page.js?v=20261216-knowledge"></script>
+  <script src="https://cesium.com/downloads/cesiumjs/releases/1.130/Build/Cesium/Cesium.js"></script>\n  <script type="module" src="./owj-ai-page.js?v=20261216-multimodal"></script>\n  <script type="module" src="./owj-weather-globe.js?v=20261216-multimodal"></script>
 </body>
 </html>
