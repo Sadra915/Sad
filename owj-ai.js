@@ -51,6 +51,9 @@ form?.addEventListener("submit", async event => {
   const pending = document.createElement("article"); pending.className = "owj-ai-message assistant"; pending.textContent = "در حال بررسی اطلاعات اوج…"; messages.append(pending);
   try {
     const { data: { session } } = await client.auth.getSession();
+    const ownerKey = "owj-ai-conversation-owner";
+    if (session?.user?.id && localStorage.getItem(ownerKey) && localStorage.getItem(ownerKey) !== session.user.id) { conversationId = null; localStorage.removeItem("owj-ai-conversation-id"); }
+    if (session?.user?.id) localStorage.setItem(ownerKey, session.user.id);
     const response = await fetch(cfg.supabaseUrl + "/functions/v1/owj-ai", {
       method: "POST",
       headers: { "Content-Type": "application/json", apikey: cfg.publishableKey, Authorization: "Bearer " + (session?.access_token || cfg.publishableKey) },
