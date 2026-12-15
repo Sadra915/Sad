@@ -36,7 +36,11 @@ test("AI endpoint pins a low-cost model and enforces bounded prompts and complet
   assert.match(edge, /openai\/gpt-oss-20b/);
   assert.match(edge, /max_tokens: 700/);
   assert.match(edge, /slice\(0, 1200\)/);
-  assert.match(edge, /consume_owj_ai_quota/);\n  assert.match(edge, /tool_choice: "auto"/);\n  assert.match(edge, /tool_call_id/);\n  assert.match(edge, /owj_ai_tool_runs/);\n  assert.match(edge, /for \(let round = 0; round < 3/);
+  assert.match(edge, /consume_owj_ai_quota/);
+  assert.match(edge, /tool_choice: "auto"/);
+  assert.match(edge, /tool_call_id/);
+  assert.match(edge, /owj_ai_tool_runs/);
+  assert.match(edge, /for \(let round = 0; round < 3/);
 });
 
 test("poll API exposes aggregates rather than voter identities", () => {
