@@ -1,4 +1,4 @@
-const CACHE_VERSION = "owj-v51-release-7-1-weather-social";
+const CACHE_VERSION = "owj-v52-ai-memory-moderation";
 const SHELL_CACHE = CACHE_VERSION + "-shell";
 const DATA_CACHE = CACHE_VERSION + "-weather";
 const SHELL_FILES = [
