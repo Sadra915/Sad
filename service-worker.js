@@ -1,4 +1,4 @@
-const CACHE_VERSION = "owj-v61-ai-token-balance";
+const CACHE_VERSION = "owj-v62-ai-token-balance";
 const SHELL_CACHE = CACHE_VERSION + "-shell";
 const DATA_CACHE = CACHE_VERSION + "-weather";
 const SHELL_FILES = [
