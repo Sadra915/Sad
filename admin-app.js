@@ -21,9 +21,11 @@ function notice(message, error = false) {
     document.body.append(node);
   }
   node.style.background = error ? "#a9575b" : "#24465b";
+  node.setAttribute("role", error ? "alert" : "status");
+  node.setAttribute("aria-live", "polite");
   node.textContent = message;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => node.remove(), 3000);
+  toastTimer = setTimeout(() => node.remove(), 6500);
 }
 
 function showModal(title, html) {
@@ -220,7 +222,7 @@ async function loadDashboard() {
   if (extra) extra.innerHTML = `
     <div class="ad-row"><span>پیام‌های ثبت‌شده</span><b>${messages == null ? "—" : messages.toLocaleString("fa-IR")}</b></div>
     <div class="ad-row"><span>کمپین‌های فعال</span><b>${ads == null ? "—" : ads.toLocaleString("fa-IR")}</b></div>`;
-  await Promise.all([loadReportQueue(), loadRequests(), loadCampaigns(), loadModerationHistory(), loadWeatherVerificationQueue(), loadWeatherAlertsAdmin()]);
+  await Promise.all([loadReportQueue(), loadRequests(), loadCampaigns(), loadModerationHistory(), loadPendingPosts(), loadWeatherVerificationQueue(), loadVerifiedWeatherPosts(), loadWeatherAlertsAdmin()]);
 }
 
 function injectUserManagement() {
@@ -871,19 +873,39 @@ async function loadWeatherAlertsAdmin() {
     <article class="queue-item">
       <div class="thumb text">☁</div>
       <div class="queue-info"><b>${escapeHtml(item.title)}</b><p>${escapeHtml(labels[item.severity] || item.severity)} · ${escapeHtml(item.alert_type)} · ${escapeHtml(item.neighborhood || "بیرجند")}</p><small>${escapeHtml(item.status)} · ${escapeHtml(new Date(item.starts_at).toLocaleString("fa-IR"))}</small></div>
-      <div class="actions">${item.status === "published" ? `<button class="reject" data-cancel-weather-alert="${escapeHtml(item.id)}">لغو هشدار</button>` : '<span class="footnote">بسته شده</span>'}</div>
+      <div class="actions">${item.status === "published" ? `<button class="reject" data-cancel-weather-alert="${escapeHtml(item.id)}">لغو انتشار</button>` : '<span class="footnote">بسته شده</span>'}<button class="reject" data-delete-weather-alert="${escapeHtml(item.id)}" style="background:#fff0ed;color:#a9575b">حذف دائمی</button></div>
     </article>`).join("") || '<p class="footnote">هنوز هشداری ثبت نشده است.</p>';
-  $$("[data-cancel-weather-alert]", panel).forEach(button => button.addEventListener("click", () => cancelWeatherAlert(button.dataset.cancelWeatherAlert)));
+  $("[data-cancel-weather-alert]", panel).forEach(button => button.addEventListener("click", () => cancelWeatherAlert(button.dataset.cancelWeatherAlert, button)));
+  $("[data-delete-weather-alert]", panel).forEach(button => button.addEventListener("click", () => deleteWeatherAlert(button.dataset.deleteWeatherAlert, button)));
 }
-async function cancelWeatherAlert(alertId) {
+async function cancelWeatherAlert(alertId, button) {
   if (!requireRole(["owner","admin","moderator"])) return;
-  const confirmed = await askAdminConfirm("لغو هشدار هواشناسی", "این هشدار از دید عموم خارج می‌شود و وضعیت آن به «لغو‌شده» تغییر می‌کند. ادامه می‌دهی؟", "لغو هشدار");
+  const confirmed = await askAdminConfirm("لغو هشدار هواشناسی", "این هشدار از دید عموم خارج می‌شود و وضعیت آن به «لغو‌شده» تغییر می‌کند؛ سابقه حذف نمی‌شود.", "لغو انتشار");
   if (!confirmed) return;
-  const { error } = await supabase.from("weather_alerts")
-    .update({ status: "cancelled", updated_at: new Date().toISOString() }).eq("id", alertId);
-  if (error) return notice(error.message, true);
-  notice("هشدار لغو شد.");
-  await loadWeatherAlertsAdmin();
+  const oldText=button?.textContent;if(button){button.disabled=true;button.textContent="در حال لغو…";}
+  try {
+    const { error } = await supabase.from("weather_alerts").update({ status: "cancelled", updated_at: new Date().toISOString() }).eq("id", alertId);
+    if (error) throw error;
+    const { data: row, error: verifyError } = await supabase.from("weather_alerts").select("status").eq("id",alertId).maybeSingle();
+    if(verifyError)throw verifyError;if(row?.status!=="cancelled")throw new Error("وضعیت لغو هشدار در دیتابیس تأیید نشد.");
+    notice("هشدار لغو و وضعیت آن تأیید شد.");await loadWeatherAlertsAdmin();
+  } catch(error){notice("لغو هشدار ناموفق بود: "+error.message,true);}
+  finally{if(button?.isConnected){button.disabled=false;button.textContent=oldText||"لغو انتشار";}}
+}
+async function deleteWeatherAlert(alertId, button) {
+  if (!requireRole(["owner","admin","moderator"])) return;
+  const reason=await askAdminNote("حذف دائمی هشدار", "این هشدار برای همیشه از فهرست و خروجی عمومی حذف می‌شود و قابل بازگشت نیست؛ دلیل حذف را ثبت کن.", "حذف دائمی هشدار", "حذف دائمی");
+  if(!reason)return;
+  const oldText=button?.textContent;if(button){button.disabled=true;button.textContent="در حال حذف…";}
+  try{
+    const {data,error}=await supabase.functions.invoke("admin-user-action",{body:{target_user_id:null,target_type:"weather_alert",target_id:alertId,action:"delete_weather_alert",reason:reason.trim()}});
+    if(error||!data?.success)throw new Error(await adminActionFailure(data,error,"حذف هشدار انجام نشد."));
+    const {data:remaining,error:verifyError}=await supabase.from("weather_alerts").select("id").eq("id",alertId).maybeSingle();
+    if(verifyError)throw verifyError;if(remaining)throw new Error("هشدار هنوز در دیتابیس وجود دارد؛ حذف تأیید نشد.");
+    notice(data.audit_warning?"هشدار حذف شد؛ ثبت تاریخچه مدیریتی با هشدار مواجه شد.":"هشدار برای همیشه حذف شد و نتیجه تأیید شد.");
+    await Promise.all([loadWeatherAlertsAdmin(),loadModerationHistory()]);
+  }catch(error){notice(error.message,true);}
+  finally{if(button?.isConnected){button.disabled=false;button.textContent=oldText||"حذف دائمی";}}
 }
 function openNewWeatherAlert() {
   if (!requireRole(["owner","admin","moderator"])) return;
