@@ -30,7 +30,7 @@ test("AI server scopes retrieved context to approved public content and excludes
   assert.match(edge, /roomIds\.length && userId/);
   assert.match(edge, /\.from\("chat_messages"\).*\.eq\("status", "approved"\).*\.is\("deleted_at", null\)/s);
   assert.match(edge, /body\.action === "dm_auto_reply"/);
-  assert.match(edge, /\.eq\("sender_id",userId\)/);
+  assert.match(edge, /incoming\.sender_id !== userId/);
   assert.match(edge, /conversation_members/);
   assert.match(edge, /owj_ai_dm_replies/);
   assert.doesNotMatch(edge, /\.from\("direct_messages"\)\.select\("\*"/);
