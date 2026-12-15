@@ -120,7 +120,8 @@ returns trigger language plpgsql security definer set search_path = ''
 as $
 declare v_city_count integer; v_awarded integer;
 begin
-  if new.status<>'verified' or (tg_op='UPDATE' and old.status='verified') then return new; end if;
+  if new.status<>'verified' then return new; end if;
+  if tg_op='UPDATE' and old.status='verified' then return new; end if;
   select count(distinct city)::integer into v_city_count
   from public.weather_observations
   where reporter_id=new.reporter_id and status='verified';
@@ -141,7 +142,7 @@ $;
 revoke all on function private.award_province_sky_scout_badge() from public,anon,authenticated;
 drop trigger if exists award_province_sky_scout_badge on public.weather_observations;
 create trigger award_province_sky_scout_badge
-after insert or update of status on public.weather_observations
+after update of status on public.weather_observations
 for each row execute function private.award_province_sky_scout_badge();
 
 -- Announce the release once to every existing account.
