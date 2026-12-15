@@ -79,14 +79,14 @@ test("user history endpoint restricts access to owner/admin and returns score, m
 });
 
 test("service worker cache version is bumped for the standalone AI assets", () => {
-  assert.match(worker, /owj-v62-ai-token-balance/);
+  assert.match(worker, /owj-v68-multimodal/);
   assert.match(pageCss, /quiet, minimal interface pass/);
   assert.match(pageCss, /\.insight-rail\{display:none!important\}/);
-  assert.match(page, /owj-ai\.css\?v=20261215-minimal/);
+  assert.match(page, /owj-ai\.css\?v=20261216-multimodal2/);
 });
 
 test("standalone Owj AI page displays the remaining personal token balance", async () => {
   const pageScript = await read("../owj-ai-page.js");
   assert.match(pageScript, /data\.remaining_tokens/);
-  assert.match(pageScript, /مانده توکن/);
+  assert.match(pageScript, /توکن باقی‌مانده/);
 });
