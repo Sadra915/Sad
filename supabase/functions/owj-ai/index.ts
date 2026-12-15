@@ -99,12 +99,17 @@ Deno.serve(async req => {
     const ip = req.headers.get("cf-connecting-ip") ?? req.headers.get("x-real-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
     const salt = Deno.env.get("OWJ_AI_QUOTA_SECRET") ?? serviceKey;
     let isPremium = false;
+    let giftedTokens = 0;
     if (userId) {
-      const { data: entitlement, error: entitlementError } = await admin.from("profiles")
-        .select("premium_tick,premium_expires_at").eq("id", userId).maybeSingle();
+      const [{ data: entitlement, error: entitlementError }, { data: tokenBonus, error: tokenBonusError }] = await Promise.all([
+        admin.from("profiles").select("premium_tick,premium_expires_at").eq("id", userId).maybeSingle(),
+        admin.rpc("get_owj_ai_token_bonus", { p_user_id: userId }),
+      ]);
       if (entitlementError) throw entitlementError;
+      if (tokenBonusError) throw tokenBonusError;
       isPremium = !!(entitlement?.premium_tick &&
         (!entitlement.premium_expires_at || new Date(entitlement.premium_expires_at).getTime() > Date.now()));
+      giftedTokens = Math.max(0, Math.min(100000, Number(tokenBonus ?? 0)));
     }
     const ipHash = await hmac("ip:" + ip, salt);
     const ipQuota = await admin.rpc("consume_owj_ai_quota", { p_quota_key: ipHash, p_max_requests: 12, p_max_tokens: 54000, p_reserved_tokens: 4500 });
@@ -116,7 +121,7 @@ Deno.serve(async req => {
       const userQuota = await admin.rpc("consume_owj_ai_quota", {
         p_quota_key: userHash,
         p_max_requests: isPremium ? 12 : 5,
-        p_max_tokens: isPremium ? 54000 : 22500,
+        p_max_tokens: (isPremium ? 54000 : 22500) + giftedTokens,
         p_reserved_tokens: 4500
       });
       if (userQuota.error) throw userQuota.error;
