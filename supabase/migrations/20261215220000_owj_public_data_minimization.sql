@@ -1,6 +1,6 @@
 -- Public chat rooms remain discoverable, but reading chat history requires an authenticated account.
 drop policy if exists "chat messages anon read public rooms" on public.chat_messages;
-revoke select on public.chat_messages from anon;
+revoke select on public.chat_messages from public, anon;
 grant select on public.chat_messages to authenticated;
 
 -- The social client only needs a member's own outgoing follow edges.
@@ -8,7 +8,7 @@ drop policy if exists "follows public read" on public.user_follows;
 drop policy if exists "follows own read" on public.user_follows;
 create policy "follows own read" on public.user_follows
 for select to authenticated using (follower_id = (select auth.uid()));
-revoke select on public.user_follows from anon, authenticated;
+revoke select on public.user_follows from public, anon, authenticated;
 grant select on public.user_follows to authenticated;
 
 -- Expose a curated leaderboard without public account UUIDs.
@@ -30,4 +30,4 @@ where coalesce(p.is_private, false) = false;
 
 revoke all on public.league_public_leaderboard from public;
 grant select on public.league_public_leaderboard to anon, authenticated;
-revoke select on public.league_weekly_scores from anon, authenticated;
+revoke select on public.league_weekly_scores from public, anon, authenticated;
