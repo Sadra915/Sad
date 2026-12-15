@@ -1,4 +1,4 @@
-const CACHE_VERSION = "owj-v59-ai-minimal";
+const CACHE_VERSION = "owj-v60-ai-minimal2";
 const SHELL_CACHE = CACHE_VERSION + "-shell";
 const DATA_CACHE = CACHE_VERSION + "-weather";
 const SHELL_FILES = [
@@ -40,6 +40,13 @@ self.addEventListener("fetch", event => {
   if (/open-meteo\.com|rainviewer\.com/.test(url.hostname)) {
     event.respondWith(fetch(request).then(response => {
       if(response.ok) caches.open(DATA_CACHE).then(cache=>cache.put(request,response.clone()));
+      return response;
+    }).catch(()=>caches.match(request)));
+    return;
+  }
+  if(url.origin===self.location.origin && /\\/(?:ai\\.html|owj-ai\\.css|owj-ai-page\\.js)$/.test(url.pathname)) {
+    event.respondWith(fetch(request,{cache:"no-store"}).then(response=>{
+      if(response.ok) caches.open(SHELL_CACHE).then(cache=>cache.put(request,response.clone()));
       return response;
     }).catch(()=>caches.match(request)));
     return;
