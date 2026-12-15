@@ -1465,6 +1465,10 @@ async function loadRooms() {
       <span class="room-icon">${esc(initials(room.title))}</span><span><b>${esc(room.title)}</b><small>${esc(room.city || "خراسان جنوبی")}</small></span><span>›</span>
     </button>`).join("") || '<div class="inline-empty">اتاق فعالی موجود نیست.</div>';
   document.querySelectorAll(".room-option").forEach(button => button.addEventListener("click", () => selectRoom(button.dataset.roomId)));
+  if (!currentUser) {
+    $("#chatMessages").innerHTML = '<div class="inline-empty">اتاق‌ها عمومی‌اند؛ برای مشاهدهٔ تاریخچه و ارسال پیام وارد حساب شو.</div>';
+    return;
+  }
   if (!activeRoomId && data?.length) {
     // Open the room with the most recent published message so existing
     // conversations are visible on first load instead of opening an empty
@@ -1484,6 +1488,7 @@ async function loadRooms() {
   }
 }
 async function selectRoom(roomId) {
+  if (!requireAuth()) return;
   activeRoomId = roomId;
   $$(".room-option").forEach(button => button.classList.toggle("active", button.dataset.roomId === roomId));
   const room = $$(".room-option").find(button => button.dataset.roomId === roomId);
@@ -1499,7 +1504,7 @@ async function selectRoom(roomId) {
     .subscribe();
 }
 async function loadRoomMessages() {
-  if (!activeRoomId || !backendReady()) return;
+  if (!currentUser || !activeRoomId || !backendReady()) return;
   const { data, error } = await supabase.from("chat_messages")
     .select("id,room_id,author_id,body,status,created_at,media_path,media_type,deleted_at")
     .eq("room_id", activeRoomId).eq("status", "approved")
@@ -2000,21 +2005,16 @@ async function loadLeague() {
   weekStart.setUTCDate(weekStart.getUTCDate() - ((weekStart.getUTCDay() + 6) % 7));
   const weekKey = weekStart.toISOString().slice(0, 10);
   if (leaderboard) leaderboard.innerHTML = '<div class="loading-line">در حال دریافت رتبه‌بندی هفتگی…</div>';
-  const { data: scores, error } = await supabase.from("league_weekly_scores")
-    .select("user_id,points,contribution_count")
+  const { data: scores, error } = await supabase.from("league_public_leaderboard")
+    .select("username,display_name,blue_tick,premium_tick,points,contribution_count,is_me")
     .eq("week_start", weekKey).order("points", { ascending: false }).limit(20);
   if (error) {
     if (leaderboard) leaderboard.innerHTML = '<div class="inline-empty">جدول لیگ بارگذاری نشد؛ اتصال را دوباره بررسی کن.</div>';
     return;
   }
   const rows = scores ?? [];
-  const ids = [...new Set(rows.map(item => item.user_id))];
-  const { data: users } = ids.length
-    ? await supabase.from("profiles").select("id,display_name,username,blue_tick,premium_tick").in("id", ids)
-    : { data: [] };
-  const userMap = new Map((users ?? []).map(item => [item.id, item]));
-  const myRow = currentUser ? rows.find(item => item.user_id === currentUser.id) : null;
-  const myRank = currentUser ? rows.findIndex(item => item.user_id === currentUser.id) + 1 : 0;
+  const myRow = currentUser ? rows.find(item => item.is_me) : null;
+  const myRank = currentUser ? rows.findIndex(item => item.is_me) + 1 : 0;
   if (progress) {
     if (!currentUser) {
       progress.innerHTML = '<article class="league-stat"><strong>—</strong><small>امتیاز هفتگی · برای دیدن پیشرفت وارد شو</small></article><article class="league-stat"><strong>۶</strong><small>سطح‌های لیگ</small></article><article class="league-stat"><strong>۲۸</strong><small>شهر در جامعهٔ اوج</small></article>';
@@ -2028,7 +2028,7 @@ async function loadLeague() {
   }
   if (leaderboard) {
     leaderboard.innerHTML = rows.map((item, index) => {
-      const user = userMap.get(item.user_id);
+      const user = item;
       const name = user?.display_name || user?.username || "عضو اوج";
       const marks = [user?.blue_tick ? " ✓" : "", user?.premium_tick ? " ✦" : ""].join("");
       return `<article class="league-row"><span class="league-rank">${(index + 1).toLocaleString("fa-IR")}</span><span class="league-user"><b>${esc(name)}${marks}</b><small>@${esc(user?.username || "owj_member")} · ${Number(item.contribution_count || 0).toLocaleString("fa-IR")} مشارکت</small></span><strong class="league-points">${Number(item.points || 0).toLocaleString("fa-IR")} امتیاز</strong></article>`;
@@ -2661,10 +2661,12 @@ async function init() {
         applyUploadAccepts();
         if (activeRoomChannel) await supabase.removeChannel(activeRoomChannel);
         if (activeDirectChannel) await supabase.removeChannel(activeDirectChannel);
+        $("#chatMessages").innerHTML = '<div class="inline-empty">برای مشاهدهٔ تاریخچهٔ اتاق‌ها وارد حساب شو.</div>';
         activeRoomChannel = null;
         activeDirectChannel = null;
         activeRoomId = null;
         activeDirectConversationId = null;
+        await loadRooms();
         $("#directMessages").innerHTML = '<div class="inline-empty">برای دیدن پیام‌های خصوصی وارد حساب شو.</div>';
         await loadFeed();
       }
