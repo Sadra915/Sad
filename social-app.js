@@ -2656,6 +2656,7 @@ async function init() {
         subscribeNotifications();
       } else {
         profile = null;
+        $("#notificationDot")?.remove();
         clearSignedUrlCache();
         clearProfileCache();
         applyUploadAccepts();
