@@ -222,7 +222,7 @@ async function loadDashboard() {
   if (extra) extra.innerHTML = `
     <div class="ad-row"><span>پیام‌های ثبت‌شده</span><b>${messages == null ? "—" : messages.toLocaleString("fa-IR")}</b></div>
     <div class="ad-row"><span>کمپین‌های فعال</span><b>${ads == null ? "—" : ads.toLocaleString("fa-IR")}</b></div>`;
-  const sections=await Promise.allSettled([loadReportQueue(),loadRequests(),loadCampaigns(),loadModerationHistory(),loadPendingPosts(),loadWeatherVerificationQueue(),loadVerifiedWeatherPosts(),loadWeatherAlertsAdmin()]);
+  const sections=await Promise.allSettled([loadReportQueue(),loadRequests(),loadCampaigns(),loadModerationHistory(),loadPendingPosts(),loadModeratedPostsHistory(),loadWeatherVerificationQueue(),loadVerifiedWeatherPosts(),loadWeatherAlertsAdmin()]);
   const failures=sections.filter(result=>result.status==="rejected");
   if(failures.length)notice(failures.length+" بخش پنل کامل بارگذاری نشد؛ جزئیات خطا را در کنسول بررسی کن.",true);
 }
