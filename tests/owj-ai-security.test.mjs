@@ -44,7 +44,11 @@ test("AI endpoint pins a low-cost model and enforces bounded prompts and complet
   assert.match(edge, /tool_choice: "auto"/);
   assert.match(edge, /tool_call_id/);
   assert.match(edge, /owj_ai_tool_runs/);
-  assert.match(edge, /for \(let round = 0; round < 3/);\n  assert.match(edge, /social_publish_post/);\n  assert.match(edge, /social_send_dm/);\n  assert.match(edge, /ensureBotIdentity/);\n  assert.match(edge, /operator\?\.admin_tick !== true/);
+  assert.match(edge, /for \(let round = 0; round < 3/);
+  assert.match(edge, /social_publish_post/);
+  assert.match(edge, /social_send_dm/);
+  assert.match(edge, /ensureBotIdentity/);
+  assert.match(edge, /operator\?\.admin_tick !== true/);
 });
 
 test("poll API exposes aggregates rather than voter identities", () => {
