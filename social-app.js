@@ -2232,16 +2232,60 @@ async function recordAdEvent(campaignId, eventType, placement) {
 }
 
 async function loadNotifications() {
-  if (!currentUser || !backendReady()) return;
+  const button = $("#notificationsButton");
+  if (button && button.dataset.bound !== "true") {
+    button.dataset.bound = "true";
+    button.addEventListener("click", openNotifications);
+  }
+  if (!currentUser || !backendReady()) {
+    $("#notificationDot")?.remove();
+    return;
+  }
   const { data, error } = await supabase.from("notifications")
-    .select("id,event_type,title,body,created_at")
-    .eq("recipient_id", currentUser.id).is("read_at", null)
-    .order("created_at", { ascending: false }).limit(8);
-  if (error || !data?.length) return;
-  const badge = document.createElement("span");
-  badge.className = "notification-dot";
-  badge.title = data.length + " اعلان خوانده‌نشده";
-  $("#profileButton").append(badge);
+    .select("id,event_type,title,body,created_at,read_at")
+    .eq("recipient_id", currentUser.id)
+    .order("created_at", { ascending: false }).limit(30);
+  if (error) { console.warn("Notifications could not be loaded", error); return; }
+  const unread = (data ?? []).filter(item => !item.read_at).length;
+  $("#notificationDot")?.remove();
+  if (button && unread) {
+    const badge = document.createElement("span");
+    badge.id = "notificationDot";
+    badge.className = "notification-dot";
+    badge.textContent = unread > 9 ? "۹+" : String(unread);
+    badge.title = unread + " اعلان خوانده‌نشده";
+    button.append(badge);
+  }
+}
+async function openNotifications() {
+  if (!currentUser) { toast("برای مشاهدهٔ اعلانات ابتدا وارد شو.", true); return; }
+  const { data, error } = await supabase.from("notifications")
+    .select("id,event_type,title,body,created_at,read_at")
+    .eq("recipient_id", currentUser.id)
+    .order("created_at", { ascending: false }).limit(30);
+  if (error) { toast("دریافت اعلانات ناموفق بود.", true); return; }
+  const rows = data ?? [];
+  openModal("اعلانات اوج", `
+    <div class="notification-center">
+      <div class="notification-toolbar"><span>${rows.filter(row => !row.read_at).length} اعلان خوانده‌نشده</span><button type="button" class="back" id="markAllNotificationsRead">خواندن همه</button></div>
+      <div class="notification-list">${rows.length ? rows.map(row => `
+        <article class="notification-item ${row.read_at ? "" : "unread"}">
+          <div><b>${esc(row.title || "اعلان اوج")}</b><p>${esc(row.body || "")}</p><small>${esc(formatDate(row.created_at))}</small></div>
+          ${row.read_at ? "" : `<button type="button" data-notification-read="${esc(row.id)}">خواندم</button>`}
+        </article>`).join("") : '<p class="inline-empty">هنوز اعلانی نداری.</p>'}</div>
+    </div>`);
+  $("#markAllNotificationsRead")?.addEventListener("click", async () => {
+    const { error: updateError } = await supabase.from("notifications").update({ read_at: new Date().toISOString() })
+      .eq("recipient_id", currentUser.id).is("read_at", null);
+    if (updateError) return toast("علامت‌گذاری اعلانات ناموفق بود.", true);
+    closeModal(); await loadNotifications(); toast("همهٔ اعلانات خوانده شدند.");
+  });
+  $$("[data-notification-read]").forEach(button => button.addEventListener("click", async () => {
+    const { error: updateError } = await supabase.from("notifications").update({ read_at: new Date().toISOString() })
+      .eq("id", button.dataset.notificationRead).eq("recipient_id", currentUser.id);
+    if (updateError) return toast("به‌روزرسانی اعلان ناموفق بود.", true);
+    await openNotifications(); await loadNotifications();
+  }));
 }
 function wireChatForm() {
   $("#chatForm").addEventListener("submit", sendChat);
