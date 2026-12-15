@@ -12,3 +12,7 @@ create table if not exists public.owj_ai_tool_runs (
 alter table public.owj_ai_tool_runs enable row level security;
 revoke all on public.owj_ai_tool_runs from anon, authenticated;
 create index if not exists owj_ai_tool_runs_created_at_idx on public.owj_ai_tool_runs(created_at desc);
+
+alter table public.owj_ai_tool_runs drop constraint if exists owj_ai_tool_runs_tool_name_check;
+alter table public.owj_ai_tool_runs add constraint owj_ai_tool_runs_tool_name_check
+  check (tool_name in ('get_weather','search_web','search_owj_knowledge','unknown'));
