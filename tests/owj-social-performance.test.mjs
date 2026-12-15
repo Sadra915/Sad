@@ -80,7 +80,7 @@ test("chat sends do not duplicate the history fetch already triggered by realtim
 });
 
 test("community assets invalidate old browser caches after the incremental UI update", () => {
-  assert.ok(community.includes("social-app.js?v=20261215e"));
+  assert.ok(community.includes("social-app.js?v=20261215-poll-rpc"));
   assert.ok(worker.includes('owj-v54-ai-memory-fix'));
   assert.doesNotMatch(social, /location\.reload\s*\(/);
   assert.ok(styles.includes(".profile-avatar-trigger"));
