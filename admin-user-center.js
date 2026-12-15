@@ -36,7 +36,7 @@ function askReason({title,description,label="دلیل اقدام",submitLabel="�
 }
 async function callAction(body) {
   const {data,error}=await client.functions.invoke("admin-user-action",{body});
-  if(error||!data?.success){let detail=data?.detail||error?.message||"عملیات ناموفق بود.";if(error?.context instanceof Response){try{detail=(await error.context.clone().json()).detail||detail;}catch{}}throw new Error(data?.error?data.error+" · "+detail:detail);}
+  if(error||!data?.success){let failure=data;if(error?.context instanceof Response){try{failure=await error.context.clone().json();}catch{}}const detail=[failure?.stage?"مرحله: "+failure.stage:"",failure?.code?"کد: "+failure.code:"",failure?.detail||error?.message||"عملیات ناموفق بود."].filter(Boolean).join(" · ");throw new Error((failure?.error||"عملیات مدیریتی انجام نشد.")+" · "+detail);}
   return data;
 }
 function injectPanels(){
@@ -86,7 +86,7 @@ function openAccount(user){
     button.disabled=true;button.textContent="در حال رفع محدودیت…";
     try{
       const result=await callAction({target_user_id:user.id,target_type:"user",action:"restore",reason});
-      const refreshed=await loadDirectory(currentPage);const updated=refreshed?.find(item=>item.id===user.id);
+      const refreshed=await loadDirectory(currentPage);const updated=refreshed?.find(item=>item.id===user.id);if(!updated)throw new Error("وضعیت تازهٔ حساب از سرور دریافت نشد؛ نتیجهٔ رفع بن قابل تأیید نیست.");
       const stillBanned=!!updated?.banned_until&&new Date(updated.banned_until)>new Date();
       const stillRestricted=(updated?.restrictions||[]).some(item=>!item.expires_at||new Date(item.expires_at)>new Date());
       if(stillBanned||stillRestricted)throw new Error("سرور عملیات را پذیرفت اما وضعیت حساب هنوز محدود است؛ دوباره بررسی کن.");
@@ -103,7 +103,7 @@ function banForm(user){
     const hours=f.duration==="permanent"?0:Number(f.duration);button.disabled=true;button.textContent="در حال اعمال بن…";
     try{
       const result=await callAction({target_user_id:user.id,target_type:"user",action:"ban",duration_hours:hours,reason});
-      const refreshed=await loadDirectory(currentPage);const updated=refreshed?.find(item=>item.id===user.id);
+      const refreshed=await loadDirectory(currentPage);const updated=refreshed?.find(item=>item.id===user.id);if(!updated)throw new Error("وضعیت تازهٔ حساب از سرور دریافت نشد؛ نتیجهٔ بن قابل تأیید نیست.");
       const isBanned=!!updated?.banned_until&&new Date(updated.banned_until)>new Date();
       const hasAccountRestriction=(updated?.restrictions||[]).some(item=>item.scope==="account"&&(!item.expires_at||new Date(item.expires_at)>new Date()));
       if(!isBanned&&!hasAccountRestriction)throw new Error("پاسخ موفق دریافت شد اما بن در فهرست حساب تأیید نشد.");
