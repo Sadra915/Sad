@@ -36,11 +36,13 @@ Deno.serve(async req => {
     const ipQuota = await admin.rpc("consume_owj_ai_quota", { p_quota_key: ipHash, p_max_requests: 8, p_max_tokens: 64000, p_reserved_tokens: 8000 });
     if (ipQuota.error) throw ipQuota.error;
     if (!ipQuota.data?.allowed) return json(429, { error: "سهمیهٔ روزانهٔ این شبکه تمام شده است." }, origin);
+    let remainingRequests = Number(ipQuota.data.remaining_requests ?? 0);
     if (userId) {
       const userHash = await hmac("user:" + userId, salt);
       const userQuota = await admin.rpc("consume_owj_ai_quota", { p_quota_key: userHash, p_max_requests: 5, p_max_tokens: 40000, p_reserved_tokens: 8000 });
       if (userQuota.error) throw userQuota.error;
       if (!userQuota.data?.allowed) return json(429, { error: "سهمیهٔ روزانهٔ حساب شما تمام شده است." }, origin);
+      remainingRequests = Number(userQuota.data.remaining_requests ?? 0);
     }
     const [recentPostsResult, roomsResult, weatherResult] = await Promise.all([
       admin.from("posts").select("title,body,kind,city,published_at").eq("status", "approved").eq("visibility", "public").is("deleted_at", null).order("published_at", { ascending: false }).limit(5),
@@ -84,6 +86,6 @@ Deno.serve(async req => {
       const userHash = await hmac("user:" + userId, salt);
       await admin.rpc("settle_owj_ai_quota", { p_quota_key: userHash, p_reserved_tokens: 8000, p_actual_tokens: actualTokens });
     }
-    return json(200, { answer, model: "openai/gpt-oss-20b", usage: result.usage ?? null, remaining_requests: userId ? 4 : 7 }, origin);
+    return json(200, { answer, model: "openai/gpt-oss-20b", usage: result.usage ?? null, remaining_requests: remainingRequests }, origin);
   } catch (error) { console.error("owj-ai error", error); return json(500, { error: "خطای داخلی دستیار اوج." }, origin); }
 });
