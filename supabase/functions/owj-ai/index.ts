@@ -269,7 +269,7 @@ Deno.serve(async req => {
     if (!message || message.length < 2) return json(400, { error: "پیام معتبر نیست." }, origin);
     const normalizedMessage = message.normalize("NFKC").replace(/[يى]/g, "ی").replace(/ك/g, "ک");
     const imageDataUrl = typeof body.image_data_url === "string" ? body.image_data_url : "";
-    const imageMatch = imageDataUrl.match(/^data:(image\\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
+    const imageMatch = imageDataUrl.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
     if (imageDataUrl && (!imageMatch || imageDataUrl.length > 4_500_000)) {
       return json(400, { error: "تصویر باید JPG، PNG یا WebP و کمتر از ۳٫۲ مگابایت باشد." }, origin);
     }
