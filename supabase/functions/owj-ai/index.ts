@@ -119,7 +119,8 @@ async function getLiveWeather(question: string) {
     const forecast = value(0);
     const airData = value(1);
     const metData = value(2);
-    const weatherApi = value(3);\n    const googleWeather = value(4);
+    const weatherApi = value(3);
+    const googleWeather = value(4);
     const current = forecast?.current ?? weatherApi?.current ?? null;
     const airCurrent = airData?.current ?? {};
     const metInstant = metData?.properties?.timeseries?.[0]?.data?.instant?.details ?? {};
@@ -170,7 +171,8 @@ async function getLiveWeather(question: string) {
         wind_from_direction_degrees: metInstant.wind_from_direction ?? null,
         next_hour_precipitation_mm: metNext.precipitation_amount ?? null
       } : null,
-      google_weather: googleWeather ? { source: "Google Maps Platform Weather API", fetched_at: new Date().toISOString(), current: googleWeather } : null,\n      additional_provider: weatherApiValid ? {
+      google_weather: googleWeather ? { source: "Google Maps Platform Weather API", fetched_at: new Date().toISOString(), current: googleWeather } : null,
+      additional_provider: weatherApiValid ? {
         source: "WeatherAPI.com",
         local_time: weatherApiLocation.localtime ?? null,
         current: weatherApi.current ?? null,
