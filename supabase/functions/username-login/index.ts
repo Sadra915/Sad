@@ -39,9 +39,14 @@ Deno.serve(async (req: Request) => {
   };
 
   try {
-    const { username, password } = await req.json();
-    if (typeof username !== "string" || typeof password !== "string" ||
-        !/^[a-zA-Z0-9_]{3,24}$/.test(username) || password.length < 8 || password.length > 128) {
+    const body = await req.json();
+    const identity = typeof body.identity === "string" ? body.identity.trim() : typeof body.username === "string" ? body.username.trim() : "";
+    const isEmail = identity.includes("@");
+    const validIdentity = isEmail
+      ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identity) && identity.length <= 254
+      : /^[a-zA-Z0-9_]{3,24}$/.test(identity);
+    const password = body.password;
+    if (!validIdentity || typeof password !== "string" || password.length < 8 || password.length > 128) {
       return await respond(400, { error: "نام کاربری یا رمز عبور نامعتبر است." });
     }
 
@@ -61,10 +66,10 @@ Deno.serve(async (req: Request) => {
     const salt = Deno.env.get("OWJ_LOGIN_QUOTA_SECRET") ?? secretKey;
     const ip = req.headers.get("cf-connecting-ip") ?? req.headers.get("x-real-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
     const ipHash = await hmac("login-ip:" + ip + "|" + (req.headers.get("user-agent") ?? ""), salt);
-    const usernameHash = await hmac("login-user:" + username.toLowerCase(), salt);
+    const identityHash = await hmac("login-identity:" + identity.toLowerCase(), salt);
     const ipLimit = await admin.rpc("consume_username_login_limit", { p_key_hash: ipHash, p_max_attempts: 20 });
     if (ipLimit.error) throw ipLimit.error;
-    const userLimit = await admin.rpc("consume_username_login_limit", { p_key_hash: usernameHash, p_max_attempts: 8 });
+    const userLimit = await admin.rpc("consume_username_login_limit", { p_key_hash: identityHash, p_max_attempts: 8 });
     if (userLimit.error) throw userLimit.error;
     if (!ipLimit.data?.allowed || !userLimit.data?.allowed) {
       const retry = Math.max(Number(ipLimit.data?.retry_after_seconds ?? 0), Number(userLimit.data?.retry_after_seconds ?? 0));
@@ -72,20 +77,21 @@ Deno.serve(async (req: Request) => {
     }
 
     const publicClient = createClient(url, publishableKey, { auth: { autoRefreshToken: false, persistSession: false } });
-    const { data: profile, error: profileError } = await admin
-      .from("profiles").select("id").eq("username", username.toLowerCase()).maybeSingle();
-    if (profileError || !profile?.id) {
-      await publicClient.auth.signInWithPassword({ email: "unknown-account@invalid.owj", password });
-      return await respond(401, { error: "نام کاربری یا رمز عبور نادرست است." });
+    let email = identity;
+    if (!isEmail) {
+      const { data: profile, error: profileError } = await admin
+        .from("profiles").select("id").eq("username", identity.toLowerCase()).maybeSingle();
+      if (profileError || !profile?.id) {
+        await publicClient.auth.signInWithPassword({ email: "unknown-account@invalid.owj", password });
+        return await respond(401, { error: "نام کاربری یا رمز عبور نادرست است." });
+      }
+      const { data: userResult, error: userError } = await admin.auth.admin.getUserById(profile.id);
+      email = userResult?.user?.email ?? "";
+      if (userError || !email) {
+        await publicClient.auth.signInWithPassword({ email: "unknown-account@invalid.owj", password });
+        return await respond(401, { error: "نام کاربری یا رمز عبور نادرست است." });
+      }
     }
-
-    const { data: userResult, error: userError } = await admin.auth.admin.getUserById(profile.id);
-    const email = userResult?.user?.email;
-    if (userError || !email) {
-      await publicClient.auth.signInWithPassword({ email: "unknown-account@invalid.owj", password });
-      return await respond(401, { error: "نام کاربری یا رمز عبور نادرست است." });
-    }
-
     const { data: sessionData, error: signInError } = await publicClient.auth.signInWithPassword({ email, password });
     if (signInError || !sessionData.session) {
       if (/banned|user is banned/i.test(String(signInError?.message || ""))) {
