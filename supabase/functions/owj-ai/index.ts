@@ -145,6 +145,7 @@ Deno.serve(async req => {
   const origin = req.headers.get("Origin");
   if (req.method === "OPTIONS") return origin && !allowedOrigins.has(origin) ? new Response("Origin not allowed", { status: 403 }) : new Response("ok", { headers: cors(origin) });
   if (origin && !allowedOrigins.has(origin)) return json(403, { error: "Origin not allowed" }, origin);
+  if (req.method === "GET") return json(200, { ready: !!Deno.env.get("GROQ_API_KEY"), model: "openai/gpt-oss-20b" }, origin);
   if (req.method !== "POST") return json(405, { error: "Method not allowed" }, origin);
   const declaredLength = Number(req.headers.get("content-length") ?? 0);
   if (declaredLength > 24_000) return json(413, { error: "درخواست بیش از اندازه بزرگ است." }, origin);
