@@ -164,3 +164,16 @@ test("report targets and reported accounts are derived from real database rows",
   assert.match(reportTargetMigration, /conversation_members/);
   assert.match(reportTargetMigration, /daily_report_limit_reached/);
 });
+
+test("username login is rate limited and resists account-enumeration timing", async () => {
+  const login = await read("../supabase/functions/username-login/index.ts");
+  const loginMigration = await read("../supabase/migrations/20261215230000_owj_login_abuse_protection.sql");
+  assert.match(login, /consume_username_login_limit/);
+  assert.match(login, /p_max_attempts: 20/);
+  assert.match(login, /p_max_attempts: 8/);
+  assert.match(login, /unknown-account@invalid\.owj/);
+  assert.match(login, /380 \+ jitter/);
+  assert.match(login, /allowedOrigins/);
+  assert.match(loginMigration, /username_login_rate_limits/);
+  assert.match(loginMigration, /interval '15 minutes'/);
+});
