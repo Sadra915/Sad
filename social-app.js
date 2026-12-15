@@ -566,7 +566,8 @@ async function logout() {
   session = null;
   currentUser = null;
   profile = null;
-  signedUrlCache.clear();
+  clearSignedUrlCache();
+  clearProfileCache();
   applyUploadAccepts();
   if (activeRoomChannel) await supabase.removeChannel(activeRoomChannel);
   if (activeDirectChannel) await supabase.removeChannel(activeDirectChannel);
@@ -1157,6 +1158,7 @@ async function loadFeedPage(append = false, overrideKind = null, containerId = "
     $("#loadMoreExplore").hidden = posts.length < PAGE_SIZE;
   } else {
     feedOffset = nextOffset;
+    feedNeedsRefresh = false;
     $("#loadMorePosts").hidden = posts.length < PAGE_SIZE;
     $("#postCount").textContent = String(feedOffset);
     await maybeRenderAd(posts.length);
@@ -1554,7 +1556,7 @@ async function sendChat(event) {
     }
     $("#chatText").value = "";
     $("#chatImage").value = "";
-    await loadRoomMessages();
+    // The active room subscription refreshes the message list after INSERT.
   } catch (error) {
     toast(error.message || "ارسال پیام ناموفق بود.", true);
   } finally {
@@ -1816,7 +1818,7 @@ async function sendDirectMessage(event) {
     }
     $("#directMessageText").value = "";
     $("#directMessageFile").value = "";
-    await loadDirectMessages();
+    // The active conversation subscription refreshes the message list after INSERT.
   } catch (error) {
     toast(error.message || "ارسال پیام خصوصی ناموفق بود.", true);
   } finally {
