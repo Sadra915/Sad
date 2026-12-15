@@ -100,3 +100,11 @@ body.dark .mobile-nav .nav-icon{stroke:currentColor}
     padding-bottom: 136px;
   }
 }
+
+/* Always-visible AI shortcut in compact navigation */
+.mobile-nav .mobile-ai-nav{color:#4f91ad;text-decoration:none;position:relative}
+.mobile-nav .mobile-ai-nav .nav-icon{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 2px 5px rgba(89,157,190,.22))}
+.mobile-nav .mobile-ai-nav small{font-size:8px;font-weight:800;white-space:nowrap}
+.mobile-nav .mobile-ai-nav:after{content:"";position:absolute;top:1px;right:calc(50% - 16px);width:5px;height:5px;border-radius:50%;background:#77c9b2;box-shadow:0 0 0 3px rgba(119,201,178,.15);animation:aiNavPulse 2s ease-in-out infinite}
+@keyframes aiNavPulse{0%,100%{transform:scale(.85);opacity:.7}50%{transform:scale(1.2);opacity:1}}
+@media(prefers-reduced-motion:reduce){.mobile-nav .mobile-ai-nav:after{animation:none}}
