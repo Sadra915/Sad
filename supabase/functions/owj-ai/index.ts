@@ -344,6 +344,71 @@ Deno.serve(async req => {
     const auth = req.headers.get("Authorization") ?? "";
     let userId: string | null = null;
     if (auth.startsWith("Bearer ")) { const { data } = await admin.auth.getUser(auth.slice(7)); userId = data.user?.id ?? null; }
+    if (body.action === "dm_auto_reply") {
+      if (!userId) return json(401, { error: "برای پاسخ خودکار باید وارد حساب شده باشی." }, origin);
+      const conversationId = typeof body.conversation_id === "string" ? body.conversation_id : "";
+      const messageId = typeof body.message_id === "string" ? body.message_id : "";
+      if (!/^[0-9a-f-]{36}$/i.test(conversationId) || !/^[0-9a-f-]{36}$/i.test(messageId)) return json(400, { error: "شناسهٔ گفتگو یا پیام معتبر نیست." }, origin);
+      const [{ data: botMember }, { data: userMember }, { data: incoming }] = await Promise.all([
+        admin.from("conversation_members").select("user_id").eq("conversation_id",conversationId).eq("user_id",botUserId).maybeSingle(),
+        admin.from("conversation_members").select("user_id").eq("conversation_id",conversationId).eq("user_id",userId).maybeSingle(),
+        admin.from("direct_messages").select("id,body,sender_id,conversation_id").eq("id",messageId).eq("conversation_id",conversationId).maybeSingle()
+      ]);
+      if (!botMember || !userMember || !incoming || incoming.sender_id !== userId || !String(incoming.body ?? "").trim()) {
+        return json(200, { replied:false, reason:"not_a_message_to_owj_ai" }, origin);
+      }
+      const { data: existingReply } = await admin.from("owj_ai_dm_replies").select("id,status").eq("source_message_id",messageId).maybeSingle();
+      if (existingReply) return json(200, { replied: existingReply.status === "sent", duplicate:true }, origin);
+      const { count: recentReplies } = await admin.from("owj_ai_dm_replies").select("id",{count:"exact",head:true})
+        .eq("user_id",userId).gte("created_at",new Date(Date.now()-60*60*1000).toISOString());
+      if ((recentReplies ?? 0) >= 12) return json(429, { error:"سقف پاسخ خودکار این گفتگو در یک ساعت تکمیل شده است." }, origin);
+      const { error: auditStartError } = await admin.from("owj_ai_dm_replies").insert({
+        source_message_id:messageId,conversation_id:conversationId,user_id:userId,status:"processing"
+      });
+      if (auditStartError) {
+        if (String(auditStartError.code) === "23505") return json(200,{replied:false,duplicate:true},origin);
+        throw auditStartError;
+      }
+      try {
+        const dmCompletion = await fetch("https://api.groq.com/openai/v1/chat/completions",{
+          signal:AbortSignal.timeout(35000),method:"POST",
+          headers:{Authorization:"Bearer "+groqKey,"Content-Type":"application/json"},
+          body:JSON.stringify({
+            model:"openai/gpt-oss-20b",temperature:0.35,max_tokens:450,
+            messages:[
+              {role:"system",content:SYSTEM+"\n\nتو در پیام خصوصی جامعهٔ اوج پاسخ می‌دهی. پاسخ را کوتاه، طبیعی و محترمانه بنویس. هویتت را «هوش مصنوعی اوج» معرفی کن، نه کاربر انسانی. اگر درخواست نیازمند دادهٔ زنده است و داده در اختیار نداری، شفاف بگو. هشدار رسمی جعل نکن."},
+              {role:"user",content:String(incoming.body).slice(0,1800)}
+            ]
+          })
+        });
+        if(!dmCompletion.ok) throw new Error("مدل برای پاسخ خصوصی در دسترس نیست");
+        const dmResult=await dmCompletion.json();
+        const reply=String(dmResult.choices?.[0]?.message?.content ?? "").trim().slice(0,3500);
+        if(!reply) throw new Error("پاسخ خالی از مدل دریافت شد");
+        const {data:sent,error:sendError}=await admin.from("direct_messages").insert({
+          conversation_id:conversationId,sender_id:botUserId,body:reply
+        }).select("id,created_at").single();
+        if(sendError) throw sendError;
+        await admin.from("notifications").insert({
+          recipient_id:userId,actor_id:botUserId,event_type:"message",entity_type:"conversation",
+          entity_id:conversationId,title:"پاسخ هوش مصنوعی اوج",body:reply.slice(0,180)
+        });
+        await admin.from("owj_ai_dm_replies").update({status:"sent",bot_message_id:sent.id}).eq("source_message_id",messageId);
+        await admin.from("owj_ai_tool_runs").insert({
+          user_id:userId,tool_name:"social_send_dm",arguments:{mode:"automatic_reply",source_message_id:messageId},
+          result_summary:JSON.stringify({sent:true,message_id:sent.id}).slice(0,1600),status:"success",duration_ms:0
+        });
+        return json(200,{replied:true,message_id:sent.id},origin);
+      } catch(dmError) {
+        const reason=dmError instanceof Error?dmError.message:"خطای پاسخ خصوصی";
+        await admin.from("owj_ai_dm_replies").update({status:"failed",error_summary:reason.slice(0,300)}).eq("source_message_id",messageId);
+        await admin.from("owj_ai_tool_runs").insert({
+          user_id:userId,tool_name:"social_send_dm",arguments:{mode:"automatic_reply",source_message_id:messageId},
+          result_summary:reason.slice(0,1600),status:"error",duration_ms:0
+        });
+        return json(502,{error:"پاسخ خودکار اوج فعلاً ارسال نشد."},origin);
+      }
+    }
     const ip = req.headers.get("cf-connecting-ip") ?? req.headers.get("x-real-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
     const salt = Deno.env.get("OWJ_AI_QUOTA_SECRET") ?? serviceKey;
     if (userId) {
