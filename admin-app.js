@@ -742,7 +742,7 @@ async function loadPendingPosts() {
       <div class="queue-info"><b>${escapeHtml(post.title||"پست بدون عنوان")}</b><p>${escapeHtml(post.body||"بدون توضیحات")}</p><small>${escapeHtml(post.kind)} · ${escapeHtml(post.city||"—")} · ${escapeHtml(new Date(post.created_at).toLocaleString("fa-IR"))} · <span class="warning">در انتظار تأیید</span></small></div>
       <div class="actions"><button class="approve" data-moderate-post="${escapeHtml(post.id)}" data-post-action="approve_post">تأیید و انتشار</button><button class="reject" data-moderate-post="${escapeHtml(post.id)}" data-post-action="reject_post">رد پست</button></div>
     </article>`).join("");
-  $("[data-moderate-post]",panel).forEach(button=>button.addEventListener("click",()=>moderatePendingPost(button.dataset.moderatePost,button.dataset.postAction,button)));
+  $$("[data-moderate-post]",panel).forEach(button=>button.addEventListener("click",()=>moderatePendingPost(button.dataset.moderatePost,button.dataset.postAction,button)));
 }
 async function moderatePendingPost(postId,action,button){
   if(!requireRole(["owner","admin","moderator"]))return;
@@ -819,7 +819,7 @@ async function loadWeatherVerificationQueue() {
   }));
   const rows = [...observationRows, ...postRows];
   panel.innerHTML = rows.join("") || '<p class="footnote">گزارش هواشناسیِ جدیدی برای اعتبارسنجی وجود ندارد.</p>';
-  $("[data-verify-weather]", panel).forEach(button => button.addEventListener("click", () =>
+  $$("[data-verify-weather]", panel).forEach(button => button.addEventListener("click", () =>
     verifyWeatherPost(button.dataset.verifyWeather, button.dataset.authorId, button)));
   $$("[data-review-observation]", panel).forEach(button => button.addEventListener("click", () =>
     reviewWeatherObservation(button.dataset.reviewObservation, button.dataset.reviewAction)));
@@ -901,8 +901,8 @@ async function loadWeatherAlertsAdmin() {
       <div class="queue-info"><b>${escapeHtml(item.title)}</b><p>${escapeHtml(labels[item.severity] || item.severity)} · ${escapeHtml(item.alert_type)} · ${escapeHtml(item.neighborhood || "بیرجند")}</p><small>${escapeHtml(item.status)} · ${escapeHtml(new Date(item.starts_at).toLocaleString("fa-IR"))}</small></div>
       <div class="actions">${item.status === "published" ? `<button class="reject" data-cancel-weather-alert="${escapeHtml(item.id)}">لغو انتشار</button>` : '<span class="footnote">بسته شده</span>'}<button class="reject" data-delete-weather-alert="${escapeHtml(item.id)}" style="background:#fff0ed;color:#a9575b">حذف دائمی</button></div>
     </article>`).join("") || '<p class="footnote">هنوز هشداری ثبت نشده است.</p>';
-  $("[data-cancel-weather-alert]", panel).forEach(button => button.addEventListener("click", () => cancelWeatherAlert(button.dataset.cancelWeatherAlert, button)));
-  $("[data-delete-weather-alert]", panel).forEach(button => button.addEventListener("click", () => deleteWeatherAlert(button.dataset.deleteWeatherAlert, button)));
+  $$("[data-cancel-weather-alert]", panel).forEach(button => button.addEventListener("click", () => cancelWeatherAlert(button.dataset.cancelWeatherAlert, button)));
+  $$("[data-delete-weather-alert]", panel).forEach(button => button.addEventListener("click", () => deleteWeatherAlert(button.dataset.deleteWeatherAlert, button)));
 }
 async function cancelWeatherAlert(alertId, button) {
   if (!requireRole(["owner","admin","moderator"])) return;
