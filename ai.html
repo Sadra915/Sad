@@ -10,7 +10,7 @@
   <script src="./runtime-config.js"></script>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/vazirmatn@33.0.3/Vazirmatn-font-face.css">
-  <link rel="stylesheet" href="./owj-ai.css?v=20261216-token-live">
+  <link rel="stylesheet" href="./owj-ai.css?v=20261216-knowledge">
   <style id="ai-minimal-fallback">
     .ai-layout{grid-template-columns:210px minmax(0,1fr)!important;max-width:1320px!important;gap:18px!important}
     .insight-rail{display:none!important}
@@ -97,7 +97,7 @@
       </section>
 
         <section class="owj-tool-center" aria-label="مرکز ابزارهای هواشناسی اوج">
-          <div class="tool-center-head"><div><span class="tool-kicker">OWJ WEATHER LAB</span><h2>مرکز ابزارهای هوشمند اوج</h2><p>ابزارهای زنده، تحلیل‌های تخصصی و خدمات متصل به سایت</p></div><span class="tool-count">۲۴ ابزار و قابلیت</span></div>
+          <div class="tool-center-head"><div><span class="tool-kicker">OWJ WEATHER LAB</span><h2>مرکز ابزارهای هوشمند اوج</h2><p>ابزارهای زنده، تحلیل‌های تخصصی و خدمات متصل به سایت</p></div><span class="tool-count">۳۲ ابزار و قابلیت</span></div>
           <div class="tool-category"><h3>ابزارهای زنده و تعاملی</h3><div class="owj-tool-grid">
             <button class="owj-tool-card live" data-tool-action="radar"><span>🌧️</span><b>رادار بارش زنده</b><small>تصاویر راداری گذشته با تایم‌لاین</small></button>
             <button class="owj-tool-card live" data-tool-action="models"><span>🌍</span><b>مقایسه مدل اروپا و آمریکا</b><small>ECMWF در برابر GFS، جدول و نمودار</small></button>
@@ -127,6 +127,16 @@
             <button class="owj-tool-card" data-prompt="برای این شهر یک گزارش کامل و قابل انتشار شامل وضعیت فعلی، پیش‌بینی، بارش، باد و هشدارها آماده کن."><span>📋</span><b>گزارش ویژه شهر</b><small>گزارش محلی هواشناسی</small></button>
             <button class="owj-tool-card" data-prompt="آخرین اطلاعیه‌ها و وضعیت سرویس‌های عمومی سایت اوج را بررسی کن؛ اگر دسترسی نداری شفاف بگو."><span>🛠️</span><b>وضعیت خدمات اوج</b><small>راهنمای سرویس‌ها</small></button>
             <button class="owj-tool-card" data-prompt="منابع رسمی و معتبر برای بررسی وضعیت جوی منطقه را معرفی کن و لینک مستقیم بده."><span>🔎</span><b>منابع و جست‌وجو</b><small>منابع رسمی و داده‌ای</small></button>
+          </div></div>
+          <div class="tool-category knowledge-category"><h3>دانشنامه و پایگاه دانش متصل اوج</h3><p>پاسخ‌ها از اسناد داخلی بازیابی می‌شوند و نام سند مرجع در پاسخ مشخص می‌شود.</p><div class="owj-tool-grid">
+            <button class="owj-tool-card knowledge" data-prompt="از دانشنامهٔ هواشناسی اوج دربارهٔ مفاهیم پایه، متغیرهای جوی، نقطه شبنم و انواع بارش توضیح بده."><span>📖</span><b>دانشنامه هواشناسی</b><small>مبانی، پدیده‌ها و فرمول‌ها</small></button>
+            <button class="owj-tool-card knowledge" data-prompt="از اطلس اقلیمی اوج، تفاوت اقلیم استان‌ها و شهرهای ایران و ویژگی‌های خراسان جنوبی را توضیح بده."><span>🗺️</span><b>اطلس اقلیمی ایران</b><small>شهرها، استان‌ها و ناهمواری</small></button>
+            <button class="owj-tool-card knowledge" data-prompt="راهنمای مدل‌های عددی اوج را برای مقایسهٔ GFS، ECMWF و ICON باز کن و روش درست مقایسه را بگو."><span>🌐</span><b>راهنمای مدل‌های عددی</b><small>GFS، ECMWF و ICON</small></button>
+            <button class="owj-tool-card knowledge" data-prompt="بر اساس راهنمای تحلیل نقشهٔ اوج، نقشه‌های فشار سطح دریا، ۵۰۰ و ۸۵۰ هکتوپاسکال را آموزش بده."><span>📈</span><b>راهنمای تحلیل نقشه</b><small>فشار، دما، باد و ژئوپتانسیل</small></button>
+            <button class="owj-tool-card knowledge" data-prompt="دستورالعمل هشدار اوج را توضیح بده: سطوح خطر، اعتبار زمانی، منبع و فرآیند تأیید انتشار."><span>🚨</span><b>دستورالعمل هشدار</b><small>سطح‌بندی و ایمنی انتشار</small></button>
+            <button class="owj-tool-card knowledge" data-prompt="از فرهنگ لغات اوج اصطلاحات تخصصی هواشناسی را با معادل فارسی و انگلیسی تعریف کن."><span>🔤</span><b>فرهنگ لغات تخصصی</b><small>واژگان فارسی و انگلیسی</small></button>
+            <button class="owj-tool-card knowledge" data-prompt="مستندات ابزارهای اوج را دربارهٔ Open-Meteo، RainViewer، MET Norway و محدودیت APIها توضیح بده."><span>🧰</span><b>مستندات ابزارها</b><small>API، مجوز و محدودیت داده</small></button>
+            <button class="owj-tool-card knowledge" data-prompt="استاندارد آرشیو داده‌های اوج را شرح بده و بگو چگونه گزارش‌های مردمی و داده‌های مدل ثبت و اعتبارسنجی می‌شوند."><span>🗄️</span><b>آرشیو داده‌های اوج</b><small>ثبت، اعتبارسنجی و تاریخچه</small></button>
           </div></div>
           <div class="owj-live-panel" id="owjLivePanel" hidden>
             <div class="live-panel-head"><div><b id="livePanelTitle">ابزار هواشناسی</b><small id="livePanelStatus">آماده اجرا</small></div><button type="button" id="closeLivePanel" aria-label="بستن ابزار">×</button></div>
@@ -163,6 +173,6 @@
       <div class="insight-bottom"><span class="shield">✓</span><p><b>محافظت سمت سرور</b><small>دسترسی تاریخچه با احراز هویت و بررسی مالکیت گفتگو</small></p></div>
     </aside>
   </main>
-  <script type="module" src="./owj-ai-page.js?v=20261216-token-live"></script>
+  <script type="module" src="./owj-ai-page.js?v=20261216-knowledge"></script>
 </body>
 </html>
