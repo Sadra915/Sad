@@ -1,4 +1,4 @@
-const CACHE_VERSION = "owj-v69-multimodal"; // AI image upload, avatar and 3D Earth assets
+const CACHE_VERSION = "owj-v70-clean-ai"; // Minimal AI page without persona or tool directory
 const SHELL_CACHE = CACHE_VERSION + "-shell";
 const DATA_CACHE = CACHE_VERSION + "-weather";
 const SHELL_FILES = [
