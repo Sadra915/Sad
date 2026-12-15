@@ -86,10 +86,10 @@ test("AI token reservations are reconciled against provider usage", async () => 
 
 test("Owj AI enriches weather answers with current and short-term forecasts", () => {
   assert.match(edge, /getLiveWeather/);
-  assert.match(edge, /geocoding-api\.open-meteo\.com/);
-  assert.match(edge, /api\.open-meteo\.com\/v1\/forecast/);
+    assert.match(edge, /api\.weatherapi\.com\/v1\/forecast\.json/);
   assert.match(edge, /live_weather_forecast/);
-  assert.match(edge, /condition_fa/);
+  assert.match(edge, /forecast_3_days/);
+  assert.match(edge, /WEATHERAPI_KEY/);
 });
 
 test("ad clicks have a database-enforced daily cap independent of client idempotency keys", async () => {
