@@ -142,8 +142,8 @@ test("Owj AI rejects out-of-domain questions before consuming model quota", () =
 
 test("anonymous users cannot read chat history or the public follow graph", async () => {
   const privacyMigration = await read("../supabase/migrations/20261215220000_owj_public_data_minimization.sql");
-  assert.match(privacyMigration, /revoke select on public\.chat_messages from anon/i);
-  assert.match(privacyMigration, /revoke select on public\.user_follows from anon, authenticated/i);
+  assert.match(privacyMigration, /revoke select on public\.chat_messages from public, anon/i);
+  assert.match(privacyMigration, /revoke select on public\.user_follows from public, anon, authenticated/i);
   assert.match(privacyMigration, /follower_id = \(select auth\.uid\(\)\)/i);
   assert.match(social, /if \(!currentUser\) \{/);
   assert.match(social, /if \(!requireAuth\(\)\) return;/);
