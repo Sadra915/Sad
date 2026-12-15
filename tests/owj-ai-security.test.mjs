@@ -8,6 +8,8 @@ const ai = await read("../owj-ai.js");
 const edge = await read("../supabase/functions/owj-ai/index.ts");
 const migration = await read("../supabase/migrations/20261215180000_owj_ai_quota_and_security_hardening.sql");
 const social = await read("../social-app.js");
+const adminApp = await read("../admin-app.js");
+const edgeLogin = await read("../supabase/functions/username-login/index.ts");
 
 test("Owj AI view is wired into community navigation and cached shell", async () => {
   const worker = await read("../service-worker.js");
@@ -191,4 +193,10 @@ test("premium accounts receive a larger server-verified Owj AI quota", () => {
   assert.match(edge, /isPremium \? 12 : 5/);
   assert.match(edge, /isPremium \? 54000 : 22500/);
   assert.match(edge, /p_reserved_tokens: 4500, p_actual_tokens: actualTokens/);
+});
+
+test("email and username login, including admin login, use the rate-limited gateway", () => {
+  assert.match(social, /functions\.invoke\("username-login"/);
+  assert.match(adminApp, /functions\.invoke\("username-login"/);
+  assert.match(edgeLogin, /const isEmail = identity\.includes\("@"/);
 });
