@@ -23,7 +23,6 @@ async function sendMessage(value,imageDataUrl=null){
  if(imageDataUrl){const img=document.createElement("img");img.src=imageDataUrl;img.alt="تصویر ارسالی برای تحلیل ابر";img.className="message-image";userArticle.querySelector(".message-content").append(img);}
  const pending=appendMessage("assistant","");
  pending.querySelector("p").textContent=imageDataUrl?"کارآگاه ابر در حال بررسی ساختار و ویژگی‌های تصویر است…":"در حال بررسی درخواست و انتخاب ابزار مناسب…";
- window.OWJPersona?.setMood("thinking");
  typing.hidden=false;
  try{
   const headers=await authHeaders();
@@ -37,8 +36,7 @@ async function sendMessage(value,imageDataUrl=null){
   guestHistory.push({role:"user",content:question},{role:"assistant",content:data.answer||""});
   if(session)await loadConversations();
   setStatus("هستهٔ اوج متصل است");
-  window.OWJPersona?.setResponse(data.answer||"");
- }catch(e){pending.remove();appendMessage("assistant",e.message||"خطای ارتباط با دستیار.");window.OWJPersona?.setMood("concerned");}
+ }catch(e){pending.remove();appendMessage("assistant",e.message||"خطای ارتباط با دستیار.");}
  finally{typing.hidden=true;busy=false;send.disabled=false;input.disabled=false;input.focus();messages.scrollTop=messages.scrollHeight;}
 }
 let pendingCloudImage=null;
@@ -84,18 +82,3 @@ async function runAir(city){showLivePanel("کیفیت هوا و گردوغبار
 async function runSelectedLiveTool(){const city=cityField.value.trim()||"بیرجند";try{if(activeLiveTool==="radar")await runRadar(city);else if(activeLiveTool==="models")await runModels(city);else if(activeLiveTool==="forecast")await runForecast(city);else if(activeLiveTool==="air")await runAir(city);}catch(error){liveOutput.replaceChildren(node("p",error.message||"اجرای ابزار ناموفق بود.","live-tool-error"));$("#livePanelStatus").textContent="خطا در دریافت داده";}}
 document.querySelectorAll("[data-tool-action]").forEach(button=>button.addEventListener("click",()=>{activeLiveTool=button.dataset.toolAction;const titles={radar:"رادار بارش زنده",models:"مقایسه مدل‌های ECMWF و GFS",forecast:"پیش‌بینی هفت‌روزه",air:"کیفیت هوا و گردوغبار"};showLivePanel(titles[activeLiveTool]);runSelectedLiveTool();}));
 $("#runLiveTool")?.addEventListener("click",runSelectedLiveTool);$("#closeLivePanel")?.addEventListener("click",()=>{livePanel.hidden=true;});
-document.querySelectorAll(".owj-tool-card[data-prompt]").forEach(button=>button.addEventListener("click",()=>sendMessage(button.dataset.prompt)));
-
-const personaSpeakButton=$("#personaSpeakToggle");
-let personaLastAnswer="",personaSpeaking=false;
-window.OWJPersona={
- setMood(mood){const el=$("#owjPersona");if(!el)return;el.dataset.mood=mood;const labels={idle:"آمادهٔ گفتگو",thinking:"در حال فکر و تحلیل",happy:"خوشحال از گفتگو",concerned:"با دقت و احتیاط",speaking:"در حال صحبت"};$("#personaMood").textContent=labels[mood]||labels.idle;},
- setResponse(text){personaLastAnswer=String(text||"");const mood=/خطر|هشدار|احتیاط|عدم قطعیت|نامشخص/.test(personaLastAnswer)?"concerned":/عالی|خوشحال|تبریک|موفق/.test(personaLastAnswer)?"happy":"idle";this.setMood(mood);if(personaSpeaking)this.speak();},
- speak(){if(!personaLastAnswer||!("speechSynthesis" in window)){this.setMood("concerned");$("#personaMood").textContent="صدای فارسی در این دستگاه در دسترس نیست";return;}
- speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(personaLastAnswer.slice(0,2500));utterance.lang="fa-IR";utterance.rate=.96;utterance.pitch=1.03;
- utterance.onstart=()=>this.setMood("speaking");utterance.onend=()=>{personaSpeaking=false;personaSpeakButton?.setAttribute("aria-pressed","false");this.setMood("idle");};utterance.onerror=()=>{personaSpeaking=false;this.setMood("concerned");};
- personaSpeaking=true;personaSpeakButton?.setAttribute("aria-pressed","true");speechSynthesis.speak(utterance);
- },
- stop(){speechSynthesis?.cancel();personaSpeaking=false;personaSpeakButton?.setAttribute("aria-pressed","false");this.setMood("idle");}
-};
-personaSpeakButton?.addEventListener("click",()=>{if(personaSpeaking)window.OWJPersona.stop();else window.OWJPersona.speak();});
