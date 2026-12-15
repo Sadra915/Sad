@@ -47,7 +47,7 @@ async function searchKnowledge(question: string) {
 }
 async function searchOwjKnowledge(admin: ReturnType<typeof createClient>, question: string) {
   const stop = new Set(["برای","درباره","هواشناسی","اطلاعات","کن","میشه","چیست","است","هست","این","اون","یک","های","the","and","what","how"]);
-  const terms = [...new Set(question.normalize("NFKC").replace(/[^\\p{L}\\p{N}\\s]/gu, " ").split(/\\s+/u)
+  const terms = [...new Set(question.normalize("NFKC").replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/u)
     .map(term => term.trim()).filter(term => term.length >= 3 && !stop.has(term)))].slice(0, 6);
   if (!terms.length) return [];
   const filters = terms.map(term => "title.ilike.%"+term+"%,body.ilike.%"+term+"%").join(",");
