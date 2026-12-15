@@ -344,6 +344,9 @@ Deno.serve(async req => {
     const auth = req.headers.get("Authorization") ?? "";
     let userId: string | null = null;
     if (auth.startsWith("Bearer ")) { const { data } = await admin.auth.getUser(auth.slice(7)); userId = data.user?.id ?? null; }
+    if (body.action === "bootstrap_bot") {
+      return json(200, { ready: true, bot_username: "owj_ai", display_name: "هوش مصنوعی اوج" }, origin);
+    }
     if (body.action === "dm_auto_reply") {
       if (!userId) return json(401, { error: "برای پاسخ خودکار باید وارد حساب شده باشی." }, origin);
       const conversationId = typeof body.conversation_id === "string" ? body.conversation_id : "";
