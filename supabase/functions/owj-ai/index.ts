@@ -172,7 +172,7 @@ Deno.serve(async req => {
     }
     const nameMatch = normalizedMessage.match(/(?:اسم(?:م|\s*من)|نام(?:م|\s*من)|من)\s*(?:هم\s*)?(?:هستم|هست|است)?\s*([آ-یA-Za-z]{2,24})/u);
     const rememberedName = nameMatch?.[1] ?? aiMemory.display_name ?? null;
-    const rememberedCity = SOUTH_KHORASAN_CITIES.find(city => normalizedMessage.includes(city)) ?? null;
+    const rememberedCity = Object.keys(SOUTH_KHORASAN_CITIES).find((city: string) => normalizedMessage.includes(city)) ?? null;
     let isPremium = false;
     let giftedTokens = 0;
     if (userId) {
