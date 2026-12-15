@@ -888,7 +888,12 @@ async function submitPost(event) {
     }
     pendingFile = null;
     closeModal();
-    await prependPublishedPost(createdPost, data.enable_poll === "on" && !pollWarning);
+    try {
+      await prependPublishedPost(createdPost, data.enable_poll === "on" && !pollWarning);
+    } catch (renderError) {
+      console.warn("Post published but feed insertion failed:", renderError);
+      feedNeedsRefresh = true;
+    }
     toast(pollWarning ? "پست منتشر شد؛ اما نظرسنجی ثبت نشد. متن پرسش و حداقل دو گزینه را بررسی کن." : "گزارشت منتشر شد.");
   } catch (error) {
     console.error(error);
