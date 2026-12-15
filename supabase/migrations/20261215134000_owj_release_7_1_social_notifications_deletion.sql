@@ -63,7 +63,7 @@ as $$
 begin
   if new.followed_id is not null and new.follower_id is not null and new.followed_id<>new.follower_id then
     insert into public.notifications(recipient_id,actor_id,event_type,entity_type,entity_id,title,body)
-    values(new.followed_id,new.follower_id,'follow','profile',new.followed_id,'دنبال‌کنندهٔ جدید','یک کاربر جدید تو را دنبال کرد.')
+    values(new.followed_id,new.follower_id,'follow','profile',new.follower_id,'دنبال‌کنندهٔ جدید','یک کاربر جدید تو را دنبال کرد.')
     on conflict (recipient_id,event_type,actor_id,entity_type,entity_id)
       where event_type in ('like','comment','follow') and actor_id is not null and entity_id is not null
       do nothing;
@@ -86,8 +86,14 @@ with activity as (
   from public.comments c join public.posts p on p.id=c.post_id
   where c.created_at>=now()-interval '30 days' and c.status='approved'
     and c.deleted_at is null and p.status='approved' and p.deleted_at is null
+    and not exists (
+      select 1 from public.notifications n
+      where n.recipient_id=p.author_id and n.actor_id=c.author_id
+        and n.event_type='comment' and n.entity_type='post' and n.entity_id=c.post_id
+        and n.created_at between c.created_at-interval '5 minutes' and c.created_at+interval '5 minutes'
+    )
   union all
-  select f.followed_id,f.follower_id,'follow','profile',f.followed_id,f.created_at,
+  select f.followed_id,f.follower_id,'follow','profile',f.follower_id,f.created_at,
          'دنبال‌کنندهٔ جدید','یک کاربر جدید تو را دنبال کرد.'
   from public.user_follows f where f.created_at>=now()-interval '30 days'
 ), ranked as (
