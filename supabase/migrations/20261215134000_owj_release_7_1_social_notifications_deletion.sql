@@ -107,6 +107,43 @@ on conflict (recipient_id,event_type,actor_id,entity_type,entity_id)
   where event_type in ('like','comment','follow') and actor_id is not null and entity_id is not null
   do nothing;
 
+
+-- New achievement: verify reports from three distinct cities in the province.
+insert into public.badges(id,title,description,icon,requirement,active)
+values('province_sky_scout','دیده‌بان آسمان استان','ثبت گزارش هواشناسی تأییدشده از سه شهر متفاوت خراسان جنوبی','🧭','{"verified_cities":3}'::jsonb,true)
+on conflict (id) do update set
+  title=excluded.title,description=excluded.description,icon=excluded.icon,
+  requirement=excluded.requirement,active=true;
+
+create or replace function private.award_province_sky_scout_badge()
+returns trigger language plpgsql security definer set search_path = ''
+as $
+declare v_city_count integer; v_awarded integer;
+begin
+  if new.status<>'verified' or (tg_op='UPDATE' and old.status='verified') then return new; end if;
+  select count(distinct city)::integer into v_city_count
+  from public.weather_observations
+  where reporter_id=new.reporter_id and status='verified';
+  if v_city_count>=3 then
+    insert into public.user_badges(user_id,badge_id,awarded_by)
+    values(new.reporter_id,'province_sky_scout',new.verified_by)
+    on conflict do nothing;
+    get diagnostics v_awarded = row_count;
+    if v_awarded>0 then
+      insert into public.notifications(recipient_id,event_type,entity_type,title,body)
+      values(new.reporter_id,'badge_awarded','badge','نشان جدید گرفتی 🧭',
+        'نشان «دیده‌بان آسمان استان» برای گزارش‌های تأییدشده از سه شهر متفاوت به تو تعلق گرفت.');
+    end if;
+  end if;
+  return new;
+end;
+$;
+revoke all on function private.award_province_sky_scout_badge() from public,anon,authenticated;
+drop trigger if exists award_province_sky_scout_badge on public.weather_observations;
+create trigger award_province_sky_scout_badge
+after insert or update of status on public.weather_observations
+for each row execute function private.award_province_sky_scout_badge();
+
 -- Announce the release once to every existing account.
 insert into public.notifications(recipient_id,event_type,entity_type,title,body)
 select u.id,'system','release','اوج نسخهٔ ۷٫۱ منتشر شد',
