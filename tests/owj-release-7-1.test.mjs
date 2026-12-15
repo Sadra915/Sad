@@ -42,3 +42,10 @@ test("release 7.1 is visible and service-worker cache is bumped", () => {
   assert.match(html, /۷٫۱/);
   assert.match(sw, /owj-v51-release-7-1-weather-social/);
 });
+
+test("7.1 awards a new badge after verified observations from three distinct cities", () => {
+  assert.match(migration, /province_sky_scout/);
+  assert.match(migration, /count\(distinct city\)/);
+  assert.match(migration, /award_province_sky_scout_badge/);
+  assert.match(migration, /badge_awarded/);
+});
