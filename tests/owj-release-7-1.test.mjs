@@ -40,7 +40,7 @@ test("AI uses an independent weather provider and air quality data", () => {
 test("release 7.1 is visible and service-worker cache is bumped", () => {
   assert.match(html, /release-version/);
   assert.match(html, /۷٫۱/);
-  assert.match(sw, /owj-v53-ai-coming-soon/);
+  assert.match(sw, /owj-v54-ai-memory-fix/);
 });
 
 test("7.1 awards a new badge after verified observations from three distinct cities", () => {
