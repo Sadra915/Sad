@@ -12,6 +12,25 @@ const messages = $("#owjAiMessages");
 const quota = $("#owjAiQuota");
 const history = [];
 let busy = false;
+let aiReady = false;
+const aiShell = form?.closest(".owj-ai-shell");
+const comingSoon = $("#owjAiComingSoon");
+function setAiReady(ready) {
+  aiReady = !!ready;
+  aiShell?.classList.toggle("is-coming-soon", !aiReady);
+  if (comingSoon) comingSoon.hidden = aiReady;
+  if (send) send.disabled = !aiReady;
+  if (quota && !aiReady) quota.textContent = "به‌زودی";
+}
+async function checkAiAvailability() {
+  if (!cfg.supabaseUrl || !cfg.publishableKey) { setAiReady(false); return; }
+  try {
+    const response = await fetch(cfg.supabaseUrl + "/functions/v1/owj-ai", { method: "GET", headers: { apikey: cfg.publishableKey }, cache: "no-store" });
+    const status = await response.json().catch(() => ({}));
+    setAiReady(response.ok && status.ready === true);
+  } catch { setAiReady(false); }
+}
+checkAiAvailability();
 $("#owjAiClearMemory")?.addEventListener("click", () => { if (!input) return; input.value = "حافظه‌ات را پاک کن"; form?.requestSubmit(); });
 function addMessage(role, text) {
   const item = document.createElement("article");
@@ -24,6 +43,7 @@ form?.addEventListener("submit", async event => {
   event.preventDefault();
   const question = String(input?.value ?? "").trim();
   if (!question || busy) return;
+  if (!aiReady) { addMessage("assistant", "دستیار هوشمند اوج به‌زودی فعال می‌شود. 🌦️"); return; }
   if (!client) { addMessage("assistant", "اتصال سرویس هوش مصنوعی پیکربندی نشده است."); return; }
   busy = true; send.disabled = true; send.textContent = "…";
   input.value = ""; addMessage("user", question);
