@@ -184,6 +184,8 @@ function openLogin() {
     const valid = await ensureAdmin();
     if (!valid) return;
     closeModal();
+    initSecurityCenter();
+    initBroadcastCenter();
     await loadDashboard();
     notice("ورود مدیر با موفقیت انجام شد.");
   });
