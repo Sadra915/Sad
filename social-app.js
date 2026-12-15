@@ -1940,11 +1940,35 @@ async function loadProfileView() {
       <button class="secondary-button" id="profilePremiumRequest">درخواست پرمیوم</button>
       <button class="secondary-button" id="profileActiveRequest">درخواست کاربر فعال</button>
       <button class="text-button" id="profileLogout">خروج از حساب</button>
+    </div>
+    <div class="profile-actions ai-dm-preference">
+      <label for="owjAiDmOptIn"><input id="owjAiDmOptIn" type="checkbox"> اجازهٔ دریافت پیام خصوصی از هوش مصنوعی اوج</label>
+      <small id="owjAiDmPreferenceStatus">برای دریافت پیام آغازشده از سوی اوج، این گزینه را فعال کن. به گفتگوهایی که خودت شروع می‌کنی نیز پاسخ داده می‌شود.</small>
     </div>`;
   $("#profileBlueRequest").addEventListener("click", () => openAccountRequest("blue_tick"));
   $("#profilePremiumRequest").addEventListener("click", () => openAccountRequest("premium"));
   $("#profileActiveRequest").addEventListener("click", () => openAccountRequest("active_user"));
   $("#profileLogout").addEventListener("click", logout);
+  const aiDmToggle = $("#owjAiDmOptIn");
+  const aiDmStatus = $("#owjAiDmPreferenceStatus");
+  const { data: aiDmPreference } = await supabase.from("owj_ai_dm_preferences")
+    .select("allow_ai_messages").eq("user_id", currentUser.id).maybeSingle();
+  aiDmToggle.checked = aiDmPreference?.allow_ai_messages === true;
+  aiDmToggle.addEventListener("change", async () => {
+    aiDmToggle.disabled = true;
+    const { error: preferenceError } = await supabase.from("owj_ai_dm_preferences").upsert({
+      user_id: currentUser.id, allow_ai_messages: aiDmToggle.checked, updated_at: new Date().toISOString()
+    }, { onConflict: "user_id" });
+    aiDmToggle.disabled = false;
+    if (preferenceError) {
+      aiDmToggle.checked = !aiDmToggle.checked;
+      aiDmStatus.textContent = "ذخیرهٔ تنظیمات انجام نشد. دوباره تلاش کن.";
+      return toast("ذخیرهٔ اجازهٔ پیام خصوصی ناموفق بود.", true);
+    }
+    aiDmStatus.textContent = aiDmToggle.checked
+      ? "دریافت پیام خصوصی از هوش مصنوعی اوج فعال است. هر زمان بخواهی می‌توانی خاموشش کنی."
+      : "دریافت پیام آغازشده از سوی اوج غیرفعال است؛ پاسخ به گفتگویی که خودت شروع کنی همچنان ممکن است.";
+  });
   const { data: myPosts } = await supabase.from("posts").select("*").eq("author_id", currentUser.id).order("created_at", { ascending: false }).limit(10);
   $("#myPosts").innerHTML = (myPosts ?? []).map(post => `
     <article class="post-card"><h3 class="post-title">${esc(post.title)}</h3><p class="post-body">${esc(post.body)}</p><small class="chat-time">${esc(dateLabel(post.created_at))} · ${esc(post.status)}</small></article>`).join("") || '<div class="inline-empty">هنوز پستی ثبت نکرده‌ای.</div>';
