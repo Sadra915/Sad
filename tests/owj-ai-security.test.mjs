@@ -48,7 +48,7 @@ test("AI endpoint pins a low-cost model and enforces bounded prompts and complet
   assert.match(edge, /social_publish_post/);
   assert.match(edge, /social_send_dm/);
   assert.match(edge, /ensureBotIdentity/);
-  assert.match(edge, /operator\?\.admin_tick !== true/);
+  assert.match(edge, /admin_users/);
 });
 
 test("poll API exposes aggregates rather than voter identities", () => {
