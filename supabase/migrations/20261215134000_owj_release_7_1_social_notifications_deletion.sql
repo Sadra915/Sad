@@ -117,7 +117,7 @@ on conflict (id) do update set
 
 create or replace function private.award_province_sky_scout_badge()
 returns trigger language plpgsql security definer set search_path = ''
-as $
+as $$
 declare v_city_count integer; v_awarded integer;
 begin
   if new.status<>'verified' then return new; end if;
@@ -138,7 +138,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 revoke all on function private.award_province_sky_scout_badge() from public,anon,authenticated;
 drop trigger if exists award_province_sky_scout_badge on public.weather_observations;
 create trigger award_province_sky_scout_badge
