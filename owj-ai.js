@@ -51,7 +51,7 @@ async function loadOwjAiQuota() {
 }
 checkAiAvailability();
 loadOwjAiQuota();
-client?.auth.onAuthStateChange(() => { loadOwjAiQuota(); });
+client?.auth.onAuthStateChange(() => { Promise.resolve().then(loadOwjAiQuota); });
 $("#owjAiClearMemory")?.addEventListener("click", () => { if (!input) return; input.value = "حافظه‌ات را پاک کن"; form?.requestSubmit(); });
 function addMessage(role, text) {
   const item = document.createElement("article");
