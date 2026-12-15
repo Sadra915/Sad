@@ -43,7 +43,7 @@ test("admin only offers supported placement and renews expired campaigns", () =>
 });
 
 test("admin and feed assets use the new cache versions", () => {
-  assert.ok(html.includes("admin-app.js?v=20261215d"));
+  assert.ok(html.includes("admin-app.js?v=20261215e"));
   assert.ok(html.includes("admin-user-center.js?v=20261215d"));
   assert.ok(sw.includes("owj-v51-release-7-1-weather-social"));
   assert.ok(html.includes("service-worker.js?v=20261215d"));
@@ -202,5 +202,5 @@ test("admin feedback is announced accessibly and old fake preview click handlers
   assert.ok(admin.includes('node.setAttribute("aria-live", "polite")'));
   assert.ok(admin.includes("6500"));
   assert.doesNotMatch(html, /button\.textContent=button\.classList\.contains\("approve"\)/);
-  assert.ok(html.includes("admin-app.js?v=20261215d"));
+  assert.ok(html.includes("admin-app.js?v=20261215e"));
 });
