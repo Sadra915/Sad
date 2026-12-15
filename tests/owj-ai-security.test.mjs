@@ -192,7 +192,7 @@ test("public leaderboard view uses invoker security and a private curated functi
 test("premium accounts receive a larger server-verified Owj AI quota", () => {
   assert.match(edge, /premium_tick,premium_expires_at/);
   assert.match(edge, /p_max_requests: 1000/);
-  assert.match(edge, /isPremium \\? 150000 : 50000/);
+  assert.match(edge, /isPremium \? 150000 : 50000/);
   assert.match(edge, /p_reserved_tokens: 4500, p_actual_tokens: actualTokens/);
 });
 
