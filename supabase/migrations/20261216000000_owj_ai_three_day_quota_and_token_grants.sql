@@ -126,3 +126,66 @@ end;
 $$;
 revoke all on function public.grant_owj_ai_tokens(uuid, integer, text, uuid) from public, anon, authenticated;
 grant execute on function public.grant_owj_ai_tokens(uuid, integer, text, uuid) to service_role;
+
+
+-- Per-account long-term assistant memory. Only server-role RPCs can read or mutate it.
+create table if not exists private.owj_ai_user_memory (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  display_name text,
+  memory_summary text not null default '',
+  updated_at timestamptz not null default now(),
+  check (display_name is null or length(display_name) <= 40),
+  check (length(memory_summary) <= 1800)
+);
+revoke all on private.owj_ai_user_memory from public, anon, authenticated;
+
+create or replace function public.get_owj_ai_memory(p_user_id uuid)
+returns jsonb
+language sql
+security definer
+set search_path = ''
+as $$
+  select coalesce((select jsonb_build_object(
+    'display_name', display_name,
+    'memory_summary', memory_summary,
+    'updated_at', updated_at
+  ) from private.owj_ai_user_memory where user_id = p_user_id), '{}'::jsonb);
+$$;
+revoke all on function public.get_owj_ai_memory(uuid) from public, anon, authenticated;
+grant execute on function public.get_owj_ai_memory(uuid) to service_role;
+
+create or replace function public.save_owj_ai_memory(
+  p_user_id uuid,
+  p_display_name text,
+  p_memory_summary text
+) returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if p_user_id is null or length(coalesce(p_display_name,'')) > 40
+    or length(coalesce(p_memory_summary,'')) > 1800 then
+    raise exception 'invalid assistant memory';
+  end if;
+  insert into private.owj_ai_user_memory(user_id, display_name, memory_summary, updated_at)
+  values (p_user_id, nullif(btrim(p_display_name),''), coalesce(p_memory_summary,''), now())
+  on conflict (user_id) do update
+    set display_name = coalesce(nullif(btrim(excluded.display_name),''), private.owj_ai_user_memory.display_name),
+        memory_summary = excluded.memory_summary,
+        updated_at = now();
+end;
+$$;
+revoke all on function public.save_owj_ai_memory(uuid, text, text) from public, anon, authenticated;
+grant execute on function public.save_owj_ai_memory(uuid, text, text) to service_role;
+
+create or replace function public.clear_owj_ai_memory(p_user_id uuid)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  delete from private.owj_ai_user_memory where user_id = p_user_id;
+$$;
+revoke all on function public.clear_owj_ai_memory(uuid) from public, anon, authenticated;
+grant execute on function public.clear_owj_ai_memory(uuid) to service_role;
