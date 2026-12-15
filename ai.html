@@ -10,7 +10,25 @@
   <script src="./runtime-config.js"></script>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/vazirmatn@33.0.3/Vazirmatn-font-face.css">
-  <link rel="stylesheet" href="./owj-ai.css?v=20261215-minimal">
+  <link rel="stylesheet" href="./owj-ai.css?v=20261215-minimal2">
+  <style id="ai-minimal-fallback">
+    .ai-layout{grid-template-columns:210px minmax(0,1fr)!important;max-width:1320px!important;gap:18px!important}
+    .insight-rail{display:none!important}
+    .history-rail{background:rgba(12,31,47,.72)!important;box-shadow:0 10px 30px rgba(0,0,0,.12)!important;border-radius:17px!important}
+    .chat-stage{min-width:0!important}
+    .welcome-panel{padding:14px 8px 8px!important}
+    .hero-title-wrap{height:82px!important}
+    .hero-emblem{width:62px!important;height:62px!important;border-radius:19px!important}
+    .hero-emblem svg{width:43px!important}
+    .hero-orbit{width:84px!important;height:84px!important;opacity:.35!important}
+    .orbit-b{width:100px!important;height:62px!important}
+    .welcome-panel h1{font-size:clamp(25px,3vw,35px)!important}
+    .suggestion-grid{max-width:570px!important;gap:8px!important}
+    .suggestion{padding:9px 10px!important;box-shadow:none!important}
+    .message-content{box-shadow:none!important}
+    @media(max-width:760px){.ai-layout{display:flex!important;flex-direction:column!important;padding:8px 10px 14px!important}.history-rail{min-height:0!important;max-height:104px!important;overflow:hidden!important}.memory-card,.history-label,.conversation-list,.rail-footer{display:none!important}.rail-head h2{font-size:13px!important}.chat-stage{min-height:calc(100vh - 210px)!important}.welcome-panel{padding:12px 2px 6px!important}.hero-title-wrap{height:70px!important}.hero-emblem{width:54px!important;height:54px!important}.hero-orbit{width:72px!important;height:72px!important}.orbit-b{width:86px!important;height:54px!important}.welcome-panel h1{font-size:27px!important}.suggestion-grid{gap:7px!important}.suggestion{padding:7px!important}.suggestion-icon{width:28px!important;height:28px!important}}
+    @media(prefers-reduced-motion:reduce){.welcome-panel,.message,.hero-emblem,.hero-orbit{animation:none!important}}
+  </style>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <style>html.launch-pending body{visibility:hidden!important}</style>
   <script>document.documentElement.classList.add("launch-pending");</script>
@@ -103,6 +121,6 @@
       <div class="insight-bottom"><span class="shield">✓</span><p><b>محافظت سمت سرور</b><small>دسترسی تاریخچه با احراز هویت و بررسی مالکیت گفتگو</small></p></div>
     </aside>
   </main>
-  <script type="module" src="./owj-ai-page.js?v=20261215-minimal"></script>
+  <script type="module" src="./owj-ai-page.js?v=20261215-minimal2"></script>
 </body>
 </html>
