@@ -1514,9 +1514,9 @@ async function loadRoomMessages() {
     const messageEffect = author?.message_effect_slug ? "effect-" + esc(author.message_effect_slug) : "";
     return `
       <article class="chat-message ${isMine ? "mine" : ""}" data-message-id="${esc(message.id)}" data-author-id="${esc(message.author_id)}">
-        ${avatar}
+        <button type="button" class="profile-avatar-trigger chat-profile-avatar" data-explore-profile="${esc(message.author_id)}" aria-label="نمایش پروفایل ${esc(author?.display_name || "کاربر")}">${avatar}</button>
         <div class="chat-bubble-wrap">
-          <div class="chat-bubble-author">${esc(author?.display_name || "کاربر اوج")} ${ticksMarkup(author)}</div>
+          <button type="button" class="chat-bubble-author profile-name-trigger" data-explore-profile="${esc(message.author_id)}">${esc(author?.display_name || "کاربر اوج")} ${ticksMarkup(author)}</button>
           <div class="chat-bubble ${chatTheme} ${messageEffect}">${message.body ? esc(message.body) : ""}${mediaHtml}</div>
           <small class="chat-time">${dateMetaMarkup(message.created_at)} · <button class="post-report" data-chat-report="${esc(message.id)}" data-author="${esc(message.author_id)}">گزارش</button></small>
         </div>
@@ -1771,9 +1771,9 @@ async function loadDirectMessages() {
     const theme = author?.chat_theme_slug ? "theme-" + esc(author.chat_theme_slug) : "";
     const effect = author?.message_effect_slug ? "effect-" + esc(author.message_effect_slug) : "";
     return `<article class="chat-message ${mine ? "mine" : ""}" data-dm-id="${esc(message.id)}" data-dm-author="${esc(message.sender_id)}">
-      ${avatar}
+      <button type="button" class="profile-avatar-trigger chat-profile-avatar" data-explore-profile="${esc(message.sender_id)}" aria-label="نمایش پروفایل ${esc(author?.display_name || "کاربر")}">${avatar}</button>
       <div class="chat-bubble-wrap">
-        <div class="chat-bubble-author">${esc(author?.display_name || "کاربر اوج")} ${ticksMarkup(author)}</div>
+        <button type="button" class="chat-bubble-author profile-name-trigger" data-explore-profile="${esc(message.sender_id)}">${esc(author?.display_name || "کاربر اوج")} ${ticksMarkup(author)}</button>
         <div class="chat-bubble ${theme} ${effect}">${esc(message.body || "")}${mediaHtml}</div>
         <small class="chat-time">${dateMetaMarkup(message.created_at, message.edited_at)}</small>
         <div class="message-tools">
@@ -2429,8 +2429,6 @@ function wireExploreActionSurface(surface) {
   if(!surface||surface.dataset.exploreActionsBound)return;
   surface.dataset.exploreActionsBound="1";
   surface.addEventListener("click",event=>{
-    const profileButton=event.target.closest("[data-explore-profile]");
-    if(profileButton){event.preventDefault();event.stopPropagation();void openExplorePublicProfile(profileButton.dataset.exploreProfile);return;}
     const tagButton=event.target.closest("[data-explore-tag]");
     if(tagButton){$("#exploreSearch").value=tagButton.dataset.exploreTag||"";void loadExplore();return;}
     const postButton=event.target.closest("[data-explore-post]");
@@ -2479,40 +2477,46 @@ async function openExplorePostDetail(postId) {
   content.querySelector('[data-explore-nav="next"]')?.addEventListener("click",()=>{if(nextId)void openExplorePostDetail(nextId);});
 }
 async function openExplorePublicProfile(userId) {
-  if(!backendReady())return;
-  openModal("پروفایل کاربر",'<div class="loading-line">در حال دریافت پروفایل…</div>');
+  if (!backendReady() || !userId) return;
+  openModal("پروفایل کاربر", '<div class="loading-line">در حال دریافت پروفایل…</div>');
+  const requestVersion = publicProfileRequestVersion;
   $(".modal-card")?.classList.add("explore-profile-dialog");
-  const {data:user,error}=await supabase.from("profiles")
-    .select("id,username,display_name,bio,avatar_path,blue_tick,premium_tick,premium_expires_at,admin_tick,active_user,reputation,avatar_frame_slug,profile_cover_path,profile_theme_slug,is_private")
-    .eq("id",userId).maybeSingle();
-  if(error||!user){$("#modalContent").innerHTML='<div class="explore-empty-state"><b>پروفایل در دسترس نیست</b><p>این کاربر وجود ندارد یا تنظیمات حریم خصوصی اجازهٔ نمایش پروفایل را نمی‌دهد.</p></div>';return;}
-  let following=false;
-  if(currentUser&&currentUser.id!==userId){
-    const {data}=await supabase.from("user_follows").select("followed_id").eq("follower_id",currentUser.id).eq("followed_id",userId).maybeSingle();
-    following=!!data;
+  const profiles = await loadProfiles([userId]);
+  const user = profiles.get(userId);
+  if (requestVersion !== publicProfileRequestVersion || $("#modalBackdrop").hidden) return;
+  if (!user) {
+    $("#modalContent").innerHTML = '<div class="explore-empty-state"><b>پروفایل در دسترس نیست</b><p>این کاربر وجود ندارد یا تنظیمات حریم خصوصی اجازهٔ نمایش پروفایل را نمی‌دهد.</p></div>';
+    return;
   }
-  const [postsCount,followers,followingCount,postsResult]=await Promise.all([
-    supabase.from("posts").select("id",{count:"exact",head:true}).eq("author_id",userId).eq("status","approved").is("deleted_at",null).eq("visibility","public"),
-    supabase.from("user_follows").select("follower_id",{count:"exact",head:true}).eq("followed_id",userId),
-    supabase.from("user_follows").select("followed_id",{count:"exact",head:true}).eq("follower_id",userId),
-    supabase.from("posts").select("id,author_id,title,body,kind,city,location_label,media_path,media_type,media_size_bytes,status,visibility,comments_enabled,view_count,created_at,published_at,edited_at").eq("author_id",userId).eq("status","approved").is("deleted_at",null).eq("visibility","public").or("media_type.is.null,media_type.neq.video").order("published_at",{ascending:false}).limit(9)
+  const [followingResult, postsCount, followers, followingCount, postsResult] = await Promise.all([
+    currentUser && currentUser.id !== userId
+      ? supabase.from("user_follows").select("followed_id").eq("follower_id", currentUser.id).eq("followed_id", userId).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+    supabase.from("posts").select("id", { count: "exact", head: true }).eq("author_id", userId).eq("status", "approved").is("deleted_at", null).eq("visibility", "public"),
+    supabase.from("user_follows").select("follower_id", { count: "exact", head: true }).eq("followed_id", userId),
+    supabase.from("user_follows").select("followed_id", { count: "exact", head: true }).eq("follower_id", userId),
+    supabase.from("posts").select("id,author_id,title,body,kind,city,location_label,media_path,media_type,media_size_bytes,status,visibility,comments_enabled,view_count,created_at,published_at,edited_at").eq("author_id", userId).eq("status", "approved").is("deleted_at", null).eq("visibility", "public").or("media_type.is.null,media_type.neq.video").order("published_at", { ascending: false }).limit(9),
   ]);
-  const avatar=await avatarMarkup(user,"explore-profile-avatar");
-  const profilePosts=await Promise.all((postsResult.data||[]).map(post=>renderExploreCard(post,user,0)));
-  const followControl=currentUser&&currentUser.id!==userId
-    ?`<button type="button" class="secondary-button explore-profile-follow ${following?"following":""}" data-explore-follow="${esc(userId)}">${following?"دنبال می‌کنی":"دنبال‌کردن"}</button>`:"";
-  $("#modalTitle").textContent=user.display_name||user.username||"پروفایل";
-  $("#modalContent").innerHTML=`<section class="explore-public-profile">
+  if (requestVersion !== publicProfileRequestVersion || $("#modalBackdrop").hidden) return;
+  const following = !!followingResult.data;
+  const avatar = await avatarMarkup(user, "explore-profile-avatar");
+  const profilePosts = await Promise.all((postsResult.data || []).map(post => renderExploreCard(post, user, 0)));
+  if (requestVersion !== publicProfileRequestVersion || $("#modalBackdrop").hidden) return;
+  const followControl = currentUser && currentUser.id !== userId
+    ? `<button type="button" class="secondary-button explore-profile-follow ${following ? "following" : ""}" data-explore-follow="${esc(userId)}">${following ? "دنبال می‌کنی" : "دنبال‌کردن"}</button>`
+    : "";
+  $("#modalTitle").textContent = user.display_name || user.username || "پروفایل";
+  $("#modalContent").innerHTML = `<section class="explore-public-profile">
     <div class="explore-profile-cover"></div>
-    <div class="explore-profile-heading">${avatar}<div><h2>${esc(user.display_name||user.username||"کاربر اوج")} ${ticksMarkup(user)}</h2><small>@${esc(user.username||"بدون‌نام‌کاربری")}</small></div>${followControl}</div>
-    <p class="explore-profile-bio">${esc(user.bio||"این کاربر هنوز توضیحی برای پروفایلش ثبت نکرده است.")}</p>
-    <div class="explore-profile-stats"><span><b>${Number(postsCount.count||0).toLocaleString("fa-IR")}</b><small>پست عمومی</small></span><span><b>${Number(followers.count||0).toLocaleString("fa-IR")}</b><small>دنبال‌کننده</small></span><span><b>${Number(followingCount.count||0).toLocaleString("fa-IR")}</b><small>دنبال‌شونده</small></span></div>
+    <div class="explore-profile-heading">${avatar}<div><h2>${esc(user.display_name || user.username || "کاربر اوج")} ${ticksMarkup(user)}</h2><small>@${esc(user.username || "بدون‌نام‌کاربری")}</small></div>${followControl}</div>
+    <p class="explore-profile-bio">${esc(user.bio || "این کاربر هنوز توضیحی برای پروفایلش ثبت نکرده است.")}</p>
+    <div class="explore-profile-stats"><span><b>${Number(postsCount.count || 0).toLocaleString("fa-IR")}</b><small>پست عمومی</small></span><span><b>${Number(followers.count || 0).toLocaleString("fa-IR")}</b><small>دنبال‌کننده</small></span><span><b>${Number(followingCount.count || 0).toLocaleString("fa-IR")}</b><small>دنبال‌شونده</small></span></div>
     <h3>پست‌های عمومی</h3>
-    <div class="explore-profile-posts">${profilePosts.join("")||'<div class="inline-empty">هنوز پست عمومی قابل نمایشی وجود ندارد.</div>'}</div>
+    <div class="explore-profile-posts">${profilePosts.join("") || '<div class="inline-empty">هنوز پست عمومی قابل نمایشی وجود ندارد.</div>'}</div>
   </section>`;
-  const content=$("#modalContent");
+  const content = $("#modalContent");
   wireExploreActionSurface(content);
-  content.querySelector("[data-explore-follow]")?.addEventListener("click",event=>toggleFollow(event.currentTarget.dataset.exploreFollow,event.currentTarget));
+  content.querySelector("[data-explore-follow]")?.addEventListener("click", event => toggleFollow(event.currentTarget.dataset.exploreFollow, event.currentTarget));
 }
 async function loadExplore() {
   const term=$("#exploreSearch")?.value||"";
