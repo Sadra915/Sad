@@ -207,6 +207,39 @@ async function count(table, filters = []) {
   }
   return total ?? 0;
 }
+async function loadAiModerationQueue() {
+  const allowed = ["owner", "admin", "moderator"].includes(adminRole);
+  const nav = $("#aiModerationNav"), section = $("#aiModeration"), host = $("#aiModerationList");
+  if (nav) nav.hidden = !allowed;
+  if (section) section.hidden = !allowed;
+  if (!allowed || !host) return;
+  const { data, error } = await supabase.from("owj_ai_moderation_reports")
+    .select("id,user_id,excerpt,matched_terms,strike_count,blocked_until,status,created_at")
+    .order("created_at", { ascending: false }).limit(50);
+  if (error) { host.innerHTML = '<p class="footnote">دریافت گزارش‌های دستیار ناموفق بود: ' + escapeHtml(error.message) + '</p>'; return; }
+  if (!data?.length) { host.innerHTML = '<p class="footnote">هنوز گزارشی ثبت نشده است.</p>'; return; }
+  host.innerHTML = data.map(item => `
+    <article class="queue-item" style="display:flex;gap:12px;align-items:flex-start;padding:12px;border-bottom:1px solid #edf1f3">
+      <div class="thumb text">🤖</div>
+      <div class="queue-info" style="flex:1;min-width:0">
+        <b>${Number(item.strike_count) >= 2 ? "دسترسی مسدودشده" : "اخطار اولیه"} · ${escapeHtml(item.user_id.slice(0,8))}</b>
+        <p style="white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(item.excerpt)}</p>
+        <small>واژه‌ها: ${escapeHtml((item.matched_terms || []).join("، "))} · ${escapeHtml(new Date(item.created_at).toLocaleString("fa-IR"))}</small>
+        ${item.blocked_until ? `<small style="display:block">مسدود تا ${escapeHtml(new Date(item.blocked_until).toLocaleString("fa-IR"))}</small>` : ""}
+      </div>
+      ${item.status === "new" ? `<button class="back" data-ai-report-review="${escapeHtml(item.id)}">بررسی شد</button>` : '<span class="footnote">بررسی‌شده</span>'}
+    </article>`).join("");
+  $("[data-ai-report-review]").forEach(button => button.addEventListener("click", async () => {
+    button.disabled = true;
+    const { data: updated, error: updateError } = await supabase.from("owj_ai_moderation_reports")
+      .update({ status: "reviewed", reviewed_by: adminUser.id, reviewed_at: new Date().toISOString() })
+      .eq("id", button.dataset.aiReportReview).eq("status", "new").select("id").maybeSingle();
+    if (updateError || !updated?.id) { notice("ثبت بررسی گزارش انجام نشد.", true); button.disabled = false; return; }
+    notice("گزارش دستیار بررسی شد.");
+    await loadAiModerationQueue();
+  }));
+}
+
 async function loadDashboard() {
   if (!adminUser) return;
   const [users, posts, reports, requests, messages, ads] = await Promise.all([
@@ -230,7 +263,7 @@ async function loadDashboard() {
   if (extra) extra.innerHTML = `
     <div class="ad-row"><span>پیام‌های ثبت‌شده</span><b>${messages == null ? "—" : messages.toLocaleString("fa-IR")}</b></div>
     <div class="ad-row"><span>کمپین‌های فعال</span><b>${ads == null ? "—" : ads.toLocaleString("fa-IR")}</b></div>`;
-  const sections=await Promise.allSettled([loadReportQueue(),loadRequests(),loadCampaigns(),loadModerationHistory(),loadPendingPosts(),loadModeratedPostsHistory(),loadWeatherVerificationQueue(),loadVerifiedWeatherPosts(),loadWeatherAlertsAdmin()]);
+  const sections=await Promise.allSettled([loadReportQueue(),loadRequests(),loadCampaigns(),loadModerationHistory(),loadPendingPosts(),loadModeratedPostsHistory(),loadWeatherVerificationQueue(),loadVerifiedWeatherPosts(),loadWeatherAlertsAdmin(),loadAiModerationQueue()]);
   const failures=sections.filter(result=>result.status==="rejected");
   if(failures.length)notice(failures.length+" بخش پنل کامل بارگذاری نشد؛ جزئیات خطا را در کنسول بررسی کن.",true);
 }
