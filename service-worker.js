@@ -44,7 +44,7 @@ self.addEventListener("fetch", event => {
     }).catch(()=>caches.match(request)));
     return;
   }
-  if(url.origin===self.location.origin && /\\/(?:ai\\.html|owj-ai\\.css|owj-ai-page\\.js)$/.test(url.pathname)) {
+  if(url.origin===self.location.origin && /\/(?:ai\.html|owj-ai\.css|owj-ai-page\.js)$/.test(url.pathname)) {
     event.respondWith(fetch(request,{cache:"no-store"}).then(response=>{
       if(response.ok) caches.open(SHELL_CACHE).then(cache=>cache.put(request,response.clone()));
       return response;
