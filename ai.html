@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#081827">
+  <title>هوش مصنوعی اوج | دستیار هوشمند هواشناسی</title>
+  <meta name="description" content="دستیار هوشمند اوج؛ گفت‌وگوی تخصصی درباره هواشناسی خراسان جنوبی و جامعه اوج با حافظه پایدار مکالمات.">
+  <script src="./webview-mode.js?v=20261215b"></script>
+  <script src="./runtime-config.js"></script>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/vazirmatn@33.0.3/Vazirmatn-font-face.css">
+  <link rel="stylesheet" href="./owj-ai.css?v=1">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <style>html.launch-pending body{visibility:hidden!important}</style>
+  <script>document.documentElement.classList.add("launch-pending");</script>
+  <script type="module" src="./launch-gate.js"></script>
+</head>
+<body>
+  <div class="ai-backdrop" aria-hidden="true"><i class="glow glow-one"></i><i class="glow glow-two"></i><i class="glow glow-three"></i><div class="stars"></div></div>
+  <header class="ai-topbar">
+    <a class="ai-brand" href="./home.html" aria-label="بازگشت به اوج">
+      <span class="brand-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 30.5h23a8 8 0 0 0 .5-16A12 12 0 0 0 12 18a6.5 6.5 0 0 0 0 12.5Z"/><path d="m17 36 2-4m8 4 2-4m-7-9 3-4 3 4"/></svg></span>
+      <span><b>اوج</b><small>دستیار هوشمند</small></span>
+    </a>
+    <div class="top-status"><span class="live-pulse"></span><span id="aiStatus">در حال اتصال به هستهٔ اوج…</span></div>
+    <div class="top-actions">
+      <a class="top-link" href="./community.html">جامعهٔ اوج <span>↗</span></a>
+      <button id="themeToggle" class="icon-btn" type="button" aria-label="تغییر پوسته">☼</button>
+      <a id="loginLink" class="login-link" href="./community.html?signup=1">ورود به حساب</a>
+    </div>
+  </header>
+
+  <main class="ai-layout">
+    <aside class="history-rail" aria-label="تاریخچهٔ گفتگوها">
+      <div class="rail-head">
+        <div><span class="rail-kicker">فضای شخصی</span><h2>گفتگوها</h2></div>
+        <button id="newChat" class="new-chat" type="button" title="گفتگوی تازه"><span>＋</span></button>
+      </div>
+      <div class="memory-card">
+        <div class="memory-icon">✧</div>
+        <div><b>حافظهٔ هوشمند</b><small id="memoryStatus">پس از ورود، گفتگوها ذخیره می‌شوند.</small></div>
+        <span class="memory-spark">●</span>
+      </div>
+      <div class="history-label">گفتگوهای اخیر</div>
+      <div id="conversationList" class="conversation-list">
+        <div class="history-empty"><span>◌</span><p>هنوز گفتگویی ثبت نشده</p></div>
+      </div>
+      <div class="rail-footer">
+        <a href="./home.html">⌂ <span>صفحهٔ اصلی اوج</span></a>
+        <a href="./community.html">◈ <span>بازگشت به جامعه</span></a>
+        <button id="clearMemory" type="button">⌫ <span>پاک‌کردن حافظهٔ بلندمدت</span></button>
+      </div>
+    </aside>
+
+    <section class="chat-stage">
+      <div class="stage-topline">
+        <div class="crumb"><span>اوج</span><i>/</i><b>هوش مصنوعی</b></div>
+        <div class="model-pill"><span class="model-dot"></span> OWJ INTELLIGENCE <small>۷.۱</small></div>
+      </div>
+      <section id="welcomePanel" class="welcome-panel">
+        <div class="hero-eyebrow"><span>✦</span> دستیار هوشمند هواشناسی اوج</div>
+        <div class="hero-title-wrap">
+          <div class="hero-orbit orbit-a"></div><div class="hero-orbit orbit-b"></div>
+          <div class="hero-emblem"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M27 61h44a15 15 0 0 0 1-30A23 23 0 0 0 27 39a12 12 0 0 0 0 22Z"/><path d="m39 74 3-8m17 8 3-8m-13-16 5-7 5 7"/></svg><span>✦</span></div>
+        </div>
+        <h1>آسمان را بهتر <em>بفهم.</em></h1>
+        <p class="hero-description">از پیش‌بینی هوا تا شناخت شهرهای خراسان جنوبی؛ یک گفت‌وگوی هوشمند، دقیق و همیشه همراه.</p>
+        <div class="suggestion-grid">
+          <button class="suggestion" data-prompt="پیش‌بینی هوای بیرجند برای امروز و فردا چطوره؟"><span class="suggestion-icon weather">☀</span><span><b>پیش‌بینی هوا</b><small>وضعیت امروز و روزهای آینده</small></span><i>↗</i></button>
+          <button class="suggestion" data-prompt="وضعیت گردوغبار و کیفیت هوای خراسان جنوبی رو بررسی کن."><span class="suggestion-icon dust">〰</span><span><b>کیفیت هوا</b><small>گردوغبار و شرایط جوی</small></span><i>↗</i></button>
+          <button class="suggestion" data-prompt="امکانات و قابلیت‌های جامعهٔ اوج رو معرفی کن."><span class="suggestion-icon community">⌘</span><span><b>دنیای اوج</b><small>راهنمای سایت و جامعه</small></span><i>↗</i></button>
+          <button class="suggestion" data-prompt="برای رصد وضعیت جوی در خراسان جنوبی چه نکاتی مهمه؟"><span class="suggestion-icon radar">◎</span><span><b>تحلیل جوی</b><small>نکات کاربردی و تخصصی</small></span><i>↗</i></button>
+        </div>
+      </section>
+
+      <section class="conversation-area" aria-label="گفتگوی هوش مصنوعی">
+        <div id="messages" class="messages" aria-live="polite">
+          <article class="message assistant welcome-message"><div class="assistant-avatar">✦</div><div class="message-content"><div class="message-meta"><b>دستیار اوج</b><span>همراه هوشمند شما</span></div><p>سلام رفیق! 🌦️ من دستیار هوشمند اوجم. دربارهٔ آب‌وهوا، شهرهای خراسان جنوبی و امکانات اوج هر سؤالی داری بپرس. اگر وارد حسابت باشی، تاریخچهٔ گفتگوهایت هم به‌صورت خصوصی ذخیره می‌شود.</p></div></article>
+        </div>
+        <div id="typing" class="typing-indicator" hidden><span></span><span></span><span></span><small>اوج در حال تحلیل داده‌هاست…</small></div>
+      </section>
+
+      <div class="composer-wrap">
+        <form id="chatForm" class="composer">
+          <textarea id="chatInput" rows="1" maxlength="1200" placeholder="از آسمان شهرت بپرس…"></textarea>
+          <div class="composer-bottom"><div class="composer-tools"><span class="secure-label"><span>⌑</span> گفتگوی امن و خصوصی</span><span id="quotaLabel" class="quota-label">سهمیهٔ هوشمند</span></div><button id="sendButton" type="submit" aria-label="ارسال پیام"><svg viewBox="0 0 24 24"><path d="m5 12 14-7-4 14-3-6-7-1Z"/><path d="m12 13 7-8"/></svg></button></div>
+        </form>
+        <p class="composer-note">پاسخ‌های هوش مصنوعی ممکن است خطا داشته باشند؛ برای هشدارهای رسمی، اطلاعیه‌های سازمان هواشناسی را بررسی کن.</p>
+      </div>
+    </section>
+
+    <aside class="insight-rail">
+      <div class="insight-heading"><span>◈</span><div><b>هستهٔ اوج</b><small>OWJ AI CORE</small></div></div>
+      <div class="core-visual"><div class="core-ring ring-one"></div><div class="core-ring ring-two"></div><div class="core-center"><span>✦</span><small>AI</small></div><i class="core-node node-a"></i><i class="core-node node-b"></i><i class="core-node node-c"></i></div>
+      <div class="core-caption"><b>هوشمندی متصل به اوج</b><p>پاسخ‌گویی فارسی با زمینهٔ عمومی و داده‌های هواشناسی زنده در صورت دسترسی.</p></div>
+      <div class="insight-divider"></div>
+      <div class="feature-list">
+        <div><span class="feature-icon">◷</span><p><b>حافظهٔ مکالمات</b><small>ادامهٔ گفتگوهای قبلی در حساب کاربری</small></p></div>
+        <div><span class="feature-icon">⌁</span><p><b>تحلیل چندمنبعی</b><small>ترکیب منابع هواشناسی در دسترس</small></p></div>
+        <div><span class="feature-icon">♧</span><p><b>حریم خصوصی</b><small>تاریخچه فقط برای صاحب حساب</small></p></div>
+      </div>
+      <div class="insight-bottom"><span class="shield">✓</span><p><b>محافظت سمت سرور</b><small>دسترسی تاریخچه با احراز هویت و بررسی مالکیت گفتگو</small></p></div>
+    </aside>
+  </main>
+  <script type="module" src="./owj-ai-page.js?v=1"></script>
+</body>
+</html>
