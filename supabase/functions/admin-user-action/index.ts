@@ -33,7 +33,7 @@ const moderatorActions = new Set([
 
 const administratorActions = new Set([
   "grant_premium", "revoke_premium", "grant_blue_tick", "revoke_blue_tick",
-  "grant_active_user", "revoke_active_user", "grant_badge", "revoke_badge",
+  "grant_active_user", "revoke_active_user", "grant_badge", "revoke_badge", "broadcast",
 ]);
 
 function validUuid(value: unknown): value is string {
@@ -137,7 +137,7 @@ Deno.serve(async (req: Request) => {
 
     if ((targetUserId !== null && !validUuid(targetUserId)) ||
         (targetId !== null && !validUuid(targetId)) ||
-        (targetUserId === null && !["hide_content", "remove_content", "resolve_report", "resolve_appeal", "verify_weather_post", "unverify_weather_post", "verify_weather_observation", "unverify_weather_observation", "reject_weather_observation", "approve_post", "reject_post", "delete_weather_alert"].includes(action)) ||
+        (targetUserId === null && !["hide_content", "remove_content", "resolve_report", "resolve_appeal", "verify_weather_post", "unverify_weather_post", "verify_weather_observation", "unverify_weather_observation", "reject_weather_observation", "approve_post", "reject_post", "delete_weather_alert", "broadcast"].includes(action)) ||
         reason.length < 5 || reason.length > 1000) {
       return json(400, { error: "اطلاعات اقدام مدیریتی معتبر نیست." });
     }
@@ -192,6 +192,13 @@ Deno.serve(async (req: Request) => {
     if (["approve_post", "reject_post"].includes(action) &&
         (targetType !== "post" || !validUuid(targetId))) {
       return json(400, { error: "برای بررسی باید یک پست معتبر انتخاب شود." });
+    }
+    if (action === "broadcast" && (
+        targetType !== "system" || targetId !== null ||
+        typeof body.title !== "string" || !body.title.trim() || body.title.trim().length > 120 ||
+        typeof body.message !== "string" || !body.message.trim() || body.message.trim().length > 500
+    )) {
+      return json(400, { error: "عنوان یا متن پیام همگانی معتبر نیست." });
     }
     if (action === "delete_weather_alert" &&
         (targetType !== "weather_alert" || !validUuid(targetId))) {
@@ -493,7 +500,41 @@ Deno.serve(async (req: Request) => {
       if (badgeVerified !== (action === "grant_badge")) throw new Error("badge_persistence_verification_failed");
       actionMetadata = { badge_id: badgeId, verified: badgeVerified };
     } else if (action === "warn") {
-      actionMetadata = { warning: true };
+      const { error: warningError } = await admin.from("notifications").insert({
+        recipient_id: targetUserId,
+        actor_id: callerData.user.id,
+        event_type: "restriction",
+        entity_type: "user",
+        entity_id: targetUserId,
+        title: "اخطار از طرف مدیریت اوج",
+        body: reason.slice(0, 500),
+      });
+      if (warningError) throw warningError;
+      actionMetadata = { warning: true, notification_sent: true };
+    } else if (action === "broadcast") {
+      if (!isAdmin) return json(403, { error: "ارسال پیام همگانی فقط برای مدیر و مالک مجاز است." });
+      let page = 1;
+      let sent = 0;
+      while (true) {
+        const { data: usersPage, error: usersError } = await admin.auth.admin.listUsers({ page, perPage: 500 });
+        if (usersError) throw usersError;
+        const users = usersPage.users ?? [];
+        if (!users.length) break;
+        const rows = users.map((user: any) => ({
+          recipient_id: user.id,
+          actor_id: callerData.user.id,
+          event_type: "system",
+          entity_type: "system",
+          title: String(body.title).trim(),
+          body: String(body.message).trim(),
+        }));
+        const { error: insertError } = await admin.from("notifications").insert(rows);
+        if (insertError) throw insertError;
+        sent += rows.length;
+        if (users.length < 500) break;
+        page += 1;
+      }
+      actionMetadata = { broadcast: true, recipients: sent };
     }
 
     stage = "audit_insert";
