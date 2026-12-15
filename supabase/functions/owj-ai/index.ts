@@ -98,18 +98,18 @@ Deno.serve(async req => {
       if (!userQuota.data?.allowed) return json(429, { error: "سهمیهٔ روزانهٔ حساب شما تمام شده است." }, origin);
       remainingRequests = Number(userQuota.data.remaining_requests ?? 0);
     }
-    const globalHash = await hmac("owj-provider-daily", salt);
-    const globalDailyQuota = await admin.rpc("consume_owj_ai_quota", {
-      p_quota_key: globalHash, p_max_requests: 100, p_max_tokens: 190000, p_reserved_tokens: 4500
-    });
-    if (globalDailyQuota.error) throw globalDailyQuota.error;
-    if (!globalDailyQuota.data?.allowed) return json(429, { error: "سهمیهٔ روزانهٔ کل دستیار اوج تکمیل شده است." }, origin);
     const globalMinuteHash = await hmac("owj-provider-minute", salt);
     const globalMinuteQuota = await admin.rpc("consume_owj_ai_minute_quota", {
       p_quota_key: globalMinuteHash, p_max_requests: 1, p_max_tokens: 4500, p_reserved_tokens: 4500
     });
     if (globalMinuteQuota.error) throw globalMinuteQuota.error;
     if (!globalMinuteQuota.data?.allowed) return json(429, { error: "برای حفظ سهمیهٔ رایگان، دستیار اوج در هر دقیقه فقط یک درخواست می‌پذیرد؛ کمی بعد دوباره تلاش کن." }, origin);
+    const globalHash = await hmac("owj-provider-daily", salt);
+    const globalDailyQuota = await admin.rpc("consume_owj_ai_quota", {
+      p_quota_key: globalHash, p_max_requests: 100, p_max_tokens: 190000, p_reserved_tokens: 4500
+    });
+    if (globalDailyQuota.error) throw globalDailyQuota.error;
+    if (!globalDailyQuota.data?.allowed) return json(429, { error: "سهمیهٔ روزانهٔ کل دستیار اوج تکمیل شده است." }, origin);
     const [recentPostsResult, roomsResult, weatherResult] = await Promise.all([
       admin.from("posts").select("title,body,kind,city,published_at").eq("status", "approved").eq("visibility", "public").is("deleted_at", null).order("published_at", { ascending: false }).limit(5),
       admin.from("chat_rooms").select("id,title,city").eq("is_active", true).limit(30),
