@@ -22,6 +22,7 @@ set search_path = ''
 as $$
 declare v_row private.owj_ai_daily_usage%rowtype;
 begin
+  if p_reserved_tokens > p_max_tokens then return jsonb_build_object('allowed', false); end if;
   if length(coalesce(p_quota_key,'')) <> 64 or p_max_requests < 1 or p_max_requests > 100 or p_max_tokens < 1 or p_max_tokens > 50000 or p_reserved_tokens < 1 or p_reserved_tokens > 5000 then
     raise exception 'invalid quota parameters';
   end if;
