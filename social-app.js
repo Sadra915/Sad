@@ -185,6 +185,10 @@ function switchView(view) {
   activeView = view;
   $$(".view").forEach(section => section.classList.toggle("active", section.id === "view-" + view));
   $$("[data-view]").forEach(button => button.classList.toggle("active", button.dataset.view === view));
+  if (view === "feed" && feedNeedsRefresh) {
+    feedNeedsRefresh = false;
+    void loadFeed(false);
+  }
   if (view === "weather") loadWeatherHub();
   if (view === "rooms") loadRooms();
   if (view === "saved") loadSaved();
@@ -772,6 +776,63 @@ function openComposer(prefill = "") {
   });
   form.addEventListener("submit", submitPost);
 }
+async function prependPublishedPost(post, includePoll = false) {
+  if (!post?.id || !post.author_id) return;
+  const matchesCity = selectedCommunityCity === "all" ||
+    post.city === selectedCommunityCity;
+  const matchesKind = currentKind === "all" || post.kind === currentKind;
+  if (!matchesCity || !matchesKind) {
+    feedNeedsRefresh = true;
+    return;
+  }
+  const container = $("#feedList");
+  if (!container) {
+    feedNeedsRefresh = true;
+    return;
+  }
+  if (container.querySelector(`[data-post-id="${CSS.escape(post.id)}"]`)) return;
+  const profiles = await loadProfiles([post.author_id]);
+  let poll = null;
+  if (includePoll) {
+    const { data: pollRow, error: pollError } = await supabase.from("post_polls")
+      .select("id,question,allow_multiple,ends_at").eq("post_id", post.id).maybeSingle();
+    if (!pollError && pollRow) {
+      const { data: options, error: optionsError } = await supabase.from("post_poll_options")
+        .select("id,poll_id,option_text,position").eq("poll_id", pollRow.id).order("position");
+      if (!optionsError) {
+        poll = {
+          ...pollRow,
+          options: (options ?? []).map(option => ({ ...option, count: 0, selected: false })),
+          myVotes: [],
+        };
+      }
+    }
+  }
+  const cardHtml = await renderPost(
+    post,
+    profiles.get(post.author_id),
+    0,
+    false,
+    [],
+    new Map(),
+    false,
+    currentUser?.id === post.author_id,
+    poll,
+  );
+  const hadCards = !!container.querySelector(".post-card");
+  const oldScrollY = window.scrollY;
+  container.querySelectorAll(".inline-empty").forEach(node => node.remove());
+  container.insertAdjacentHTML("afterbegin", cardHtml);
+  wirePostActions(container);
+  feedOffset = hadCards ? feedOffset + 1 : 1;
+  $("#postCount").textContent = String(feedOffset);
+  const inserted = container.querySelector(`[data-post-id="${CSS.escape(post.id)}"]`);
+  if (activeView === "feed" && oldScrollY > 0 && inserted) {
+    const height = inserted.getBoundingClientRect().height + 13;
+    window.scrollTo({ top: oldScrollY + height, behavior: "auto" });
+  }
+  feedNeedsRefresh = false;
+}
 async function submitPost(event) {
   event.preventDefault();
   if (!requireAuth() || !requireBackend()) return;
@@ -800,7 +861,9 @@ async function submitPost(event) {
       media_size_bytes: media?.size ?? null,
       status: "approved",
     };
-    const { data: createdPost, error } = await supabase.from("posts").insert(row).select("id").single();
+    const { data: createdPost, error } = await supabase.from("posts").insert(row)
+      .select("id,author_id,title,body,kind,city,location_label,media_path,media_type,media_size_bytes,status,visibility,comments_enabled,view_count,created_at,published_at,edited_at")
+      .single();
     if (error) {
       if (media?.path) await supabase.storage.from("owj-media").remove([media.path]);
       throw error;
@@ -824,8 +887,7 @@ async function submitPost(event) {
     }
     pendingFile = null;
     closeModal();
-    feedOffset = 0;
-    await loadFeed();
+    await prependPublishedPost(createdPost, data.enable_poll === "on" && !pollWarning);
     toast(pollWarning ? "پست منتشر شد؛ اما نظرسنجی ثبت نشد. متن پرسش و حداقل دو گزینه را بررسی کن." : "گزارشت منتشر شد.");
   } catch (error) {
     console.error(error);
@@ -1259,6 +1321,20 @@ async function toggleLike(postId, button) {
   const count = Number(String(stats?.textContent ?? "0").replace(/[^0-9]/g, "")) || 0;
   if (stats) stats.textContent = Math.max(0, count + (isLiked ? -1 : 1)).toLocaleString("fa-IR") + " پسند";
 }
+async function prependCommentToCard(card, comment) {
+  const preview = $(".comment-preview", card);
+  if (!preview) return;
+  const profiles = await loadProfiles([comment.author_id]);
+  const markup = renderCommentLine(comment, profiles.get(comment.author_id));
+  const form = $(".comment-form", preview);
+  if (form) form.insertAdjacentHTML("beforebegin", markup);
+  else preview.insertAdjacentHTML("afterbegin", markup);
+  const rows = $$(".comment-line", preview);
+  rows.slice(3).forEach(row => row.remove());
+  const count = card.querySelectorAll(".comment-line").length;
+  const stat = $(".post-stats span:nth-child(2)", card);
+  if (stat) stat.textContent = count.toLocaleString("fa-IR") + " دیدگاه قابل نمایش";
+}
 async function submitComment(event) {
   event.preventDefault();
   if (!requireAuth() || !requireBackend()) return;
@@ -1267,17 +1343,17 @@ async function submitComment(event) {
   if (!body) return;
   const button = $("button", form);
   button.disabled = true;
-  const { error } = await supabase.from("comments").insert({
+  const { data: createdComment, error } = await supabase.from("comments").insert({
     post_id: form.dataset.postId,
     author_id: currentUser.id,
     body,
     status: "approved",
-  });
+  }).select("id,post_id,author_id,body,created_at,edited_at").single();
   button.disabled = false;
   if (error) return toast(error.message, true);
   form.reset();
-  if (form.closest(".explore-detail-shell")) await openExplorePostDetail(form.dataset.postId);
-  else await loadFeed(false);
+  const card = form.closest(".post-card");
+  if (card && createdComment) await prependCommentToCard(card, createdComment);
   toast("دیدگاهت منتشر شد.");
 }
 async function savePost(postId) {
@@ -2457,12 +2533,27 @@ function setupInfiniteScroll() {
     observer.observe(target);
   }
 }
+function wirePublicProfileNavigation() {
+  if (document.documentElement.dataset.owjProfileNavigationBound) return;
+  document.documentElement.dataset.owjProfileNavigationBound = "1";
+  document.addEventListener("click", event => {
+    const origin = event.target instanceof Element ? event.target : event.target?.parentElement;
+    const trigger = origin?.closest("[data-explore-profile]");
+    if (!trigger) return;
+    const userId = trigger.dataset.exploreProfile;
+    if (!userId) return;
+    event.preventDefault();
+    event.stopPropagation();
+    void openExplorePublicProfile(userId);
+  });
+}
 function wireReportHelp() {
   $("#openReportHelp").addEventListener("click", () => openModal("گزارش و امنیت", '<p class="modal-hint">برای هر پست، دیدگاه، استوری، پیام یا پروفایل می‌توانی گزارش ثبت کنی. گزارش‌دهنده به دیگر کاربران نمایش داده نمی‌شود. گزارش‌های تکراری فعال برای یک کاربر و یک محتوا در دیتابیس محدود می‌شوند.</p>'));
 }
 
 async function init() {
   wireModal();
+  wirePublicProfileNavigation();
   wireNavigation();
   wireChatForm();
   setupInfiniteScroll();
