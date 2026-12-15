@@ -120,25 +120,25 @@ async function privilegesForm(user){
   const badgeOptions=(badges||[]).map(b=>'<option value="'+esc(b.id)+'" '+(!b.active?'disabled':'')+'>'+esc((b.icon||"✦")+" "+b.title)+(!b.active?' · غیرفعال':'')+'</option>').join("");
   modal("مدیریت امکانات · "+(user.display_name||"کاربر"),'<form id="accountPrivilegesForm" style="display:grid;gap:10px;font:12px Vazirmatn">'+
     '<label>عملیات<select name="action" required style="display:block;width:100%;padding:11px;border:1px solid #dce7ec;border-radius:10px">'+
-    '<option value="grant_premium">اعطای پرمیوم</option><option value="revoke_premium">برداشتن پرمیوم</option><option value="grant_blue_tick">اعطای تیک آبی</option><option value="revoke_blue_tick">برداشتن تیک آبی</option><option value="grant_active_user">اعطای نشان کاربر فعال</option><option value="revoke_active_user">برداشتن نشان کاربر فعال</option><option value="grant_badge">اعطای نشان اختصاصی</option><option value="revoke_badge">برداشتن نشان اختصاصی</option><option value="grant_ai_tokens">هدیهٔ توکن هوش مصنوعی</option></select></label>'+
-    '<label>مدت پرمیوم (ساعت؛ خالی = دائمی)<input name="duration_hours" type="number" min="1" max="8760" placeholder="مثلاً ۷۲۰ برای ۳۰ روز" style="display:block;width:100%;padding:11px;border:1px solid #dce7ec;border-radius:10px"></label>'+
+    '<option value="grant_premium">اعطای پرمیوم</option><option value="revoke_premium">برداشتن پرمیوم</option><option value="grant_blue_tick">اعطای تیک آبی</option><option value="revoke_blue_tick">برداشتن تیک آبی</option><option value="grant_active_user">اعطای نشان کاربر فعال</option><option value="revoke_active_user">برداشتن نشان کاربر فعال</option><option value="grant_badge">اعطای نشان اختصاصی</option><option value="revoke_badge">برداشتن نشان اختصاصی</option><option value="grant_ai_tokens">هدیهٔ توکن هوش مصنوعی</option><option value="warn">ارسال اخطار</option><option value="restrict_post">محدودیت انتشار</option><option value="restrict_comment">محدودیت دیدگاه</option><option value="restrict_chat">محدودیت گفتگو</option><option value="restrict_social">محدودیت تعامل اجتماعی</option><option value="suspend">تعلیق موقت حساب</option></select></label>'+
+    '<label>مدت اقدام (ساعت؛ برای پرمیوم خالی = دائمی، برای محدودیت/تعلیق الزامی)<input name="duration_hours" type="number" min="1" max="8760" placeholder="مثلاً ۷۲۰ برای ۳۰ روز" style="display:block;width:100%;padding:11px;border:1px solid #dce7ec;border-radius:10px"></label>'+
     '<label>مقدار توکن هدیه<input name="tokens" type="number" min="1" max="100000" placeholder="۱ تا ۱۰۰٬۰۰۰" style="display:block;width:100%;padding:11px;border:1px solid #dce7ec;border-radius:10px"></label>'+
     '<label>نشان اختصاصی<select name="badge_id" style="display:block;width:100%;padding:11px;border:1px solid #dce7ec;border-radius:10px">'+badgeOptions+'</select></label>'+
     '<label>دلیل اقدام (اجباری)<textarea name="reason" minlength="5" maxlength="1000" required rows="3" style="display:block;width:100%;padding:11px;border:1px solid #dce7ec;border-radius:10px"></textarea></label>'+
     '<small class="footnote">عملیات در سرور مجوزسنجی و در تاریخچهٔ مدیریتی ثبت می‌شود. لغو پرمیوم ممکن است ظاهرهای ویژه را به حالت پیش‌فرض برگرداند.</small><button type="submit" class="modal-submit">ثبت و تأیید عملیات</button></form>');
   const form=$("#accountPrivilegesForm");if(!form)return;const actionSelect=form.elements.action;
-  const sync=()=>{form.elements.duration_hours.disabled=actionSelect.value!=="grant_premium";form.elements.tokens.disabled=actionSelect.value!=="grant_ai_tokens";form.elements.badge_id.disabled=!actionSelect.value.includes("_badge");};
+  const sync=()=>{form.elements.duration_hours.disabled=!["grant_premium","restrict_post","restrict_comment","restrict_chat","restrict_social","suspend"].includes(actionSelect.value);form.elements.tokens.disabled=actionSelect.value!=="grant_ai_tokens";form.elements.badge_id.disabled=!actionSelect.value.includes("_badge");};
   actionSelect.addEventListener("change",sync);sync();
   form.addEventListener("submit",async event=>{
     event.preventDefault();const values=Object.fromEntries(new FormData(form));const action=String(values.action),reason=String(values.reason||"").trim();
     if(reason.length<5){toast("دلیل اقدام باید حداقل ۵ نویسه باشد.",true);return;}
     const tokens=Number(values.tokens||0);if(action==="grant_ai_tokens"&&(!Number.isInteger(tokens)||tokens<1||tokens>100000)){toast("مقدار توکن باید بین ۱ تا ۱۰۰٬۰۰۰ باشد.",true);return;}
-    const duration=Number(values.duration_hours||0);if(action==="grant_premium"&&values.duration_hours&&(!Number.isInteger(duration)||duration<1||duration>8760)){toast("مدت پرمیوم باید بین ۱ تا ۸۷۶۰ ساعت باشد.",true);return;}
+    const duration=Number(values.duration_hours||0);if(["grant_premium","restrict_post","restrict_comment","restrict_chat","restrict_social","suspend"].includes(action)&&values.duration_hours&&(!Number.isInteger(duration)||duration<1||duration>8760)){toast("مدت اقدام باید بین ۱ تا ۸۷۶۰ ساعت باشد.",true);return;}if(["restrict_post","restrict_comment","restrict_chat","restrict_social","suspend"].includes(action)&&duration<1){toast("برای محدودیت و تعلیق باید مدت را مشخص کنی.",true);return;}
     if(action.includes("_badge")&&!values.badge_id){toast("برای مدیریت نشان، یک نشان انتخاب کن.",true);return;}
     const submit=form.querySelector('button[type="submit"]');submit.disabled=true;submit.textContent="در حال ثبت و بررسی…";
     try{
       const payload={target_user_id:user.id,target_type:"user",action,reason};
-      if(action==="grant_premium"&&duration>0)payload.duration_hours=duration;
+      if(["grant_premium","restrict_post","restrict_comment","restrict_chat","restrict_social","suspend"].includes(action)&&duration>0)payload.duration_hours=duration;
       if(action==="grant_ai_tokens")payload.tokens=tokens;
       if(action.includes("_badge"))payload.badge_id=String(values.badge_id);
       const result=await callAction(payload);
