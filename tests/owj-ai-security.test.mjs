@@ -101,7 +101,8 @@ test("ad clicks have a database-enforced daily cap independent of client idempot
   assert.match(hardening, /daily_click_cap integer not null default 100/);
   assert.match(hardening, /ad_daily_click_counters/);
   assert.match(hardening, /daily_click_cap_reached/);
-  assert.match(adFunction, /daily_(?:impression|click)_cap_reached/);
+  assert.match(adFunction, /daily_\(\?:impression\|click\)_cap_reached/);
+  assert.match(hardening, /daily_impression_cap_reached/);
   assert.match(adFunction, /allowedOrigins/);
 });
 
