@@ -373,7 +373,7 @@ Deno.serve(async req => {
       ]);
       return { data: [...(titleMatches.data ?? []), ...(bodyMatches.data ?? [])], error: titleMatches.error ?? bodyMatches.error };
     }));
-    const chatSearches = roomIds.length ? await Promise.all(searchTerms.map(term =>
+    const chatSearches = roomIds.length && userId ? await Promise.all(searchTerms.map(term =>
       admin.from("chat_messages").select("body,created_at,room_id")
         .in("room_id", roomIds).eq("status", "approved").is("deleted_at", null)
         .ilike("body", "%" + term + "%")
