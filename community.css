@@ -171,19 +171,18 @@ body.dark .explore-detail-navigation button{background:#2a404b;color:#b8d2dc;bor
 .chat-profile-avatar .avatar{pointer-events:none}
 body.dark .comment-author-profile{color:#d1e2eb}
 body.dark .chat-bubble-author.profile-name-trigger{color:#b4cad6}
-
-
-/* Android WebView only: keep app navigation and transient notices clear of system buttons. */
+ 
+/* Android WebView only: clear the full Android system navigation area. */
 @media (max-width: 720px) {
   html.android-webview .mobile-nav {
-    bottom: max(48px, env(safe-area-inset-bottom, 0px));
+    bottom: max(64px, env(safe-area-inset-bottom, 0px));
   }
 
   html.android-webview body {
-    padding-bottom: 48px;
+    padding-bottom: 136px;
   }
 
   html.android-webview .toast {
-    bottom: 124px;
+    bottom: 144px;
   }
 }

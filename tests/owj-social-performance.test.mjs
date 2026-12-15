@@ -7,6 +7,7 @@ const social = await read("../social-app.js");
 const community = await read("../community.html");
 const home = await read("../home.html");
 const homeStyles = await read("../home.css");
+const webviewMode = await read("../webview-mode.js");
 const worker = await read("../service-worker.js");
 const styles = await read("../community.css");
 
@@ -80,7 +81,7 @@ test("chat sends do not duplicate the history fetch already triggered by realtim
 
 test("community assets invalidate old browser caches after the incremental UI update", () => {
   assert.ok(community.includes("social-app.js?v=20261215c"));
-  assert.ok(worker.includes('owj-v46-android-webview-safe-area'));
+  assert.ok(worker.includes('owj-v47-android-webview-safe-area'));
   assert.doesNotMatch(social, /location\.reload\s*\(/);
   assert.ok(styles.includes(".profile-avatar-trigger"));
   assert.ok(styles.includes(".comment-author-profile"));
@@ -89,17 +90,28 @@ test("community assets invalidate old browser caches after the incremental UI up
 
 test("Android WebView receives an app-only bottom inset while regular browsers keep the original layout", () => {
   for (const page of [home, community]) {
-    assert.ok(page.includes('document.documentElement.classList.add("android-webview")'));
-    assert.ok(page.includes('/Android/i.test(ua)'));
-    assert.ok(page.includes('/\\bwv\\b/i.test(ua)'));
-    assert.ok(page.includes('/Version\\/4\\.0\\b/i.test(ua)'));
-    assert.ok(page.includes('href="./' + (page === home ? "home.css" : "community.css") + '?v=20261215-webview1"'));
+    assert.ok(page.includes("webview-mode.js?v=20261215b"));
+    assert.ok(page.includes("webview-mode.js?v=20261215b"));
+    assert.ok(page.includes('href="./' + (page === home ? "home.css" : "community.css") + '?v=20261215-webview2"'));
   }
 
+  assert.ok(webviewMode.includes('root.classList.add("android-webview")'));
   assert.ok(homeStyles.includes("html.android-webview .mobile-nav"));
-  assert.ok(homeStyles.includes("bottom: max(48px, env(safe-area-inset-bottom, 0px))"));
+  assert.ok(homeStyles.includes("bottom: max(64px, env(safe-area-inset-bottom, 0px))"));
   assert.ok(styles.includes("html.android-webview .mobile-nav"));
   assert.ok(styles.includes("html.android-webview .toast"));
+  assert.ok(styles.includes("bottom: 144px"));
   assert.ok(homeStyles.includes("html.android-webview body"));
   assert.ok(styles.includes("html.android-webview body"));
+});
+
+
+test("Android WebView mode supports app-builder UA overrides, persistence and diagnostics", () => {
+  assert.ok(webviewMode.includes('params.get("owjapp") === "1"'));
+  assert.ok(webviewMode.includes('localStorage.getItem("owj.android.webview")'));
+  assert.ok(webviewMode.includes('localStorage.setItem("owj.android.webview", "1")'));
+  assert.ok(webviewMode.includes('"AndroidBridge" in window'));
+  assert.ok(webviewMode.includes('params.get("owjdebug") === "1"'));
+  assert.ok(webviewMode.includes("Mobile nav bottom: "));
+  assert.ok(homeStyles.includes("padding-bottom: 136px"));
 });

@@ -45,7 +45,7 @@ test("admin only offers supported placement and renews expired campaigns", () =>
 test("admin and feed assets use the new cache versions", () => {
   assert.ok(html.includes("admin-app.js?v=20261215a"));
   assert.ok(html.includes("admin-user-center.js?v=20261215b"));
-  assert.ok(sw.includes("owj-v46-android-webview-safe-area"));
+  assert.ok(sw.includes("owj-v47-android-webview-safe-area"));
 });
 
 test("admin moderation actions use in-panel forms instead of browser prompt dialogs", () => {
