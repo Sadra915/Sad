@@ -121,12 +121,17 @@ Deno.serve(async req => {
     if (recentPostsResult.error || roomsResult.error || weatherResult.error) throw new Error("Public context unavailable");
     const roomIds = (roomsResult.data ?? []).map(r => r.id);
     const searchTerms = [...new Set(message.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((term: string) => term.length >= 3))].slice(0, 4);
-    const postSearches = await Promise.all(searchTerms.map(term =>
-      admin.from("posts").select("title,body,kind,city,published_at")
-        .eq("status", "approved").eq("visibility", "public").is("deleted_at", null)
-        .or("title.ilike.%" + term + "%,body.ilike.%" + term + "%")
-        .order("published_at", { ascending: false }).limit(3)
-    ));
+    const postSearches = await Promise.all(searchTerms.map(async term => {
+      const [titleMatches, bodyMatches] = await Promise.all([
+        admin.from("posts").select("title,body,kind,city,published_at")
+          .eq("status", "approved").eq("visibility", "public").is("deleted_at", null)
+          .ilike("title", "%" + term + "%").order("published_at", { ascending: false }).limit(2),
+        admin.from("posts").select("title,body,kind,city,published_at")
+          .eq("status", "approved").eq("visibility", "public").is("deleted_at", null)
+          .ilike("body", "%" + term + "%").order("published_at", { ascending: false }).limit(2),
+      ]);
+      return { data: [...(titleMatches.data ?? []), ...(bodyMatches.data ?? [])], error: titleMatches.error ?? bodyMatches.error };
+    }));
     const chatSearches = roomIds.length ? await Promise.all(searchTerms.map(term =>
       admin.from("chat_messages").select("body,created_at,room_id")
         .in("room_id", roomIds).eq("status", "approved").is("deleted_at", null)
