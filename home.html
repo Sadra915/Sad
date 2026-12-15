@@ -7,7 +7,7 @@
     (() => {
       const ua = navigator.userAgent || "";
       const isAndroidWebView = /Android/i.test(ua)
-        && (/\\bwv\\b/i.test(ua) || /Version\\/4\\.0\\b/i.test(ua));
+        && (/\bwv\b/i.test(ua) || /Version\/4\.0\b/i.test(ua));
       if (isAndroidWebView) document.documentElement.classList.add("android-webview");
     })();
   </script>
