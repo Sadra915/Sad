@@ -34,6 +34,10 @@ jobs:
         run: node --test tests/owj-name-config.test.mjs
       - name: Test deep security and offline cache fixes
         run: node --test tests/deep-security-offline.test.mjs
+      - name: Test Owj AI endpoint security and quota behavior
+        run: node --test tests/owj-ai-security.test.mjs
+      - name: Test persistent AI history and admin score audit
+        run: node --test tests/owj-ai-history-admin.test.mjs
       - name: Check DOM collection selectors
         run: |
           node -e 'const fs = require("node:fs"); const source = fs.readFileSync("social-app.js", "utf8"); if (/(?<!\$)\$\([^()\n]*\)\.(?:forEach|find|map|filter|reduce)\(/.test(source)) throw new Error("Use querySelectorAll before iterating DOM collections");'
