@@ -91,3 +91,37 @@ test("Owj AI enriches weather answers with current and short-term forecasts", ()
   assert.match(edge, /live_weather_forecast/);
   assert.match(edge, /condition_fa/);
 });
+
+test("ad clicks have a database-enforced daily cap independent of client idempotency keys", async () => {
+  const hardening = await read("../supabase/migrations/20261215210000_owj_ad_security_and_integrity_hardening.sql");
+  const adFunction = await read("../supabase/functions/record-ad-event/index.ts");
+  assert.match(hardening, /daily_click_cap integer not null default 100/);
+  assert.match(hardening, /ad_daily_click_counters/);
+  assert.match(hardening, /daily_click_cap_reached/);
+  assert.match(adFunction, /daily_\(?:impression\|click\)_cap_reached/);
+  assert.match(adFunction, /allowedOrigins/);
+});
+
+test("DM edit timestamps are server generated and advertiser moderation fields are immutable", async () => {
+  const hardening = await read("../supabase/migrations/20261215210000_owj_ad_security_and_integrity_hardening.sql");
+  assert.match(hardening, /new\.edited_at := now\(\)/);
+  assert.match(hardening, /new\.edited_at := old\.edited_at/);
+  assert.match(hardening, /advertiser_cannot_change_review_metadata/);
+  assert.match(hardening, /destination_url_must_use_https/);
+});
+
+test("site analytics uses an HMAC IP fingerprint and keeps the raw IP out of storage", async () => {
+  const siteFunction = await read("../supabase/functions/record-site-event/index.ts");
+  const hardening = await read("../supabase/migrations/20261215210000_owj_ad_security_and_integrity_hardening.sql");
+  assert.match(siteFunction, /source_fingerprint/);
+  assert.match(siteFunction, /HMAC/);
+  assert.match(siteFunction, /ipCount/);
+  assert.match(hardening, /site_events_source_fingerprint_created_idx/);
+});
+
+test("user-editable metadata cannot retain privilege-looking role fields", async () => {
+  const hardening = await read("../supabase/migrations/20261215210000_owj_ad_security_and_integrity_hardening.sql");
+  assert.match(hardening, /strip_user_supplied_privilege_metadata/);
+  assert.match(hardening, /raw_user_meta_data/);
+  assert.match(hardening, /is_admin/);
+});
