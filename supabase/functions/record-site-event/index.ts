@@ -16,6 +16,11 @@ function json(status: number, body: Record<string, unknown>, origin: string | nu
     headers: { ...cors(origin), "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 }
+async function hmac(value: string, secret: string) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value));
+  return [...new Uint8Array(signature)].map(value => value.toString(16).padStart(2, "0")).join("");
+}
 function clean(value: unknown, max: number, pattern: RegExp): string | null {
   if (typeof value !== "string") return null;
   const text = value.trim().slice(0, max);
@@ -51,6 +56,12 @@ Deno.serve(async (req: Request) => {
     if (!url || !secretKey) return json(500, { error: "Analytics service is not configured" }, origin);
     const admin = createClient(url, secretKey, { auth: { autoRefreshToken: false, persistSession: false } });
     const fiveMinutesAgo = new Date(Date.now() - 5 * 60_000).toISOString();
+    const ip = req.headers.get("cf-connecting-ip") ?? req.headers.get("x-real-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+    const fingerprint = await hmac(ip + "|" + (req.headers.get("user-agent") ?? ""), secretKey);
+    const { count: ipCount, error: ipRateError } = await admin.from("site_events")
+      .select("id", { count: "exact", head: true }).eq("source_fingerprint", fingerprint).gte("created_at", fiveMinutesAgo);
+    if (ipRateError) throw ipRateError;
+    if ((ipCount ?? 0) >= 300) return json(429, { error: "Network event rate limit exceeded" }, origin);
     const { count, error: rateError } = await admin.from("site_events")
       .select("id", { count: "exact", head: true })
       .eq("session_id", sessionId).gte("created_at", fiveMinutesAgo);
@@ -65,6 +76,7 @@ Deno.serve(async (req: Request) => {
       utm_medium: utmMedium,
       utm_campaign: utmCampaign,
       event_label: eventLabel,
+      source_fingerprint: fingerprint,
     });
     if (error) throw error;
     return json(201, { recorded: true }, origin);
