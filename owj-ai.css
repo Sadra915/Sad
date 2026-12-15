@@ -124,3 +124,35 @@ body.dark .insight-divider{background:var(--line)}body.dark .feature-icon{backgr
  .composer{border-radius:14px}
 }
 @media(prefers-reduced-motion:reduce){.welcome-panel,.message,.hero-emblem{animation:none!important}}
+
+/* Minimal OWJ AI v2 — compact, readable, responsive. */
+.ai-layout{grid-template-columns:210px minmax(0,1fr);max-width:1320px;gap:18px}
+.insight-rail{display:none!important}
+.history-rail{background:rgba(12,31,47,.72);box-shadow:0 10px 30px rgba(0,0,0,.12);border-radius:17px}
+.welcome-panel{padding:14px 8px 8px}
+.hero-title-wrap{height:82px}
+.hero-emblem{width:62px;height:62px;border-radius:19px}
+.hero-emblem svg{width:43px}
+.hero-orbit{width:84px;height:84px;opacity:.35}
+.orbit-b{width:100px;height:62px}
+.welcome-panel h1{font-size:clamp(25px,3vw,35px)}
+.suggestion-grid{max-width:570px;gap:8px}
+.suggestion{padding:9px 10px;box-shadow:none}
+.message-content{box-shadow:none}
+@media(max-width:760px){
+ .ai-layout{display:flex;flex-direction:column;padding:8px 10px 14px}
+ .history-rail{min-height:0;max-height:104px;overflow:hidden}
+ .memory-card,.history-label,.conversation-list,.rail-footer{display:none}
+ .rail-head h2{font-size:13px}
+ .chat-stage{min-height:calc(100vh - 210px)}
+ .welcome-panel{padding:12px 2px 6px}
+ .hero-title-wrap{height:70px}
+ .hero-emblem{width:54px;height:54px}
+ .hero-orbit{width:72px;height:72px}
+ .orbit-b{width:86px;height:54px}
+ .welcome-panel h1{font-size:27px}
+ .suggestion-grid{gap:7px}
+ .suggestion{padding:7px}
+ .suggestion-icon{width:28px;height:28px}
+}
+@media(prefers-reduced-motion:reduce){.welcome-panel,.message,.hero-emblem,.hero-orbit{animation:none!important}}
