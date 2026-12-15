@@ -1,4 +1,4 @@
-const CACHE_VERSION = "owj-v45-community-incremental-feed";
+const CACHE_VERSION = "owj-v46-android-webview-safe-area";
 const SHELL_CACHE = CACHE_VERSION + "-shell";
 const DATA_CACHE = CACHE_VERSION + "-weather";
 const SHELL_FILES = [
