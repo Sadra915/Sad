@@ -25,6 +25,14 @@ let exploreGalleryLoading = false;
 let exploreGalleryReloadPending = false;
 let exploreGalleryRequestVersion = 0;
 let explorePeopleRequestVersion = 0;
+let publicProfileRequestVersion = 0;
+let feedNeedsRefresh = false;
+const profileCache = new Map();
+const profilePending = new Map();
+let profileCacheEpoch = 0;
+const PROFILE_CACHE_TTL_MS = 60_000;
+const signedUrlPending = new Map();
+let mediaCacheEpoch = 0;
 const EXPLORE_PAGE_SIZE = 24;
 
 const loadingFeedViews = new Set();
@@ -150,6 +158,7 @@ function requireAuth() {
 }
 
 function openModal(title, html) {
+  publicProfileRequestVersion += 1;
   $(".modal-card")?.classList.remove("explore-detail-dialog", "explore-profile-dialog");
   $("#modalTitle").textContent = title;
   $("#modalContent").innerHTML = html;
@@ -157,6 +166,7 @@ function openModal(title, html) {
   document.body.classList.add("modal-open");
 }
 function closeModal() {
+  publicProfileRequestVersion += 1;
   $("#modalBackdrop").hidden = true;
   document.body.classList.remove("modal-open");
 }
@@ -175,6 +185,10 @@ function switchView(view) {
   activeView = view;
   $$(".view").forEach(section => section.classList.toggle("active", section.id === "view-" + view));
   $$("[data-view]").forEach(button => button.classList.toggle("active", button.dataset.view === view));
+  if (view === "feed" && feedNeedsRefresh) {
+    feedNeedsRefresh = false;
+    void loadFeed(false);
+  }
   if (view === "weather") loadWeatherHub();
   if (view === "rooms") loadRooms();
   if (view === "saved") loadSaved();
@@ -188,8 +202,9 @@ function switchView(view) {
 async function castPollVote(button) {
   if (!requireAuth() || !requireBackend()) return;
   button.disabled = true;
+  const pollId = button.dataset.pollId;
   const { error } = await supabase.from("post_poll_votes").insert({
-    poll_id: button.dataset.pollId,
+    poll_id: pollId,
     option_id: button.dataset.optionId,
     voter_id: currentUser.id,
   });
@@ -197,8 +212,36 @@ async function castPollVote(button) {
     button.disabled = false;
     return toast(error.code === "23505" ? "این گزینه را قبلاً انتخاب کرده‌ای." : error.message, true);
   }
+  const [votesResult, mineResult] = await Promise.all([
+    supabase.from("post_poll_votes").select("option_id").eq("poll_id", pollId),
+    supabase.from("post_poll_votes").select("option_id").eq("poll_id", pollId).eq("voter_id", currentUser.id),
+  ]);
+  if (votesResult.error || mineResult.error) {
+    toast("رأی ثبت شد؛ اما شمارش تازه دریافت نشد.", true);
+    return;
+  }
+  const counts = new Map();
+  for (const vote of votesResult.data ?? []) counts.set(vote.option_id, (counts.get(vote.option_id) ?? 0) + 1);
+  const mine = new Set((mineResult.data ?? []).map(vote => vote.option_id));
+  const total = (votesResult.data ?? []).length;
+  const poll = button.closest(".post-poll");
+  if (poll) {
+    const multi = poll.dataset.allowMultiple === "true";
+    const closed = poll.dataset.pollClosed === "true";
+    poll.querySelectorAll("[data-poll-vote]").forEach(option => {
+      const count = counts.get(option.dataset.optionId) ?? 0;
+      const percent = total ? Math.round(count / total * 100) : 0;
+      option.classList.toggle("selected", mine.has(option.dataset.optionId));
+      const bar = option.querySelector(".poll-bar");
+      const label = option.querySelector(".poll-count");
+      if (bar) bar.style.width = percent + "%";
+      if (label) label.textContent = percent.toLocaleString("fa-IR") + "٪ · " + count.toLocaleString("fa-IR");
+      option.disabled = closed || (!multi && mine.size > 0);
+    });
+    const totalLabel = poll.querySelector(".poll-total");
+    if (totalLabel) totalLabel.textContent = total.toLocaleString("fa-IR") + " رأی";
+  }
   toast("رأی تو ثبت شد.");
-  await loadFeed();
 }
 
 async function loadWeatherHub() {
@@ -523,7 +566,8 @@ async function logout() {
   session = null;
   currentUser = null;
   profile = null;
-  signedUrlCache.clear();
+  clearSignedUrlCache();
+  clearProfileCache();
   applyUploadAccepts();
   if (activeRoomChannel) await supabase.removeChannel(activeRoomChannel);
   if (activeDirectChannel) await supabase.removeChannel(activeDirectChannel);
@@ -581,24 +625,40 @@ async function loadMyProfile() {
     return null;
   }
   profile = data;
+  if (data) cacheProfile(data);
   applyUploadAccepts();
   return profile;
 }
 
+function clearSignedUrlCache() {
+  mediaCacheEpoch += 1;
+  signedUrlCache.clear();
+  signedUrlPending.clear();
+}
 function signedUrl(path, seconds = 3600) {
-  if (!path) return Promise.resolve("");
+  if (!path || !supabase) return Promise.resolve("");
   const cached = signedUrlCache.get(path);
   if (cached && cached.expiresAt > Date.now() + 60_000) return Promise.resolve(cached.url);
-  return supabase.storage.from("owj-media").createSignedUrl(path, seconds)
+  const pending = signedUrlPending.get(path);
+  if (pending) return pending;
+  const epoch = mediaCacheEpoch;
+  const request = supabase.storage.from("owj-media").createSignedUrl(path, seconds)
     .then(({ data, error }) => {
       if (error || !data?.signedUrl) return "";
-      signedUrlCache.set(path, { url: data.signedUrl, expiresAt: Date.now() + seconds * 1000 });
+      if (epoch === mediaCacheEpoch) {
+        signedUrlCache.set(path, { url: data.signedUrl, expiresAt: Date.now() + seconds * 1000 });
+      }
       return data.signedUrl;
     })
     .catch(error => {
       console.warn("Media URL could not be refreshed:", error);
       return "";
+    })
+    .finally(() => {
+      if (signedUrlPending.get(path) === request) signedUrlPending.delete(path);
     });
+  signedUrlPending.set(path, request);
+  return request;
 }
 async function compressImage(file) {
   if (!file || !file.type.startsWith("image/")) return file;
@@ -717,6 +777,63 @@ function openComposer(prefill = "") {
   });
   form.addEventListener("submit", submitPost);
 }
+async function prependPublishedPost(post, includePoll = false) {
+  if (!post?.id || !post.author_id) return;
+  const matchesCity = selectedCommunityCity === "all" ||
+    post.city === selectedCommunityCity;
+  const matchesKind = currentKind === "all" || post.kind === currentKind;
+  if (!matchesCity || !matchesKind) {
+    feedNeedsRefresh = true;
+    return;
+  }
+  const container = $("#feedList");
+  if (!container) {
+    feedNeedsRefresh = true;
+    return;
+  }
+  if (container.querySelector(`[data-post-id="${CSS.escape(post.id)}"]`)) return;
+  const profiles = await loadProfiles([post.author_id]);
+  let poll = null;
+  if (includePoll) {
+    const { data: pollRow, error: pollError } = await supabase.from("post_polls")
+      .select("id,question,allow_multiple,ends_at").eq("post_id", post.id).maybeSingle();
+    if (!pollError && pollRow) {
+      const { data: options, error: optionsError } = await supabase.from("post_poll_options")
+        .select("id,poll_id,option_text,position").eq("poll_id", pollRow.id).order("position");
+      if (!optionsError) {
+        poll = {
+          ...pollRow,
+          options: (options ?? []).map(option => ({ ...option, count: 0, selected: false })),
+          myVotes: [],
+        };
+      }
+    }
+  }
+  const cardHtml = await renderPost(
+    post,
+    profiles.get(post.author_id),
+    0,
+    false,
+    [],
+    new Map(),
+    false,
+    currentUser?.id === post.author_id,
+    poll,
+  );
+  const hadCards = !!container.querySelector(".post-card");
+  const oldScrollY = window.scrollY;
+  container.querySelectorAll(".inline-empty").forEach(node => node.remove());
+  container.insertAdjacentHTML("afterbegin", cardHtml);
+  wirePostActions(container);
+  feedOffset = hadCards ? feedOffset + 1 : 1;
+  $("#postCount").textContent = String(feedOffset);
+  const inserted = container.querySelector(`[data-post-id="${CSS.escape(post.id)}"]`);
+  if (activeView === "feed" && oldScrollY > 0 && inserted) {
+    const height = inserted.getBoundingClientRect().height + 13;
+    window.scrollTo({ top: oldScrollY + height, behavior: "auto" });
+  }
+  feedNeedsRefresh = false;
+}
 async function submitPost(event) {
   event.preventDefault();
   if (!requireAuth() || !requireBackend()) return;
@@ -745,7 +862,9 @@ async function submitPost(event) {
       media_size_bytes: media?.size ?? null,
       status: "approved",
     };
-    const { data: createdPost, error } = await supabase.from("posts").insert(row).select("id").single();
+    const { data: createdPost, error } = await supabase.from("posts").insert(row)
+      .select("id,author_id,title,body,kind,city,location_label,media_path,media_type,media_size_bytes,status,visibility,comments_enabled,view_count,created_at,published_at,edited_at")
+      .single();
     if (error) {
       if (media?.path) await supabase.storage.from("owj-media").remove([media.path]);
       throw error;
@@ -769,8 +888,12 @@ async function submitPost(event) {
     }
     pendingFile = null;
     closeModal();
-    feedOffset = 0;
-    await loadFeed();
+    try {
+      await prependPublishedPost(createdPost, data.enable_poll === "on" && !pollWarning);
+    } catch (renderError) {
+      console.warn("Post published but feed insertion failed:", renderError);
+      feedNeedsRefresh = true;
+    }
     toast(pollWarning ? "پست منتشر شد؛ اما نظرسنجی ثبت نشد. متن پرسش و حداقل دو گزینه را بررسی کن." : "گزارشت منتشر شد.");
   } catch (error) {
     console.error(error);
@@ -840,17 +963,62 @@ async function openStoryComposer() {
     }
   });
 }
+function clearProfileCache() {
+  profileCacheEpoch += 1;
+  profileCache.clear();
+  profilePending.clear();
+}
+function cacheProfile(user) {
+  if (!user?.id) return;
+  profileCache.set(user.id, { value: user, expiresAt: Date.now() + PROFILE_CACHE_TTL_MS });
+}
 async function loadProfiles(userIds) {
-  const ids = [...new Set(userIds.filter(Boolean))];
-  if (!ids.length) return new Map();
-  const { data, error } = await supabase.from("profiles")
-    .select("id,username,display_name,bio,avatar_path,blue_tick,premium_tick,premium_expires_at,admin_tick,active_user,reputation,avatar_frame_slug")
-    .in("id", ids);
-  if (error) {
-    console.warn("Profile lookup:", error.message);
-    return new Map();
+  const ids = [...new Set((userIds ?? []).filter(Boolean))];
+  if (!ids.length || !supabase) return new Map();
+  const now = Date.now();
+  const missing = [];
+  const waits = [];
+  for (const id of ids) {
+    const cached = profileCache.get(id);
+    if (cached && cached.expiresAt > now) continue;
+    if (profilePending.has(id)) waits.push(profilePending.get(id));
+    else missing.push(id);
   }
-  return new Map((data ?? []).map(item => [item.id, item]));
+  if (missing.length) {
+    let finishBatch;
+    const batch = new Promise(resolve => { finishBatch = resolve; });
+    const epoch = profileCacheEpoch;
+    missing.forEach(id => profilePending.set(id, batch));
+    try {
+      const { data, error } = await supabase.from("profiles")
+        .select("id,username,display_name,bio,avatar_path,blue_tick,premium_tick,premium_expires_at,admin_tick,active_user,reputation,avatar_frame_slug,avatar_preset_slug,chat_theme_slug,message_effect_slug,profile_cover_path,profile_theme_slug,is_private")
+        .in("id", missing);
+      if (error) {
+        console.warn("Profile lookup:", error.message);
+      } else if (epoch === profileCacheEpoch) {
+        const found = new Map((data ?? []).map(item => [item.id, item]));
+        missing.forEach(id => profileCache.set(id, {
+          value: found.get(id) ?? null,
+          expiresAt: Date.now() + PROFILE_CACHE_TTL_MS,
+        }));
+      }
+    } catch (error) {
+      console.warn("Profile lookup:", error?.message || error);
+    } finally {
+      missing.forEach(id => {
+        if (profilePending.get(id) === batch) profilePending.delete(id);
+      });
+      finishBatch();
+    }
+    waits.push(batch);
+  }
+  if (waits.length) await Promise.all(waits);
+  const result = new Map();
+  for (const id of ids) {
+    const cached = profileCache.get(id);
+    if (cached && cached.expiresAt > Date.now() && cached.value) result.set(id, cached.value);
+  }
+  return result;
 }
 function ticksMarkup(user) {
   const ticks = [];
@@ -995,6 +1163,7 @@ async function loadFeedPage(append = false, overrideKind = null, containerId = "
     $("#loadMoreExplore").hidden = posts.length < PAGE_SIZE;
   } else {
     feedOffset = nextOffset;
+    feedNeedsRefresh = false;
     $("#loadMorePosts").hidden = posts.length < PAGE_SIZE;
     $("#postCount").textContent = String(feedOffset);
     await maybeRenderAd(posts.length);
@@ -1020,7 +1189,7 @@ function renderPoll(poll) {
   const closed = poll.ends_at && new Date(poll.ends_at).getTime() <= Date.now();
   const lockedSingle = !poll.allow_multiple && poll.myVotes?.length > 0;
   return `
-    <section class="post-poll" data-poll-id="${esc(poll.id)}">
+    <section class="post-poll" data-poll-id="${esc(poll.id)}" data-allow-multiple="${poll.allow_multiple ? "true" : "false"}" data-poll-closed="${closed ? "true" : "false"}">
       <div class="post-poll-head"><b>${esc(poll.question)}</b><small>${poll.allow_multiple ? "چندانتخابی" : "یک انتخاب"} ${closed ? "· پایان‌یافته" : ""}</small></div>
       ${poll.options.map(option => {
         const percent = total ? Math.round(option.count / total * 100) : 0;
@@ -1041,17 +1210,15 @@ async function renderPost(post, author, likes, liked, comments, commentProfiles 
     ? `<video class="post-video" src="${esc(safeUrl(mediaUrl))}" controls playsinline preload="metadata"></video>`
     : `<img class="post-media" src="${esc(safeUrl(mediaUrl))}" alt="${esc(post.title)}" loading="lazy" decoding="async">`) : "";
   const pollHtml = poll ? renderPoll(poll) : "";
-  const commentsHtml = comments.map(comment => {
-    const commentAuthor = commentProfiles.get(comment.author_id);
-    return `<div class="comment-line"><b>${esc(commentAuthor?.display_name || "کاربر اوج")} ${ticksMarkup(commentAuthor)}</b>${esc(comment.body)}<small class="comment-meta">${dateMetaMarkup(comment.created_at, comment.edited_at)}</small> <button class="post-report" data-report-type="comment" data-report-id="${esc(comment.id)}" data-reported-user-id="${esc(comment.author_id)}">گزارش</button></div>`;
-  }).join("");
+  const commentsHtml = comments.map(comment => renderCommentLine(comment, commentProfiles.get(comment.author_id))).join("");
   return `
     <article class="post-card" data-post-id="${esc(post.id)}" data-author-id="${esc(post.author_id)}">
       <header class="post-author">
-        ${avatar}
-        ${isExploreDetail
-          ? `<button type="button" class="post-author-meta post-author-profile" data-explore-profile="${esc(post.author_id)}"><b>${esc(author?.display_name || author?.username || "کاربر اوج")} ${ticksMarkup(author)}</b><small>@${esc(author?.username || "owj_user")} · ${dateMetaMarkup(post.published_at || post.created_at, post.edited_at)}</small></button>`
-          : `<div class="post-author-meta"><b>${esc(author?.display_name || author?.username || "کاربر اوج")} ${ticksMarkup(author)}</b><small>@${esc(author?.username || "owj_user")} · ${dateMetaMarkup(post.published_at || post.created_at, post.edited_at)}</small></div>`}
+        <button type="button" class="profile-avatar-trigger" data-explore-profile="${esc(post.author_id)}" aria-label="نمایش پروفایل ${esc(author?.display_name || author?.username || "کاربر")}">${avatar}</button>
+        <button type="button" class="post-author-meta post-author-profile" data-explore-profile="${esc(post.author_id)}">
+          <b>${esc(author?.display_name || author?.username || "کاربر اوج")} ${ticksMarkup(author)}</b>
+          <small>@${esc(author?.username || "owj_user")} · ${dateMetaMarkup(post.published_at || post.created_at, post.edited_at)}</small>
+        </button>
         ${!isOwnPost ? `<button class="follow-user ${isFollowing ? "following" : ""}" data-user-id="${esc(post.author_id)}">${isFollowing ? "دنبال می‌کنی" : "دنبال‌کردن"}</button>` : ""}
         <button class="more-button" data-report-type="post" data-report-id="${esc(post.id)}" aria-label="گزارش پست">•••</button>
       </header>
@@ -1073,6 +1240,14 @@ async function renderPost(post, author, likes, liked, comments, commentProfiles 
         ${post.comments_enabled === false ? '<p class="modal-hint">دیدگاه‌گذاری برای این پست غیرفعال است.</p>' : `<form class="comment-form" data-post-id="${esc(post.id)}"><input name="body" maxlength="1000" placeholder="دیدگاهت را بنویس…" required><button>ارسال</button></form>`}
       </div>
     </article>`;
+}
+function renderCommentLine(comment, author) {
+  return `<div class="comment-line" data-comment-id="${esc(comment.id)}">
+    <button type="button" class="comment-author-profile" data-explore-profile="${esc(comment.author_id)}">${esc(author?.display_name || author?.username || "کاربر اوج")} ${ticksMarkup(author)}</button>
+    ${esc(comment.body)}
+    <small class="comment-meta">${dateMetaMarkup(comment.created_at, comment.edited_at)}</small>
+    <button class="post-report" data-report-type="comment" data-report-id="${esc(comment.id)}" data-reported-user-id="${esc(comment.author_id)}">گزارش</button>
+  </div>`;
 }
 function kindLabel(kind) {
   return ({ general: "گزارش محلی", rain: "بارش", dust: "گردوغبار", snow: "برف", storm: "باد و طوفان" })[kind] || "گزارش";
@@ -1153,6 +1328,20 @@ async function toggleLike(postId, button) {
   const count = Number(String(stats?.textContent ?? "0").replace(/[^0-9]/g, "")) || 0;
   if (stats) stats.textContent = Math.max(0, count + (isLiked ? -1 : 1)).toLocaleString("fa-IR") + " پسند";
 }
+async function prependCommentToCard(card, comment) {
+  const preview = $(".comment-preview", card);
+  if (!preview) return;
+  const profiles = await loadProfiles([comment.author_id]);
+  const markup = renderCommentLine(comment, profiles.get(comment.author_id));
+  const form = $(".comment-form", preview);
+  if (form) form.insertAdjacentHTML("beforebegin", markup);
+  else preview.insertAdjacentHTML("afterbegin", markup);
+  const rows = $$(".comment-line", preview);
+  rows.slice(3).forEach(row => row.remove());
+  const count = card.querySelectorAll(".comment-line").length;
+  const stat = $(".post-stats span:nth-child(2)", card);
+  if (stat) stat.textContent = count.toLocaleString("fa-IR") + " دیدگاه قابل نمایش";
+}
 async function submitComment(event) {
   event.preventDefault();
   if (!requireAuth() || !requireBackend()) return;
@@ -1161,17 +1350,17 @@ async function submitComment(event) {
   if (!body) return;
   const button = $("button", form);
   button.disabled = true;
-  const { error } = await supabase.from("comments").insert({
+  const { data: createdComment, error } = await supabase.from("comments").insert({
     post_id: form.dataset.postId,
     author_id: currentUser.id,
     body,
     status: "approved",
-  });
+  }).select("id,post_id,author_id,body,created_at,edited_at").single();
   button.disabled = false;
   if (error) return toast(error.message, true);
   form.reset();
-  if (form.closest(".explore-detail-shell")) await openExplorePostDetail(form.dataset.postId);
-  else await loadFeed(false);
+  const card = form.closest(".post-card");
+  if (card && createdComment) await prependCommentToCard(card, createdComment);
   toast("دیدگاهت منتشر شد.");
 }
 async function savePost(postId) {
@@ -1332,9 +1521,9 @@ async function loadRoomMessages() {
     const messageEffect = author?.message_effect_slug ? "effect-" + esc(author.message_effect_slug) : "";
     return `
       <article class="chat-message ${isMine ? "mine" : ""}" data-message-id="${esc(message.id)}" data-author-id="${esc(message.author_id)}">
-        ${avatar}
+        <button type="button" class="profile-avatar-trigger chat-profile-avatar" data-explore-profile="${esc(message.author_id)}" aria-label="نمایش پروفایل ${esc(author?.display_name || "کاربر")}">${avatar}</button>
         <div class="chat-bubble-wrap">
-          <div class="chat-bubble-author">${esc(author?.display_name || "کاربر اوج")} ${ticksMarkup(author)}</div>
+          <button type="button" class="chat-bubble-author profile-name-trigger" data-explore-profile="${esc(message.author_id)}">${esc(author?.display_name || "کاربر اوج")} ${ticksMarkup(author)}</button>
           <div class="chat-bubble ${chatTheme} ${messageEffect}">${message.body ? esc(message.body) : ""}${mediaHtml}</div>
           <small class="chat-time">${dateMetaMarkup(message.created_at)} · <button class="post-report" data-chat-report="${esc(message.id)}" data-author="${esc(message.author_id)}">گزارش</button></small>
         </div>
@@ -1372,7 +1561,7 @@ async function sendChat(event) {
     }
     $("#chatText").value = "";
     $("#chatImage").value = "";
-    await loadRoomMessages();
+    // The active room subscription refreshes the message list after INSERT.
   } catch (error) {
     toast(error.message || "ارسال پیام ناموفق بود.", true);
   } finally {
@@ -1589,9 +1778,9 @@ async function loadDirectMessages() {
     const theme = author?.chat_theme_slug ? "theme-" + esc(author.chat_theme_slug) : "";
     const effect = author?.message_effect_slug ? "effect-" + esc(author.message_effect_slug) : "";
     return `<article class="chat-message ${mine ? "mine" : ""}" data-dm-id="${esc(message.id)}" data-dm-author="${esc(message.sender_id)}">
-      ${avatar}
+      <button type="button" class="profile-avatar-trigger chat-profile-avatar" data-explore-profile="${esc(message.sender_id)}" aria-label="نمایش پروفایل ${esc(author?.display_name || "کاربر")}">${avatar}</button>
       <div class="chat-bubble-wrap">
-        <div class="chat-bubble-author">${esc(author?.display_name || "کاربر اوج")} ${ticksMarkup(author)}</div>
+        <button type="button" class="chat-bubble-author profile-name-trigger" data-explore-profile="${esc(message.sender_id)}">${esc(author?.display_name || "کاربر اوج")} ${ticksMarkup(author)}</button>
         <div class="chat-bubble ${theme} ${effect}">${esc(message.body || "")}${mediaHtml}</div>
         <small class="chat-time">${dateMetaMarkup(message.created_at, message.edited_at)}</small>
         <div class="message-tools">
@@ -1634,7 +1823,7 @@ async function sendDirectMessage(event) {
     }
     $("#directMessageText").value = "";
     $("#directMessageFile").value = "";
-    await loadDirectMessages();
+    // The active conversation subscription refreshes the message list after INSERT.
   } catch (error) {
     toast(error.message || "ارسال پیام خصوصی ناموفق بود.", true);
   } finally {
@@ -1743,6 +1932,7 @@ function openEditProfile() {
       if (error) throw error;
       if (!saved) throw new Error("حذف تصویر ذخیره نشد؛ دسترسی حساب را بررسی کن.");
       signedUrlCache.delete(oldPath);
+      profileCache.delete(currentUser.id);
       await supabase.storage.from("owj-media").remove([oldPath]);
       closeModal();
       await loadMyProfile();
@@ -2246,8 +2436,6 @@ function wireExploreActionSurface(surface) {
   if(!surface||surface.dataset.exploreActionsBound)return;
   surface.dataset.exploreActionsBound="1";
   surface.addEventListener("click",event=>{
-    const profileButton=event.target.closest("[data-explore-profile]");
-    if(profileButton){event.preventDefault();event.stopPropagation();void openExplorePublicProfile(profileButton.dataset.exploreProfile);return;}
     const tagButton=event.target.closest("[data-explore-tag]");
     if(tagButton){$("#exploreSearch").value=tagButton.dataset.exploreTag||"";void loadExplore();return;}
     const postButton=event.target.closest("[data-explore-post]");
@@ -2296,40 +2484,46 @@ async function openExplorePostDetail(postId) {
   content.querySelector('[data-explore-nav="next"]')?.addEventListener("click",()=>{if(nextId)void openExplorePostDetail(nextId);});
 }
 async function openExplorePublicProfile(userId) {
-  if(!backendReady())return;
-  openModal("پروفایل کاربر",'<div class="loading-line">در حال دریافت پروفایل…</div>');
+  if (!backendReady() || !userId) return;
+  openModal("پروفایل کاربر", '<div class="loading-line">در حال دریافت پروفایل…</div>');
+  const requestVersion = publicProfileRequestVersion;
   $(".modal-card")?.classList.add("explore-profile-dialog");
-  const {data:user,error}=await supabase.from("profiles")
-    .select("id,username,display_name,bio,avatar_path,blue_tick,premium_tick,premium_expires_at,admin_tick,active_user,reputation,avatar_frame_slug,profile_cover_path,profile_theme_slug,is_private")
-    .eq("id",userId).maybeSingle();
-  if(error||!user){$("#modalContent").innerHTML='<div class="explore-empty-state"><b>پروفایل در دسترس نیست</b><p>این کاربر وجود ندارد یا تنظیمات حریم خصوصی اجازهٔ نمایش پروفایل را نمی‌دهد.</p></div>';return;}
-  let following=false;
-  if(currentUser&&currentUser.id!==userId){
-    const {data}=await supabase.from("user_follows").select("followed_id").eq("follower_id",currentUser.id).eq("followed_id",userId).maybeSingle();
-    following=!!data;
+  const profiles = await loadProfiles([userId]);
+  const user = profiles.get(userId);
+  if (requestVersion !== publicProfileRequestVersion || $("#modalBackdrop").hidden) return;
+  if (!user) {
+    $("#modalContent").innerHTML = '<div class="explore-empty-state"><b>پروفایل در دسترس نیست</b><p>این کاربر وجود ندارد یا تنظیمات حریم خصوصی اجازهٔ نمایش پروفایل را نمی‌دهد.</p></div>';
+    return;
   }
-  const [postsCount,followers,followingCount,postsResult]=await Promise.all([
-    supabase.from("posts").select("id",{count:"exact",head:true}).eq("author_id",userId).eq("status","approved").is("deleted_at",null).eq("visibility","public"),
-    supabase.from("user_follows").select("follower_id",{count:"exact",head:true}).eq("followed_id",userId),
-    supabase.from("user_follows").select("followed_id",{count:"exact",head:true}).eq("follower_id",userId),
-    supabase.from("posts").select("id,author_id,title,body,kind,city,location_label,media_path,media_type,media_size_bytes,status,visibility,comments_enabled,view_count,created_at,published_at,edited_at").eq("author_id",userId).eq("status","approved").is("deleted_at",null).eq("visibility","public").or("media_type.is.null,media_type.neq.video").order("published_at",{ascending:false}).limit(9)
+  const [followingResult, postsCount, followers, followingCount, postsResult] = await Promise.all([
+    currentUser && currentUser.id !== userId
+      ? supabase.from("user_follows").select("followed_id").eq("follower_id", currentUser.id).eq("followed_id", userId).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+    supabase.from("posts").select("id", { count: "exact", head: true }).eq("author_id", userId).eq("status", "approved").is("deleted_at", null).eq("visibility", "public"),
+    supabase.from("user_follows").select("follower_id", { count: "exact", head: true }).eq("followed_id", userId),
+    supabase.from("user_follows").select("followed_id", { count: "exact", head: true }).eq("follower_id", userId),
+    supabase.from("posts").select("id,author_id,title,body,kind,city,location_label,media_path,media_type,media_size_bytes,status,visibility,comments_enabled,view_count,created_at,published_at,edited_at").eq("author_id", userId).eq("status", "approved").is("deleted_at", null).eq("visibility", "public").or("media_type.is.null,media_type.neq.video").order("published_at", { ascending: false }).limit(9),
   ]);
-  const avatar=await avatarMarkup(user,"explore-profile-avatar");
-  const profilePosts=await Promise.all((postsResult.data||[]).map(post=>renderExploreCard(post,user,0)));
-  const followControl=currentUser&&currentUser.id!==userId
-    ?`<button type="button" class="secondary-button explore-profile-follow ${following?"following":""}" data-explore-follow="${esc(userId)}">${following?"دنبال می‌کنی":"دنبال‌کردن"}</button>`:"";
-  $("#modalTitle").textContent=user.display_name||user.username||"پروفایل";
-  $("#modalContent").innerHTML=`<section class="explore-public-profile">
+  if (requestVersion !== publicProfileRequestVersion || $("#modalBackdrop").hidden) return;
+  const following = !!followingResult.data;
+  const avatar = await avatarMarkup(user, "explore-profile-avatar");
+  const profilePosts = await Promise.all((postsResult.data || []).map(post => renderExploreCard(post, user, 0)));
+  if (requestVersion !== publicProfileRequestVersion || $("#modalBackdrop").hidden) return;
+  const followControl = currentUser && currentUser.id !== userId
+    ? `<button type="button" class="secondary-button explore-profile-follow ${following ? "following" : ""}" data-explore-follow="${esc(userId)}">${following ? "دنبال می‌کنی" : "دنبال‌کردن"}</button>`
+    : "";
+  $("#modalTitle").textContent = user.display_name || user.username || "پروفایل";
+  $("#modalContent").innerHTML = `<section class="explore-public-profile">
     <div class="explore-profile-cover"></div>
-    <div class="explore-profile-heading">${avatar}<div><h2>${esc(user.display_name||user.username||"کاربر اوج")} ${ticksMarkup(user)}</h2><small>@${esc(user.username||"بدون‌نام‌کاربری")}</small></div>${followControl}</div>
-    <p class="explore-profile-bio">${esc(user.bio||"این کاربر هنوز توضیحی برای پروفایلش ثبت نکرده است.")}</p>
-    <div class="explore-profile-stats"><span><b>${Number(postsCount.count||0).toLocaleString("fa-IR")}</b><small>پست عمومی</small></span><span><b>${Number(followers.count||0).toLocaleString("fa-IR")}</b><small>دنبال‌کننده</small></span><span><b>${Number(followingCount.count||0).toLocaleString("fa-IR")}</b><small>دنبال‌شونده</small></span></div>
+    <div class="explore-profile-heading">${avatar}<div><h2>${esc(user.display_name || user.username || "کاربر اوج")} ${ticksMarkup(user)}</h2><small>@${esc(user.username || "بدون‌نام‌کاربری")}</small></div>${followControl}</div>
+    <p class="explore-profile-bio">${esc(user.bio || "این کاربر هنوز توضیحی برای پروفایلش ثبت نکرده است.")}</p>
+    <div class="explore-profile-stats"><span><b>${Number(postsCount.count || 0).toLocaleString("fa-IR")}</b><small>پست عمومی</small></span><span><b>${Number(followers.count || 0).toLocaleString("fa-IR")}</b><small>دنبال‌کننده</small></span><span><b>${Number(followingCount.count || 0).toLocaleString("fa-IR")}</b><small>دنبال‌شونده</small></span></div>
     <h3>پست‌های عمومی</h3>
-    <div class="explore-profile-posts">${profilePosts.join("")||'<div class="inline-empty">هنوز پست عمومی قابل نمایشی وجود ندارد.</div>'}</div>
+    <div class="explore-profile-posts">${profilePosts.join("") || '<div class="inline-empty">هنوز پست عمومی قابل نمایشی وجود ندارد.</div>'}</div>
   </section>`;
-  const content=$("#modalContent");
+  const content = $("#modalContent");
   wireExploreActionSurface(content);
-  content.querySelector("[data-explore-follow]")?.addEventListener("click",event=>toggleFollow(event.currentTarget.dataset.exploreFollow,event.currentTarget));
+  content.querySelector("[data-explore-follow]")?.addEventListener("click", event => toggleFollow(event.currentTarget.dataset.exploreFollow, event.currentTarget));
 }
 async function loadExplore() {
   const term=$("#exploreSearch")?.value||"";
@@ -2350,12 +2544,27 @@ function setupInfiniteScroll() {
     observer.observe(target);
   }
 }
+function wirePublicProfileNavigation() {
+  if (document.documentElement.dataset.owjProfileNavigationBound) return;
+  document.documentElement.dataset.owjProfileNavigationBound = "1";
+  document.addEventListener("click", event => {
+    const origin = event.target instanceof Element ? event.target : event.target?.parentElement;
+    const trigger = origin?.closest("[data-explore-profile]");
+    if (!trigger) return;
+    const userId = trigger.dataset.exploreProfile;
+    if (!userId) return;
+    event.preventDefault();
+    event.stopPropagation();
+    void openExplorePublicProfile(userId);
+  });
+}
 function wireReportHelp() {
   $("#openReportHelp").addEventListener("click", () => openModal("گزارش و امنیت", '<p class="modal-hint">برای هر پست، دیدگاه، استوری، پیام یا پروفایل می‌توانی گزارش ثبت کنی. گزارش‌دهنده به دیگر کاربران نمایش داده نمی‌شود. گزارش‌های تکراری فعال برای یک کاربر و یک محتوا در دیتابیس محدود می‌شوند.</p>'));
 }
 
 async function init() {
   wireModal();
+  wirePublicProfileNavigation();
   wireNavigation();
   wireChatForm();
   setupInfiniteScroll();
@@ -2374,8 +2583,13 @@ async function init() {
     else updateAuthHeader();
     supabase.auth.onAuthStateChange(async (_event, newSession) => {
       if (_event === "INITIAL_SESSION") return;
+      const previousUserId = currentUser?.id ?? null;
       session = newSession;
       currentUser = newSession?.user ?? null;
+      if (previousUserId !== (currentUser?.id ?? null)) {
+        clearProfileCache();
+        clearSignedUrlCache();
+      }
       if (currentUser && await enforceAccountRestriction()) return;
       await loadMyProfile();
       updateAuthHeader();
@@ -2384,7 +2598,8 @@ async function init() {
         await Promise.all([loadFeed(), loadStories(), loadRooms()]);
       } else {
         profile = null;
-        signedUrlCache.clear();
+        clearSignedUrlCache();
+        clearProfileCache();
         applyUploadAccepts();
         if (activeRoomChannel) await supabase.removeChannel(activeRoomChannel);
         if (activeDirectChannel) await supabase.removeChannel(activeDirectChannel);
