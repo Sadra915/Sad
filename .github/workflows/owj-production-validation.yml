@@ -53,6 +53,8 @@ jobs:
         run: node --test tests/owj-nature-bot.test.mjs
       - name: Test Explore redesign and real-data access
         run: node --test tests/owj-explore-redesign.test.mjs
+      - name: Test social profile and incremental feed performance
+        run: node --test tests/owj-social-performance.test.mjs
       - name: Validate manifest
         run: node -e "JSON.parse(require('fs').readFileSync('manifest.json','utf8'))"
       - uses: denoland/setup-deno@v2
