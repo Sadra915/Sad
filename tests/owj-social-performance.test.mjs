@@ -13,7 +13,7 @@ test("profile navigation is delegated globally and covers feed, comments, public
   assert.ok(social.includes('document.addEventListener("click", event => {'));
   assert.ok(social.includes('origin?.closest("[data-explore-profile]")'));
   assert.ok(social.includes("wirePublicProfileNavigation();"));
-  assert.ok(social.includes("class=\"post-author-profile\" data-explore-profile="));
+  assert.ok(social.includes("class=\"post-author-meta post-author-profile\" data-explore-profile="));
   assert.ok(social.includes("class=\"profile-avatar-trigger\" data-explore-profile="));
   assert.ok(social.includes("class=\"comment-author-profile\" data-explore-profile="));
   assert.ok(social.includes("chat-bubble-author profile-name-trigger\" data-explore-profile="));
