@@ -12,6 +12,7 @@ const messages = $("#owjAiMessages");
 const quota = $("#owjAiQuota");
 const history = [];
 let busy = false;
+$("#owjAiClearMemory")?.addEventListener("click", () => { if (!input) return; input.value = "حافظه‌ات را پاک کن"; form?.requestSubmit(); });
 function addMessage(role, text) {
   const item = document.createElement("article");
   item.className = "owj-ai-message " + (role === "user" ? "user" : "assistant");
