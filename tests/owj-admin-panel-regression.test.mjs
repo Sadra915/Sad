@@ -44,9 +44,9 @@ test("admin only offers supported placement and renews expired campaigns", () =>
 
 test("admin and feed assets use the new cache versions", () => {
   assert.ok(html.includes("admin-app.js?v=20261215e"));
-  assert.ok(html.includes("admin-user-center.js?v=20261215d"));
+  assert.ok(html.includes("admin-user-center.js?v=20261215e"));
   assert.ok(sw.includes("owj-v52-ai-memory-moderation"));
-  assert.ok(html.includes("service-worker.js?v=20261215d"));
+  assert.ok(html.includes("service-worker.js?v=20261215e"));
 });
 
 test("admin moderation actions use in-panel forms instead of browser prompt dialogs", () => {
