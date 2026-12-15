@@ -20,4 +20,4 @@ Body:
 
 پیش‌بینی آب‌وهوا از WeatherAPI.com دریافت می‌شود. پلن رایگان آن طبق صفحهٔ رسمی، ۱۰۰ هزار درخواست ماهانه دارد و استفادهٔ تجاری را هم مجاز می‌داند. برای فعال‌سازی باید کلید رایگان WeatherAPI را بسازی و در Secrets با نام `WEATHERAPI_KEY` ذخیره کنی.
 
-برای فعال‌سازی، در Supabase Edge Function Secrets مقدار `GROQ_API_KEY` را تنظیم کن. مقدار اختیاری `OWJ_AI_QUOTA_SECRET` را هم به یک secret تصادفی قوی تنظیم کن. سپس تابع `owj-ai` را Deploy کن. `OWJ_ALLOWED_ORIGIN` باید شامل `https://sadra915.github.io` باشد.
+برای فعال‌سازی، در Supabase Edge Function Secrets مقدار `GROQ_API_KEY` و `WEATHERAPI_KEY` را تنظیم کن. کلید رایگان WeatherAPI را از https://www.weatherapi.com/signup بگیر. مقدار اختیاری `OWJ_AI_QUOTA_SECRET` را هم به یک secret تصادفی قوی تنظیم کن. سپس تابع `owj-ai` را Deploy کن. `OWJ_ALLOWED_ORIGIN` باید شامل `https://sadra915.github.io` باشد.
