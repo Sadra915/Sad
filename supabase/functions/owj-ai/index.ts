@@ -122,14 +122,27 @@ Deno.serve(async req => {
     if (auth.startsWith("Bearer ")) { const { data } = await admin.auth.getUser(auth.slice(7)); userId = data.user?.id ?? null; }
     const ip = req.headers.get("cf-connecting-ip") ?? req.headers.get("x-real-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
     const salt = Deno.env.get("OWJ_AI_QUOTA_SECRET") ?? serviceKey;
+    let isPremium = false;
+    if (userId) {
+      const { data: entitlement, error: entitlementError } = await admin.from("profiles")
+        .select("premium_tick,premium_expires_at").eq("id", userId).maybeSingle();
+      if (entitlementError) throw entitlementError;
+      isPremium = !!(entitlement?.premium_tick &&
+        (!entitlement.premium_expires_at || new Date(entitlement.premium_expires_at).getTime() > Date.now()));
+    }
     const ipHash = await hmac("ip:" + ip, salt);
-    const ipQuota = await admin.rpc("consume_owj_ai_quota", { p_quota_key: ipHash, p_max_requests: 8, p_max_tokens: 36000, p_reserved_tokens: 4500 });
+    const ipQuota = await admin.rpc("consume_owj_ai_quota", { p_quota_key: ipHash, p_max_requests: 12, p_max_tokens: 54000, p_reserved_tokens: 4500 });
     if (ipQuota.error) throw ipQuota.error;
     if (!ipQuota.data?.allowed) return json(429, { error: "سهمیهٔ روزانهٔ این شبکه تمام شده است." }, origin);
     let remainingRequests = Number(ipQuota.data.remaining_requests ?? 0);
     if (userId) {
       const userHash = await hmac("user:" + userId, salt);
-      const userQuota = await admin.rpc("consume_owj_ai_quota", { p_quota_key: userHash, p_max_requests: 5, p_max_tokens: 22500, p_reserved_tokens: 4500 });
+      const userQuota = await admin.rpc("consume_owj_ai_quota", {
+        p_quota_key: userHash,
+        p_max_requests: isPremium ? 12 : 5,
+        p_max_tokens: isPremium ? 54000 : 22500,
+        p_reserved_tokens: 4500
+      });
       if (userQuota.error) throw userQuota.error;
       if (!userQuota.data?.allowed) return json(429, { error: "سهمیهٔ روزانهٔ حساب شما تمام شده است." }, origin);
       remainingRequests = Number(userQuota.data.remaining_requests ?? 0);
@@ -194,8 +207,8 @@ Deno.serve(async req => {
     await admin.rpc("settle_owj_ai_quota", { p_quota_key: globalHash, p_reserved_tokens: 4500, p_actual_tokens: actualTokens });
     if (userId) {
       const userHash = await hmac("user:" + userId, salt);
-      await admin.rpc("settle_owj_ai_quota", { p_quota_key: userHash, p_reserved_tokens: 8000, p_actual_tokens: actualTokens });
+      await admin.rpc("settle_owj_ai_quota", { p_quota_key: userHash, p_reserved_tokens: 4500, p_actual_tokens: actualTokens });
     }
-    return json(200, { answer, model: "openai/gpt-oss-20b", usage: result.usage ?? null, remaining_requests: remainingRequests }, origin);
+    return json(200, { answer, model: "openai/gpt-oss-20b", usage: result.usage ?? null, remaining_requests: remainingRequests, account_tier: isPremium ? "premium" : userId ? "free" : "guest" }, origin);
   } catch (error) { console.error("owj-ai error", error); return json(500, { error: "خطای داخلی دستیار اوج." }, origin); }
 });
