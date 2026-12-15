@@ -38,7 +38,7 @@ begin
     raise exception 'destination_url_must_use_https' using errcode = '23514';
   end if;
   if tg_op = 'UPDATE'
-    and current_user <> 'service_role'
+    and coalesce(auth.role(), '') <> 'service_role'
     and not private.has_admin_role(array['owner','admin','ads_manager']::text[])
     and (
       new.reviewed_by is distinct from old.reviewed_by
