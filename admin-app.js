@@ -222,7 +222,9 @@ async function loadDashboard() {
   if (extra) extra.innerHTML = `
     <div class="ad-row"><span>پیام‌های ثبت‌شده</span><b>${messages == null ? "—" : messages.toLocaleString("fa-IR")}</b></div>
     <div class="ad-row"><span>کمپین‌های فعال</span><b>${ads == null ? "—" : ads.toLocaleString("fa-IR")}</b></div>`;
-  await Promise.all([loadReportQueue(), loadRequests(), loadCampaigns(), loadModerationHistory(), loadPendingPosts(), loadWeatherVerificationQueue(), loadVerifiedWeatherPosts(), loadWeatherAlertsAdmin()]);
+  const sections=await Promise.allSettled([loadReportQueue(),loadRequests(),loadCampaigns(),loadModerationHistory(),loadPendingPosts(),loadWeatherVerificationQueue(),loadVerifiedWeatherPosts(),loadWeatherAlertsAdmin()]);
+  const failures=sections.filter(result=>result.status==="rejected");
+  if(failures.length)notice(failures.length+" بخش پنل کامل بارگذاری نشد؛ جزئیات خطا را در کنسول بررسی کن.",true);
 }
 
 function injectUserManagement() {
@@ -847,23 +849,18 @@ async function reviewWeatherObservation(observationId, action) {
 }
 async function verifyWeatherPost(postId, authorId, button) {
   if (!requireRole(["owner","admin","moderator"])) return;
-  const reason = await askAdminNote("تأیید گزارش هواشناسی", "گزارش را بررسی کن و دلیل تأیید را برای سابقهٔ مدیریتی ثبت کن.", "گزارش از نظر محتوای هواشناسی بررسی شد.", "تأیید گزارش");
+  const reason = await askAdminNote("تأیید اعتبار هواشناسی", "گزارش را بررسی کن و دلیل تأیید را برای سابقهٔ مدیریتی ثبت کن.", "گزارش از نظر محتوای هواشناسی بررسی شد.", "تأیید گزارش");
   if (!reason) return;
   const oldText=button?.textContent;if(button){button.disabled=true;button.textContent="در حال تأیید…";}
-  const { data, error } = await supabase.functions.invoke("admin-user-action", {
-    body: {
-      target_user_id: authorId,
-      target_type: "post",
-      target_id: postId,
-      action: "verify_weather_post",
-      reason: reason.trim(),
-    },
-  });
-  if (error || !data?.success) {notice(await adminActionFailure(data, error, "تأیید گزارش انجام نشد."), true);if(button?.isConnected){button.disabled=false;button.textContent=oldText||"تأیید اعتبار هواشناسی";}return;}
-  const {data:verified,error:verifyError}=await supabase.from("posts").select("weather_verified").eq("id",postId).maybeSingle();
-  if(verifyError||!verified?.weather_verified){notice("تأیید در دیتابیس ثبت نشد: "+(verifyError?.message||"وضعیت نامعتبر"),true);return;}
-  notice(data.audit_warning?"اعتبار هواشناسی تأیید شد؛ ثبت تاریخچه هشدار دارد.":"اعتبار هواشناسی تأیید شد و وضعیت آن ثبت شد.");
-  await Promise.all([loadWeatherVerificationQueue(),loadVerifiedWeatherPosts(),loadModerationHistory()]);
+  try{
+    const {data,error}=await supabase.functions.invoke("admin-user-action",{body:{target_user_id:authorId,target_type:"post",target_id:postId,action:"verify_weather_post",reason:reason.trim()}});
+    if(error||!data?.success)throw new Error(await adminActionFailure(data,error,"تأیید گزارش انجام نشد."));
+    const {data:verified,error:verifyError}=await supabase.from("posts").select("weather_verified").eq("id",postId).maybeSingle();
+    if(verifyError)throw verifyError;if(!verified?.weather_verified)throw new Error("وضعیت تأیید هواشناسی در دیتابیس ثبت نشده است.");
+    notice(data.audit_warning?"اعتبار هواشناسی تأیید شد؛ ثبت تاریخچه هشدار دارد.":"اعتبار هواشناسی تأیید و وضعیت آن ثبت شد.");
+    await Promise.all([loadWeatherVerificationQueue(),loadVerifiedWeatherPosts(),loadModerationHistory()]);
+  }catch(error){notice(error.message,true);}
+  finally{if(button?.isConnected){button.disabled=false;button.textContent=oldText||"تأیید اعتبار هواشناسی";}}
 }
 
 async function loadModerationHistory() {
