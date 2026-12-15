@@ -743,6 +743,44 @@ function openNewCampaign() {
   });
 }
 
+async function loadPendingPosts() {
+  const panel=$("#pendingPostsList");if(!panel||!adminUser)return;
+  if(!requireRole(["owner","admin","moderator"])){panel.textContent="برای بررسی پست‌ها دسترسی ناظر یا مدیر لازم است.";return;}
+  panel.innerHTML='<p class="footnote">در حال دریافت پست‌های در انتظار…</p>';
+  const {data,error}=await supabase.from("posts").select("id,author_id,title,body,kind,city,created_at").eq("status","pending").is("deleted_at",null).order("created_at",{ascending:true}).limit(50);
+  if(error){panel.textContent="صف پست‌ها بارگذاری نشد: "+error.message;return;}
+  if(!data?.length){panel.innerHTML='<p class="footnote">هیچ پستی در انتظار تأیید نیست.</p>';return;}
+  panel.innerHTML=data.map(post=>`
+    <article class="queue-item" data-pending-post="${escapeHtml(post.id)}">
+      <div class="thumb text">▧</div>
+      <div class="queue-info"><b>${escapeHtml(post.title||"پست بدون عنوان")}</b><p>${escapeHtml(post.body||"بدون توضیحات")}</p><small>${escapeHtml(post.kind)} · ${escapeHtml(post.city||"—")} · ${escapeHtml(new Date(post.created_at).toLocaleString("fa-IR"))} · <span class="warning">در انتظار تأیید</span></small></div>
+      <div class="actions"><button class="approve" data-moderate-post="${escapeHtml(post.id)}" data-post-action="approve_post">تأیید و انتشار</button><button class="reject" data-moderate-post="${escapeHtml(post.id)}" data-post-action="reject_post">رد پست</button></div>
+    </article>`).join("");
+  $("[data-moderate-post]",panel).forEach(button=>button.addEventListener("click",()=>moderatePendingPost(button.dataset.moderatePost,button.dataset.postAction,button)));
+}
+async function moderatePendingPost(postId,action,button){
+  if(!requireRole(["owner","admin","moderator"]))return;
+  const approve=action==="approve_post";
+  const reason=await askAdminNote(approve?"تأیید و انتشار پست":"رد پست",approve?"پس از بررسی، دلیل تأیید و انتشار را ثبت کن.":"دلیل رد پست برای سابقه مدیریتی ثبت می‌شود.",approve?"پست بررسی و تأیید شد.":"محتوا با معیارهای انتشار مطابقت نداشت.",approve?"تأیید و انتشار":"رد پست");
+  if(!reason)return;
+  const oldText=button?.textContent;if(button){button.disabled=true;button.textContent="در حال ثبت…";}
+  try{
+    const {data,error}=await supabase.functions.invoke("admin-user-action",{body:{target_user_id:null,target_type:"post",target_id:postId,action,reason:reason.trim()}});
+    if(error||!data?.success)throw new Error(await adminActionFailure(data,error,"بررسی پست انجام نشد."));
+    const {data:post,error:verifyError}=await supabase.from("posts").select("status,moderated_at").eq("id",postId).maybeSingle();
+    if(verifyError)throw verifyError;const expected=approve?"approved":"rejected";
+    if(post?.status!==expected||!post.moderated_at)throw new Error("وضعیت نهایی پست در دیتابیس تأیید نشد.");
+    notice(approve?"پست تأیید و منتشر شد؛ وضعیت آن در دیتابیس تأیید شد.":"پست رد شد و وضعیت آن ثبت شد.");
+    await Promise.all([loadPendingPosts(),loadModerationHistory(),loadDashboard()]);
+  }catch(error){notice(error.message,true);}
+  finally{if(button?.isConnected){button.disabled=false;button.textContent=oldText||"ثبت";}}
+}
+async function loadVerifiedWeatherPosts(){
+  const panel=$("#verifiedWeatherList");if(!panel||!adminUser)return;
+  const {data,error}=await supabase.from("posts").select("id,title,kind,city,weather_verified_at").eq("weather_verified",true).is("deleted_at",null).order("weather_verified_at",{ascending:false}).limit(20);
+  if(error){panel.textContent="سوابق تأییدشده بارگذاری نشد: "+error.message;return;}
+  panel.innerHTML=(data||[]).map(post=>`<article class="queue-item"><div class="thumb text">✓</div><div class="queue-info"><b>${escapeHtml(post.title||"گزارش هواشناسی")}</b><p>${escapeHtml(post.kind)} · ${escapeHtml(post.city||"—")}</p><small>وضعیت: <b style="color:#438d6b">تأیید شده</b> · ${escapeHtml(post.weather_verified_at?new Date(post.weather_verified_at).toLocaleString("fa-IR"):"—")}</small></div></article>`).join("")||'<p class="footnote">هنوز گزارش هواشناسی تأییدشده‌ای وجود ندارد.</p>';
+}
 async function loadWeatherVerificationQueue() {
   const panel = $("#weatherVerificationList");
   if (!panel || !adminUser) return;
@@ -776,7 +814,7 @@ async function loadWeatherVerificationQueue() {
       <article class="queue-item">
         <div class="thumb">${media ? `<img src="${escapeHtml(media)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:12px">` : "☁"}</div>
         <div class="queue-info"><b>${escapeHtml(label)} · ${escapeHtml(post.title)}</b><p>${escapeHtml(post.body || "بدون توضیحات")}</p><small>${escapeHtml(post.location_label || "بیرجند")} · ${escapeHtml(new Date(post.created_at).toLocaleString("fa-IR"))}</small></div>
-        <div class="actions"><button class="approve" data-verify-weather="${escapeHtml(post.id)}" data-author-id="${escapeHtml(post.author_id)}">تأیید پست</button></div>
+        <div class="actions"><button class="approve" data-verify-weather="${escapeHtml(post.id)}" data-author-id="${escapeHtml(post.author_id)}">تأیید اعتبار هواشناسی</button></div>
       </article>`;
   }));
   const observationRows = await Promise.all((observationsResult.data ?? []).map(async item => {
@@ -795,8 +833,8 @@ async function loadWeatherVerificationQueue() {
   }));
   const rows = [...observationRows, ...postRows];
   panel.innerHTML = rows.join("") || '<p class="footnote">گزارش هواشناسیِ جدیدی برای اعتبارسنجی وجود ندارد.</p>';
-  $$("[data-verify-weather]", panel).forEach(button => button.addEventListener("click", () =>
-    verifyWeatherPost(button.dataset.verifyWeather, button.dataset.authorId)));
+  $("[data-verify-weather]", panel).forEach(button => button.addEventListener("click", () =>
+    verifyWeatherPost(button.dataset.verifyWeather, button.dataset.authorId, button)));
   $$("[data-review-observation]", panel).forEach(button => button.addEventListener("click", () =>
     reviewWeatherObservation(button.dataset.reviewObservation, button.dataset.reviewAction)));
 }
@@ -821,10 +859,11 @@ async function reviewWeatherObservation(observationId, action) {
   await loadWeatherVerificationQueue();
   await loadModerationHistory();
 }
-async function verifyWeatherPost(postId, authorId) {
+async function verifyWeatherPost(postId, authorId, button) {
   if (!requireRole(["owner","admin","moderator"])) return;
   const reason = await askAdminNote("تأیید گزارش هواشناسی", "گزارش را بررسی کن و دلیل تأیید را برای سابقهٔ مدیریتی ثبت کن.", "گزارش از نظر محتوای هواشناسی بررسی شد.", "تأیید گزارش");
   if (!reason) return;
+  const oldText=button?.textContent;if(button){button.disabled=true;button.textContent="در حال تأیید…";}
   const { data, error } = await supabase.functions.invoke("admin-user-action", {
     body: {
       target_user_id: authorId,
@@ -834,10 +873,11 @@ async function verifyWeatherPost(postId, authorId) {
       reason: reason.trim(),
     },
   });
-  if (error || !data?.success) return notice(await adminActionFailure(data, error, "تأیید گزارش انجام نشد."), true);
-  notice("گزارش اعتبارسنجی شد؛ نشان‌های واجد شرایط به‌روزرسانی می‌شوند.");
-  await loadWeatherVerificationQueue();
-  await loadModerationHistory();
+  if (error || !data?.success) {notice(await adminActionFailure(data, error, "تأیید گزارش انجام نشد."), true);if(button?.isConnected){button.disabled=false;button.textContent=oldText||"تأیید اعتبار هواشناسی";}return;}
+  const {data:verified,error:verifyError}=await supabase.from("posts").select("weather_verified").eq("id",postId).maybeSingle();
+  if(verifyError||!verified?.weather_verified){notice("تأیید در دیتابیس ثبت نشد: "+(verifyError?.message||"وضعیت نامعتبر"),true);return;}
+  notice(data.audit_warning?"اعتبار هواشناسی تأیید شد؛ ثبت تاریخچه هشدار دارد.":"اعتبار هواشناسی تأیید شد و وضعیت آن ثبت شد.");
+  await Promise.all([loadWeatherVerificationQueue(),loadVerifiedWeatherPosts(),loadModerationHistory()]);
 }
 
 async function loadModerationHistory() {
@@ -961,12 +1001,19 @@ function injectLivePanels() {
     panel.className = "activity";
     $("#users")?.insertAdjacentElement("afterend", panel);
   }
+  if (!$("#postModerationQueue")) {
+    const panel = document.createElement("section");
+    panel.id = "postModerationQueue";
+    panel.className = "section panel";
+    panel.innerHTML = '<div class="section-title"><h2>صف تأیید پست‌ها</h2><small>تغییر وضعیت انتشار پست‌های در انتظار بررسی</small></div><div id="pendingPostsList"></div>';
+    $("#content")?.insertAdjacentElement("afterend", panel);
+  }
   if (!$("#weatherVerificationQueue")) {
     const panel = document.createElement("section");
     panel.id = "weatherVerificationQueue";
     panel.className = "section panel";
-    panel.innerHTML = '<div class="section-title"><h2>اعتبارسنجی گزارش‌های هواشناسی</h2><small>پست‌ها عمومی‌اند؛ تأیید برای نشان‌ها و اعتبار علمی است</small></div><div id="weatherVerificationList"></div>';
-    $("#content")?.insertAdjacentElement("afterend", panel);
+    panel.innerHTML = '<div class="section-title"><h2>اعتبارسنجی گزارش‌های هواشناسی</h2><small>این تأیید، اعتبار علمی گزارش را ثبت می‌کند؛ نه وضعیت انتشار پست</small></div><div id="weatherVerificationList"></div><div class="section-title" style="margin-top:18px"><h3 style="margin:0">گزارش‌های تأییدشده</h3><small>سوابق اعتبارسنجی</small></div><div id="verifiedWeatherList"></div>';
+    $("#postModerationQueue")?.insertAdjacentElement("afterend", panel);
   }
   if (!$("#weatherAlertsAdmin")) {
     const panel = document.createElement("section");
