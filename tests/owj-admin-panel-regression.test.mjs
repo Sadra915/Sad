@@ -184,6 +184,8 @@ test("pending posts have explicit approve/reject actions and a verified status h
   assert.ok(edge.includes('status: nextStatus'));
   assert.ok(edge.includes('moderation_note: reason'));
   assert.ok(admin.includes("وضعیت: <b style=\"color:#438d6b\">تأیید شده</b>"));
+  assert.ok(admin.includes("async function loadModeratedPostsHistory()"));
+  assert.ok(admin.includes("id=\"moderatedPostsList\""));
 });
 
 test("weather alert deletion is a confirmed, audited server action with read-after-delete verification", () => {
