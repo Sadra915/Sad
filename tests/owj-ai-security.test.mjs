@@ -222,6 +222,7 @@ test("AI long-term memory is private, account-scoped and user-clearable", async 
   assert.match(edge, /clear_owj_ai_memory/);
   assert.match(edge, /save_owj_ai_memory/);
   assert.match(edge, /get_owj_ai_memory/);
+  assert.match(edge, /Access-Control-Allow-Methods.*GET, POST, OPTIONS/);
   assert.match(ai, /owjAiClearMemory/);
 });
 
