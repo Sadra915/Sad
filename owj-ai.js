@@ -56,11 +56,11 @@ form?.addEventListener("submit", async event => {
       body: JSON.stringify({ message: question, history: history.slice(-6) }),
     });
     const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.error || (response.status === 429 ? "سهمیهٔ امروز تمام شده؛ بعداً دوباره امتحان کن." : "پاسخ‌گویی موقتاً در دسترس نیست."));
+    if (!response.ok) throw new Error(result.error || (response.status === 429 ? "سهمیهٔ این دوره تمام شده؛ بعداً دوباره امتحان کن." : "پاسخ‌گویی موقتاً در دسترس نیست."));
     pending.remove();
     const answer = String(result.answer || "پاسخی دریافت نشد."); addMessage("assistant", answer);
     history.push({ role: "user", content: question }, { role: "assistant", content: answer });
-    if (quota && result.remaining_requests != null) quota.textContent = "مانده امروز: " + result.remaining_requests + " درخواست";
+    if (quota && result.remaining_requests != null) quota.textContent = "مانده دوره: " + result.remaining_requests + " درخواست";
   } catch (error) { pending.remove(); addMessage("assistant", error.message || "خطای ارتباط با دستیار."); }
   finally { busy = false; send.disabled = false; send.textContent = "ارسال ↗"; input?.focus(); }
 });
