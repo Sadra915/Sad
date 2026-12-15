@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
 const admin = await read("../admin-app.js");
+const adminUserCenter = await read("../admin-user-center.js");
 const social = await read("../social-app.js");
 const ads = await read("../ads.js");
 const analytics = await read("../analytics.js");
@@ -42,8 +43,21 @@ test("admin only offers supported placement and renews expired campaigns", () =>
 });
 
 test("admin and feed assets use the new cache versions", () => {
-  assert.ok(html.includes("admin-app.js?v=20261213h"));
-  assert.ok(sw.includes("owj-v43-ban-appeal-center"));
+  assert.ok(html.includes("admin-app.js?v=20261215a"));
+  assert.ok(html.includes("admin-user-center.js?v=20261215b"));
+  assert.ok(sw.includes("owj-v44-admin-actions-fix"));
+});
+
+test("admin moderation actions use in-panel forms instead of browser prompt dialogs", () => {
+  assert.doesNotMatch(admin, /\\b(?:prompt|confirm)\\s*\\(/);
+  assert.doesNotMatch(adminUserCenter, /\\b(?:prompt|confirm)\\s*\\(/);
+  assert.ok(admin.includes("function askAdminNote("));
+  assert.ok(admin.includes("function askAdminConfirm("));
+  assert.ok(adminUserCenter.includes("function askReason("));
+  assert.ok(adminUserCenter.includes("async function reviewAppeal(id,status,triggerButton)"));
+  assert.ok(adminUserCenter.includes("action:\\"restore\\""));
+  assert.ok(adminUserCenter.includes("action:\\"resolve_appeal\\""));
+  assert.ok(adminUserCenter.includes("در حال ثبت…"));
 });
 
 test("JPEG stories use the media policy contract instead of a nonexistent allowed flag", () => {
