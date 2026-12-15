@@ -340,18 +340,13 @@ Deno.serve(async req => {
       remainingRequests = Number(userQuota.data.remaining_requests ?? 0);
       remainingTokens = Number(userQuota.data.remaining_tokens ?? 0);
     }
-    const globalMinuteHash = await hmac("owj-provider-minute", salt);
-    const globalMinuteQuota = await admin.rpc("consume_owj_ai_minute_quota", {
-      p_quota_key: globalMinuteHash, p_max_requests: 10, p_max_tokens: 45000, p_reserved_tokens: 4500
-    });
-    if (globalMinuteQuota.error) throw globalMinuteQuota.error;
-    if (!globalMinuteQuota.data?.allowed) {
-      await releaseQuotaReservations?.();
-      return json(429, { error: "ظرفیت لحظه‌ای دستیار اوج موقتاً تکمیل شده است؛ چند ثانیهٔ دیگر دوباره تلاش کن." }, origin);
-    }
+    // Groq Free baseline: 100 requests/day and 200,000 tokens/day.
+    // This 3-day app window is configurable to match the actual Groq organization tier.
+    const providerRequestLimit = Math.max(1, Math.min(5000, Number(Deno.env.get("OWJ_AI_PROVIDER_REQUESTS_3D") ?? 300)));
+    const providerTokenLimit = Math.max(4500, Math.min(2500000, Number(Deno.env.get("OWJ_AI_PROVIDER_TOKENS_3D") ?? 600000)));
     const globalHash = await hmac("owj-provider-daily", salt);
     const globalDailyQuota = await admin.rpc("consume_owj_ai_quota", {
-      p_quota_key: globalHash, p_max_requests: 1000, p_max_tokens: 2000000, p_reserved_tokens: 4500
+      p_quota_key: globalHash, p_max_requests: providerRequestLimit, p_max_tokens: providerTokenLimit, p_reserved_tokens: 4500
     });
     if (globalDailyQuota.error) throw globalDailyQuota.error;
     if (!globalDailyQuota.data?.allowed) {
