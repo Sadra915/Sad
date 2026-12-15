@@ -46,6 +46,7 @@ test("admin and feed assets use the new cache versions", () => {
   assert.ok(html.includes("admin-app.js?v=20261215d"));
   assert.ok(html.includes("admin-user-center.js?v=20261215d"));
   assert.ok(sw.includes("owj-v51-release-7-1-weather-social"));
+  assert.ok(html.includes("service-worker.js?v=20261215d"));
 });
 
 test("admin moderation actions use in-panel forms instead of browser prompt dialogs", () => {
