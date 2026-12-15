@@ -657,8 +657,8 @@ Deno.serve(async req => {
               output = await searchOwjKnowledge(admin, query);
             } else if (toolName === "social_publish_post") {
               if (!userId) throw new Error("برای انتشار پست با حساب اوج باید وارد حساب مدیر شوی");
-              const { data: operator } = await admin.from("profiles").select("admin_tick").eq("id",userId).maybeSingle();
-              if (operator?.admin_tick !== true) throw new Error("انتشار پست از طرف حساب هوش مصنوعی اوج فقط با درخواست مدیر مجاز است");
+              const { data: operator } = await admin.from("admin_users").select("user_id").eq("user_id",userId).maybeSingle();
+              if (!operator?.user_id) throw new Error("انتشار پست از طرف حساب هوش مصنوعی اوج فقط با درخواست مدیر مجاز است");
               const title = typeof args.title === "string" ? args.title.trim().slice(0, 100) : "";
               const postBody = typeof args.body === "string" ? args.body.trim().slice(0, 1500) : "";
               const city = typeof args.city === "string" ? args.city.trim().slice(0, 80) : "سراسری";
@@ -678,8 +678,8 @@ Deno.serve(async req => {
               output = { published: true, post_id: post.id, title: post.title, author: "هوش مصنوعی اوج" };
             } else if (toolName === "social_send_dm") {
               if (!userId) throw new Error("برای ارسال پیام خصوصی باید وارد حساب مدیر شوی");
-              const { data: operator } = await admin.from("profiles").select("admin_tick").eq("id",userId).maybeSingle();
-              if (operator?.admin_tick !== true) throw new Error("ارسال پیام از طرف حساب بات فقط با درخواست مدیر مجاز است");
+              const { data: operator } = await admin.from("admin_users").select("user_id").eq("user_id",userId).maybeSingle();
+              if (!operator?.user_id) throw new Error("ارسال پیام از طرف حساب بات فقط با درخواست مدیر مجاز است");
               const username = typeof args.username === "string" ? args.username.trim().replace(/^@/,"").slice(0,24) : "";
               const dmBody = typeof args.message === "string" ? args.message.trim().slice(0,2000) : "";
               if (!/^[a-zA-Z0-9_]{3,24}$/.test(username) || !dmBody) throw new Error("نام کاربری یا متن پیام معتبر نیست");
