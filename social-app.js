@@ -1091,13 +1091,12 @@ async function loadFeedPage(append = false, overrideKind = null, containerId = "
   ]);
   const pollRows = pollResult.data ?? [];
   const pollIds = pollRows.map(poll => poll.id);
-  const [pollOptionsResult, pollVotesResult, myPollVotesResult] = pollIds.length
+  const [pollOptionsResult, pollResults] = pollIds.length
     ? await Promise.all([
         supabase.from("post_poll_options").select("id,poll_id,option_text,position").in("poll_id", pollIds).order("position"),
-        supabase.from("post_poll_votes").select("poll_id,option_id").in("poll_id", pollIds),
-        currentUser ? supabase.from("post_poll_votes").select("poll_id,option_id").eq("voter_id", currentUser.id).in("poll_id", pollIds) : Promise.resolve({ data: [], error: null }),
+        Promise.all(pollIds.map(pollId => supabase.rpc("get_owj_poll_results", { p_poll_id: pollId }))),
       ])
-    : [{ data: [], error: null }, { data: [], error: null }, { data: [], error: null }];
+    : [{ data: [], error: null }, []];
   const likeCounts = new Map();
   for (const like of likesResult.data ?? []) likeCounts.set(like.post_id, (likeCounts.get(like.post_id) ?? 0) + 1);
   const commentsByPost = new Map();
@@ -1108,10 +1107,12 @@ async function loadFeedPage(append = false, overrideKind = null, containerId = "
   }
   const myLikes = new Set((myLikesResult.data ?? []).map(item => item.post_id));
   const pollCounts = new Map();
-  for (const vote of pollVotesResult.data ?? []) {
-    pollCounts.set(vote.option_id, (pollCounts.get(vote.option_id) ?? 0) + 1);
+  const myPollOptions = new Set();
+  for (const result of pollResults ?? []) {
+    const summary = result?.data;
+    for (const option of summary?.options ?? []) pollCounts.set(option.id, Number(option.votes ?? 0));
+    for (const optionId of summary?.my_votes ?? []) myPollOptions.add(optionId);
   }
-  const myPollOptions = new Set((myPollVotesResult.data ?? []).map(vote => vote.option_id));
   const pollsByPost = new Map();
   for (const poll of pollRows) {
     const options = (pollOptionsResult.data ?? []).filter(option => option.poll_id === poll.id)
