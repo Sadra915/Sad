@@ -124,7 +124,8 @@ async function getLiveWeather(question: string) {
     const airData = value(1);
     const metData = value(2);
     const weatherApi = value(3);
-    const googleWeather = value(4);\n    const googleHourly = value(5);
+    const googleWeather = value(4);
+    const googleHourly = value(5);
     const current = forecast?.current ?? weatherApi?.current ?? null;
     const airCurrent = airData?.current ?? {};
     const metInstant = metData?.properties?.timeseries?.[0]?.data?.instant?.details ?? {};
