@@ -357,43 +357,29 @@ async function openUserActions(userId, displayName) {
   }
   $("#userActionForm").addEventListener("submit", async event => {
     event.preventDefault();
-    const formData = Object.fromEntries(new FormData(event.currentTarget));
+    const form=event.currentTarget,submit=form.querySelector('button[type="submit"]');
+    const formData = Object.fromEntries(new FormData(form));
     const durationValue = Number(formData.duration_value || 0);
     const durationFactor = ({hours:1,days:24,weeks:168,months:720})[formData.duration_unit] || 1;
     const durationHours = durationValue > 0 ? durationValue * durationFactor : 0;
     if (durationHours > 8760) return notice("حداکثر مدت قابل تنظیم ۳۶۵ روز است.", true);
-    if (formData.action === "suspend" && durationHours <= 0) {
-      return notice("برای تعلیق موقت، مقدار مدت را وارد کن.", true);
-    }
-    if (userId === adminUser?.id && !["grant_badge", "revoke_badge"].includes(formData.action)) {
-      return notice("این عملیات روی حساب خود مدیر مجاز نیست؛ یک کاربر دیگر را انتخاب کن.", true);
-    }
-    const { data, error } = await supabase.functions.invoke("admin-user-action", {
-      body: {
-        target_user_id: userId,
-        target_type: "user",
-        action: formData.action,
-        duration_hours: durationHours,
-        reason: String(formData.reason).trim(),
-      },
-    });
-    if (error || !data?.success) {
-      let failure = data;
-      if (!failure && error?.context instanceof Response) {
-        try { failure = await error.context.clone().json(); } catch { failure = null; }
+    if (formData.action === "suspend" && durationHours <= 0) return notice("برای تعلیق موقت، مقدار مدت را وارد کن.", true);
+    if (userId === adminUser?.id && !["grant_badge", "revoke_badge"].includes(formData.action)) return notice("این عملیات روی حساب خود مدیر مجاز نیست؛ یک کاربر دیگر را انتخاب کن.", true);
+    if(submit){submit.disabled=true;submit.textContent="در حال اجرای عملیات…";}
+    try{
+      const { data, error } = await supabase.functions.invoke("admin-user-action", {body:{target_user_id:userId,target_type:"user",action:formData.action,duration_hours:durationHours,reason:String(formData.reason).trim()}});
+      if (error || !data?.success) throw new Error(await adminActionFailure(data,error,"اقدام مدیریتی انجام نشد."));
+      if(["ban","suspend","restore","restrict_post","restrict_comment","restrict_chat","restrict_social"].includes(formData.action)){
+        const {data:rows,error:verifyError}=await supabase.from("user_restrictions").select("id,scope,expires_at").eq("user_id",userId).is("revoked_at",null);
+        if(verifyError)throw verifyError;
+        const active=(rows||[]).filter(row=>!row.expires_at||new Date(row.expires_at)>new Date());
+        if(formData.action==="restore"&&active.length)throw new Error("رفع محدودیت تأیید نشد؛ هنوز محدودیت فعالی وجود دارد.");
+        if(formData.action!=="restore"&&!active.some(row=>row.scope==="account"||row.scope===({restrict_post:"post",restrict_comment:"comment",restrict_chat:"chat",restrict_social:"social"}[formData.action])))throw new Error("اقدام در پاسخ سرور موفق بود اما محدودیت در دیتابیس پیدا نشد.");
       }
-      const detail = [
-        failure?.stage ? "مرحله: " + failure.stage : "",
-        failure?.code ? "کد: " + failure.code : "",
-        failure?.detail || "",
-      ].filter(Boolean).join(" · ");
-      return notice((failure?.error || error?.message || "اقدام مدیریتی انجام نشد.") + (detail ? " · " + detail : ""), true);
-    }
-    closeModal();
-    notice("اقدام مدیریتی ثبت شد.");
-    await loadDashboard();
-    const searchForm = $("#adminUserSearchForm");
-    if (searchForm) await searchUsers({ preventDefault() {}, currentTarget: searchForm });
+      closeModal();notice(data.audit_warning?"عملیات انجام شد؛ ثبت تاریخچه مدیریتی با هشدار مواجه شد.":"عملیات مدیریتی با موفقیت ثبت و بررسی شد.");
+      await loadDashboard();const searchForm=$("#adminUserSearchForm");if(searchForm)await searchUsers({preventDefault(){},currentTarget:searchForm});
+    }catch(error){notice(error.message,true);}
+    finally{if(submit?.isConnected){submit.disabled=false;submit.textContent="ثبت اقدام و تاریخچه";}}
   });
 }
 
