@@ -1,4 +1,4 @@
-const CACHE_VERSION = "owj-v56-poll-rpc";
+const CACHE_VERSION = "owj-v57-ai-shortcut";
 const SHELL_CACHE = CACHE_VERSION + "-shell";
 const DATA_CACHE = CACHE_VERSION + "-weather";
 const SHELL_FILES = [
