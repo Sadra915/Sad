@@ -83,3 +83,11 @@ test("AI token reservations are reconciled against provider usage", async () => 
   assert.match(edge, /settle_owj_ai_quota/);
   assert.match(quotaMigration, /reserved_tokens - p_reserved_tokens/);
 });
+
+test("Owj AI enriches weather answers with current and short-term forecasts", () => {
+  assert.match(edge, /getLiveWeather/);
+  assert.match(edge, /geocoding-api\.open-meteo\.com/);
+  assert.match(edge, /api\.open-meteo\.com\/v1\/forecast/);
+  assert.match(edge, /live_weather_forecast/);
+  assert.match(edge, /condition_fa/);
+});
