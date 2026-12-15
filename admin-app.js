@@ -1043,6 +1043,34 @@ function renderSecurityFindings(filter="all") {
       <span class="security-status ${item.level}">${labels[item.level]}</span>
     </article>`).join("")||'<p class="footnote">موردی در این فیلتر نیست.</p>';
 }
+function initBroadcastCenter() {
+  const allowed = ["owner", "admin"].includes(adminRole);
+  const nav = $("#announcementsNav");
+  const section = $("#announcements");
+  if (nav) nav.hidden = !allowed;
+  if (section) section.hidden = !allowed;
+  const form = $("#broadcastForm");
+  if (!allowed || !form || form.dataset.initialized === "true") return;
+  form.dataset.initialized = "true";
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const data = Object.fromEntries(new FormData(form));
+    const button = form.querySelector('button[type="submit"]');
+    if (button) { button.disabled = true; button.textContent = "در حال ارسال به کاربران…"; }
+    try {
+      const { data: result, error } = await supabase.functions.invoke("admin-user-action", {
+        body: { target_user_id: null, target_type: "system", action: "broadcast",
+          reason: ("پیام همگانی: " + String(data.title).trim()).slice(0, 1000),
+          title: String(data.title).trim(), message: String(data.message).trim() }
+      });
+      if (error || !result?.success) throw new Error(await adminActionFailure(result, error, "ارسال پیام همگانی ناموفق بود."));
+      const count = Number(result.metadata?.recipients ?? 0);
+      form.reset();
+      notice("پیام همگانی ثبت شد و برای " + count.toLocaleString("fa-IR") + " حساب ارسال شد.");
+    } catch (error) { notice(error.message || "ارسال پیام همگانی ناموفق بود.", true); }
+    finally { if (button?.isConnected) { button.disabled = false; button.textContent = "ارسال اعلان همگانی"; } }
+  });
+}
 function initSecurityCenter() {
   const nav=$("#securityNav");
   if(nav)nav.hidden=!["owner","admin"].includes(adminRole);
@@ -1077,7 +1105,7 @@ async function initAdminApp() {
   const { data } = await supabase.auth.getSession();
   if (data.session) {
     const valid = await ensureAdmin();
-    if (valid) { initSecurityCenter(); await loadDashboard(); }
+    if (valid) { initSecurityCenter(); initBroadcastCenter(); await loadDashboard(); }
   }
   supabase.auth.onAuthStateChange((_event, session) => {
     if (!session) {
