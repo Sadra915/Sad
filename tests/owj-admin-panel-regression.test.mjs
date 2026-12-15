@@ -49,8 +49,8 @@ test("admin and feed assets use the new cache versions", () => {
 });
 
 test("admin moderation actions use in-panel forms instead of browser prompt dialogs", () => {
-  assert.doesNotMatch(admin, /\\b(?:prompt|confirm)\\s*\\(/);
-  assert.doesNotMatch(adminUserCenter, /\\b(?:prompt|confirm)\\s*\\(/);
+  assert.doesNotMatch(admin, /\b(?:prompt|confirm)\s*\(/);
+  assert.doesNotMatch(adminUserCenter, /\b(?:prompt|confirm)\s*\(/);
   assert.ok(admin.includes("function askAdminNote("));
   assert.ok(admin.includes("function askAdminConfirm("));
   assert.ok(adminUserCenter.includes("function askReason("));
