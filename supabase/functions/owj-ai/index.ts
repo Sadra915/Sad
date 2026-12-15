@@ -167,6 +167,30 @@ Deno.serve(async req => {
     if (auth.startsWith("Bearer ")) { const { data } = await admin.auth.getUser(auth.slice(7)); userId = data.user?.id ?? null; }
     const ip = req.headers.get("cf-connecting-ip") ?? req.headers.get("x-real-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
     const salt = Deno.env.get("OWJ_AI_QUOTA_SECRET") ?? serviceKey;
+    if (userId) {
+      const { data: blockedUntil, error: blockError } = await admin.rpc("get_owj_ai_block_status", { p_user_id: userId });
+      if (blockError) throw blockError;
+      if (blockedUntil) return json(403, { error: "به‌دلیل تکرار رفتار توهین‌آمیز، دسترسی به گفت‌وگوی هوش مصنوعی تا " + new Date(blockedUntil).toLocaleString("fa-IR") + " بسته شده است." , blocked_until: blockedUntil }, origin);
+      const abusiveTerms = [...new Set([...normalizedMessage.matchAll(/(?:^|[\\s،.!؟])((?:کص|کیر|جنده|حرامزاده|حرومزاده|مادرجنده|کسکش|کسخل|بی‌شرف|بی شرف))(?:$|[\\s،.!؟])/gu)].map(match => match[1]))];
+      if (abusiveTerms.length) {
+        const userQuotaHash = await hmac("user:" + userId, salt);
+        const { data: moderation, error: moderationError } = await admin.rpc("register_owj_ai_abuse", {
+          p_user_id: userId,
+          p_excerpt: message.slice(0, 300),
+          p_matched_terms: abusiveTerms.slice(0, 8),
+          p_quota_key: userQuotaHash,
+        });
+        if (moderationError) throw moderationError;
+        const blocked = Number(moderation?.strikes ?? 1) >= 2;
+        return json(403, {
+          error: blocked
+            ? "به‌دلیل تکرار توهین، گفت‌وگوی هوش مصنوعی برای ۲۴ ساعت بسته شد و سهمیهٔ سه‌روزهٔ تو مصرف شد. گزارش برای مدیران اوج ثبت شد."
+            : "لطفاً محترمانه صحبت کنیم رفیق. این اخطار ثبت شد؛ تکرار توهین باعث بسته‌شدن دسترسی و مصرف سهمیهٔ هوش مصنوعی می‌شود.",
+          moderation_warning: true,
+          blocked_until: moderation?.blocked_until ?? null,
+        }, origin);
+      }
+    }
     const clearMemoryRequested = /(پاک\s*(?:کن|کردن).{0,12}حافظه|حافظه.{0,12}پاک)/u.test(normalizedMessage);
     if (clearMemoryRequested && userId) {
       const { error: clearError } = await admin.rpc("clear_owj_ai_memory", { p_user_id: userId });
