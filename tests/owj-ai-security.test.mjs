@@ -34,7 +34,7 @@ test("AI server scopes retrieved context to approved public content and excludes
 
 test("AI endpoint pins a low-cost model and enforces bounded prompts and completions", () => {
   assert.match(edge, /openai\/gpt-oss-20b/);
-  assert.match(edge, /max_tokens: 350/);
+  assert.match(edge, /max_tokens: 700/);
   assert.match(edge, /slice\(0, 1200\)/);
   assert.match(edge, /consume_owj_ai_quota/);
 });
@@ -133,8 +133,8 @@ test("user-editable metadata cannot retain privilege-looking role fields", async
 test("Owj AI enforces a provider-wide daily and per-minute budget", async () => {
   const globalQuota = await read("../supabase/migrations/20261215213000_owj_ai_global_provider_quota.sql");
   assert.match(edge, /consume_owj_ai_minute_quota/);
-  assert.match(edge, /p_max_requests: 1/);
-  assert.match(edge, /p_max_tokens: 190000/);
+  assert.match(edge, /p_max_requests: 10/);
+  assert.match(edge, /p_max_tokens: 2000000/);
   assert.match(globalQuota, /owj_ai_minute_usage/);
   assert.match(globalQuota, /p_max_tokens > 8000/);
 });
@@ -191,8 +191,8 @@ test("public leaderboard view uses invoker security and a private curated functi
 
 test("premium accounts receive a larger server-verified Owj AI quota", () => {
   assert.match(edge, /premium_tick,premium_expires_at/);
-  assert.match(edge, /isPremium \? 12 : 5/);
-  assert.match(edge, /isPremium \? 54000 : 22500/);
+  assert.match(edge, /p_max_requests: 1000/);
+  assert.match(edge, /isPremium \\? 150000 : 50000/);
   assert.match(edge, /p_reserved_tokens: 4500, p_actual_tokens: actualTokens/);
 });
 
@@ -246,4 +246,16 @@ test("failed AI provider requests release reserved tokens and request slots", as
   assert.match(quotaFix, /p_actual_tokens = 0 then greatest\(0, requests - 1\)/);
   assert.match(edge, /releaseQuotaReservations/);
   assert.match(edge, /p_actual_tokens: actualTokens/);
+});
+
+test("Owj AI quotas are account-scoped and token gifts increase each account budget", async () => {
+  const capacity = await read("../supabase/migrations/20261216030000_owj_ai_per_account_token_capacity.sql");
+  assert.match(edge, /if \(!userId\)/);
+  assert.match(edge, /p_max_requests: 1000/);
+  assert.match(edge, /isPremium \? 150000 : 50000/);
+  assert.match(edge, /remaining_tokens: remainingTokens/);
+  assert.match(edge, /Math\.min\(1000000, Number\(tokenBonus/);
+  assert.match(capacity, /p_max_requests > 5000/);
+  assert.match(capacity, /p_max_tokens > 2500000/);
+  assert.match(capacity, /p_max_requests > 30/);
 });
