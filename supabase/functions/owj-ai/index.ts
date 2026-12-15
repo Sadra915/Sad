@@ -204,8 +204,8 @@ Deno.serve(async req => {
       if (memoryError) throw memoryError;
       aiMemory = memoryData ?? {};
     }
-    const nameMatch = normalizedMessage.match(/(?:اسم(?:م|\s*من)|نام(?:م|\s*من)|من)\s*(?:هم\s*)?(?:هستم|هست|است)?\s*([آ-یA-Za-z]{2,24})/u);
-    const rememberedName = nameMatch?.[1] ?? aiMemory.display_name ?? null;
+    const nameMatch = normalizedMessage.match(/(?:اسم(?:م|\s*من)|نام(?:م|\s*من))\s*[:：]?\s*([آ-یA-Za-z]{2,24})|من\s+([آ-یA-Za-z]{2,24})\s+(?:هستم|ام)/u);
+    const rememberedName = nameMatch?.[1] ?? nameMatch?.[2] ?? aiMemory.display_name ?? null;
     const rememberedCity = Object.keys(SOUTH_KHORASAN_CITIES).find((city: string) => normalizedMessage.includes(city)) ?? null;
     let isPremium = false;
     let giftedTokens = 0;
