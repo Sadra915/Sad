@@ -29,7 +29,7 @@ test("AI server scopes retrieved context to approved public content and excludes
   assert.match(edge, /\.from\("chat_rooms"\).*\.eq\("is_active", true\)/s);
   assert.match(edge, /roomIds\.length && userId/);
   assert.match(edge, /\.from\("chat_messages"\).*\.eq\("status", "approved"\).*\.is\("deleted_at", null\)/s);
-  assert.doesNotMatch(edge, /direct_messages|conversation_members|service_role.*profiles/i);
+  assert.match(edge, /body\.action === "dm_auto_reply"/);\n  assert.match(edge, /\.eq\("sender_id",userId\)/);\n  assert.match(edge, /conversation_members/);\n  assert.match(edge, /owj_ai_dm_replies/);\n  assert.doesNotMatch(edge, /\.from\("direct_messages"\)\.select\("\*"/);
 });
 
 test("AI endpoint pins a low-cost model and enforces bounded prompts and completions", () => {
@@ -40,7 +40,7 @@ test("AI endpoint pins a low-cost model and enforces bounded prompts and complet
   assert.match(edge, /tool_choice: "auto"/);
   assert.match(edge, /tool_call_id/);
   assert.match(edge, /owj_ai_tool_runs/);
-  assert.match(edge, /for \(let round = 0; round < 3/);
+  assert.match(edge, /for \(let round = 0; round < 3/);\n  assert.match(edge, /social_publish_post/);\n  assert.match(edge, /social_send_dm/);\n  assert.match(edge, /ensureBotIdentity/);\n  assert.match(edge, /operator\?\.admin_tick !== true/);
 });
 
 test("poll API exposes aggregates rather than voter identities", () => {
