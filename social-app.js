@@ -1836,19 +1836,37 @@ async function sendDirectMessage(event) {
   let media = null;
   try {
     if (file) media = await uploadMedia(file, "chat");
-    const { error } = await supabase.from("direct_messages").insert({
+    const { data: insertedMessage, error } = await supabase.from("direct_messages").insert({
       conversation_id: activeDirectConversationId,
       sender_id: currentUser.id,
       body: text,
       media_path: media?.path ?? null,
       media_type: media?.type ?? null,
-    });
+    }).select("id").single();
     if (error) {
       if (media?.path) await supabase.storage.from("owj-media").remove([media.path]);
       throw error;
     }
     $("#directMessageText").value = "";
     $("#directMessageFile").value = "";
+    // If this direct conversation includes the dedicated OWJ AI account, request one idempotent automatic reply.
+    if (insertedMessage?.id && text) {
+      try {
+        const { data: botProfile } = await supabase.from("profiles").select("id").eq("username", "owj_ai").maybeSingle();
+        if (botProfile?.id) {
+          const { data: botMember } = await supabase.from("conversation_members").select("user_id")
+            .eq("conversation_id", activeDirectConversationId).eq("user_id", botProfile.id).maybeSingle();
+          if (botMember) {
+            const { error: replyError } = await supabase.functions.invoke("owj-ai", {
+              body: { action: "dm_auto_reply", conversation_id: activeDirectConversationId, message_id: insertedMessage.id, message: text }
+            });
+            if (replyError) console.warn("OWJ AI DM auto-reply unavailable", replyError.message);
+          }
+        }
+      } catch (replyError) {
+        console.warn("OWJ AI DM auto-reply request failed", replyError);
+      }
+    }
     // The active conversation subscription refreshes the message list after INSERT.
   } catch (error) {
     toast(error.message || "ارسال پیام خصوصی ناموفق بود.", true);
