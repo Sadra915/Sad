@@ -77,8 +77,9 @@ async function loadDirectory(page=1){
 }
 function openAccount(user){
   const restrictions=(user.restrictions||[]).map(r=>'<div style="padding:10px;border:1px solid #e8eef1;border-radius:12px;margin:7px 0"><b>'+esc(({account:"بن حساب",post:"محدودیت انتشار",comment:"محدودیت دیدگاه",chat:"محدودیت چت",social:"محدودیت تعامل"}[r.scope]||r.scope))+'</b><p>'+esc(r.reason)+'</p><small>پایان: '+esc(date(r.expires_at))+'</small></div>').join("")||'<p class="footnote">محدودیت فعالی ثبت نشده است.</p>';
-  modal("مدیریت حساب · "+(user.display_name||"کاربر"),'<div style="display:grid;gap:8px;font:12px Vazirmatn"><p><b>ایمیل:</b> '+esc(user.email||"—")+'</p><p><b>نام کاربری:</b> @'+esc(user.username||"—")+'</p><p><b>تاریخ ثبت‌نام:</b> '+esc(date(user.created_at))+'</p><p><b>آخرین ورود:</b> '+esc(date(user.last_sign_in_at))+'</p><p><b>وضعیت Auth:</b> '+esc(user.banned_until?date(user.banned_until):"بدون مسدودی Auth")+'</p><hr><b>محدودیت‌ها</b>'+restrictions+'<button id="accountBanBtn" class="reject" style="padding:11px;border:0;border-radius:10px">⛔ بن / مسدودسازی حساب</button><button id="accountRestoreBtn" class="approve" style="padding:11px;border:0;border-radius:10px">✓ رفع بن و محدودیت‌ها</button></div>');
+  modal("مدیریت حساب · "+(user.display_name||"کاربر"),'<div style="display:grid;gap:8px;font:12px Vazirmatn"><p><b>ایمیل:</b> '+esc(user.email||"—")+'</p><p><b>نام کاربری:</b> @'+esc(user.username||"—")+'</p><p><b>تاریخ ثبت‌نام:</b> '+esc(date(user.created_at))+'</p><p><b>آخرین ورود:</b> '+esc(date(user.last_sign_in_at))+'</p><p><b>وضعیت Auth:</b> '+esc(user.banned_until?date(user.banned_until):"بدون مسدودی Auth")+'</p><hr><b>محدودیت‌ها</b>'+restrictions+'<div style="padding:10px;border-radius:12px;background:#f2f7f9;line-height:2"><b>امکانات حساب</b><br>تیک آبی: ${user.blue_tick?"فعال":"ندارد"} · پرمیوم: ${user.premium_tick?"فعال":"ندارد"} · کاربر فعال: ${user.active_user?"فعال":"ندارد"}</div><button id="accountPrivilegesBtn" class="back" style="padding:11px;border:0;border-radius:10px;background:#e8f3f7;color:#3d86a8">✦ مدیریت امکانات، نشان‌ها و هدیهٔ توکن</button><button id="accountBanBtn" class="reject" style="padding:11px;border:0;border-radius:10px">⛔ بن / مسدودسازی حساب</button><button id="accountRestoreBtn" class="approve" style="padding:11px;border:0;border-radius:10px">✓ رفع بن و محدودیت‌ها</button></div>');
   $("#accountBanBtn").onclick=()=>banForm(user);
+  $("#accountPrivilegesBtn").onclick=()=>privilegesForm(user);
   $("#accountRestoreBtn").onclick=async()=>{
     const button=$("#accountRestoreBtn");
     const reason=await askReason({title:"رفع بن و محدودیت‌ها",description:"این عملیات مسدودی ورود و تمام محدودیت‌های فعال این حساب را لغو می‌کند.",label:"دلیل رفع بن",submitLabel:"تأیید رفع بن"});
@@ -111,6 +112,44 @@ function banForm(user){
       if(updated)openAccount(updated);else $("#adminCenterModal")?.remove();
     }catch(err){toast(err.message,true);button.disabled=false;button.textContent="تأیید بن حساب";}
   };
+}
+async function privilegesForm(user){
+  if(!["owner","admin"].includes(role))return;
+  const {data:badges,error:badgeError}=await client.from("badges").select("id,title,icon,active").order("title");
+  if(badgeError){toast("فهرست نشان‌ها دریافت نشد: "+badgeError.message,true);return;}
+  const badgeOptions=(badges||[]).map(b=>'<option value="'+esc(b.id)+'" '+(!b.active?'disabled':'')+'>'+esc((b.icon||"✦")+" "+b.title)+(!b.active?' · غیرفعال':'')+'</option>').join("");
+  modal("مدیریت امکانات · "+(user.display_name||"کاربر"),'<form id="accountPrivilegesForm" style="display:grid;gap:10px;font:12px Vazirmatn">'+
+    '<label>عملیات<select name="action" required style="display:block;width:100%;padding:11px;border:1px solid #dce7ec;border-radius:10px">'+
+    '<option value="grant_premium">اعطای پرمیوم</option><option value="revoke_premium">برداشتن پرمیوم</option><option value="grant_blue_tick">اعطای تیک آبی</option><option value="revoke_blue_tick">برداشتن تیک آبی</option><option value="grant_active_user">اعطای نشان کاربر فعال</option><option value="revoke_active_user">برداشتن نشان کاربر فعال</option><option value="grant_badge">اعطای نشان اختصاصی</option><option value="revoke_badge">برداشتن نشان اختصاصی</option><option value="grant_ai_tokens">هدیهٔ توکن هوش مصنوعی</option></select></label>'+
+    '<label>مدت پرمیوم (ساعت؛ خالی = دائمی)<input name="duration_hours" type="number" min="1" max="8760" placeholder="مثلاً ۷۲۰ برای ۳۰ روز" style="display:block;width:100%;padding:11px;border:1px solid #dce7ec;border-radius:10px"></label>'+
+    '<label>مقدار توکن هدیه<input name="tokens" type="number" min="1" max="100000" placeholder="۱ تا ۱۰۰٬۰۰۰" style="display:block;width:100%;padding:11px;border:1px solid #dce7ec;border-radius:10px"></label>'+
+    '<label>نشان اختصاصی<select name="badge_id" style="display:block;width:100%;padding:11px;border:1px solid #dce7ec;border-radius:10px">'+badgeOptions+'</select></label>'+
+    '<label>دلیل اقدام (اجباری)<textarea name="reason" minlength="5" maxlength="1000" required rows="3" style="display:block;width:100%;padding:11px;border:1px solid #dce7ec;border-radius:10px"></textarea></label>'+
+    '<small class="footnote">عملیات در سرور مجوزسنجی و در تاریخچهٔ مدیریتی ثبت می‌شود. لغو پرمیوم ممکن است ظاهرهای ویژه را به حالت پیش‌فرض برگرداند.</small><button type="submit" class="modal-submit">ثبت و تأیید عملیات</button></form>');
+  const form=$("#accountPrivilegesForm");if(!form)return;const actionSelect=form.elements.action;
+  const sync=()=>{form.elements.duration_hours.disabled=actionSelect.value!=="grant_premium";form.elements.tokens.disabled=actionSelect.value!=="grant_ai_tokens";form.elements.badge_id.disabled=!actionSelect.value.includes("_badge");};
+  actionSelect.addEventListener("change",sync);sync();
+  form.addEventListener("submit",async event=>{
+    event.preventDefault();const values=Object.fromEntries(new FormData(form));const action=String(values.action),reason=String(values.reason||"").trim();
+    if(reason.length<5){toast("دلیل اقدام باید حداقل ۵ نویسه باشد.",true);return;}
+    const tokens=Number(values.tokens||0);if(action==="grant_ai_tokens"&&(!Number.isInteger(tokens)||tokens<1||tokens>100000)){toast("مقدار توکن باید بین ۱ تا ۱۰۰٬۰۰۰ باشد.",true);return;}
+    const duration=Number(values.duration_hours||0);if(action==="grant_premium"&&values.duration_hours&&(!Number.isInteger(duration)||duration<1||duration>8760)){toast("مدت پرمیوم باید بین ۱ تا ۸۷۶۰ ساعت باشد.",true);return;}
+    if(action.includes("_badge")&&!values.badge_id){toast("برای مدیریت نشان، یک نشان انتخاب کن.",true);return;}
+    const submit=form.querySelector('button[type="submit"]');submit.disabled=true;submit.textContent="در حال ثبت و بررسی…";
+    try{
+      const payload={target_user_id:user.id,target_type:"user",action,reason};
+      if(action==="grant_premium"&&duration>0)payload.duration_hours=duration;
+      if(action==="grant_ai_tokens")payload.tokens=tokens;
+      if(action.includes("_badge"))payload.badge_id=String(values.badge_id);
+      const result=await callAction(payload);
+      const refreshed=await loadDirectory(currentPage),updated=refreshed?.find(item=>item.id===user.id);
+      if(!updated)throw new Error("عملیات ارسال شد اما وضعیت تازهٔ کاربر از سرور تأیید نشد؛ فهرست را بازخوانی کن.");
+      const checks={grant_premium:updated.premium_tick,revoke_premium:!updated.premium_tick,grant_blue_tick:updated.blue_tick,revoke_blue_tick:!updated.blue_tick,grant_active_user:updated.active_user,revoke_active_user:!updated.active_user};
+      if(Object.hasOwn(checks,action)&&!checks[action])throw new Error("وضعیت جدید در فهرست کاربران تأیید نشد.");
+      toast(action==="grant_ai_tokens"?"هدیهٔ "+tokens.toLocaleString("fa-IR")+" توکن ثبت شد.":"عملیات با موفقیت ثبت شد."+(result.audit_warning?" هشدار در ثبت تاریخچه وجود دارد.":""));
+      openAccount(updated);
+    }catch(error){toast(error.message||"عملیات ناموفق بود.",true);submit.disabled=false;submit.textContent="ثبت و تأیید عملیات";}
+  });
 }
 async function loadAppeals(){
   if(!["owner","admin","moderator"].includes(role))return;
