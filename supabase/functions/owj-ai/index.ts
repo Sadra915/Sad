@@ -49,7 +49,7 @@ Deno.serve(async req => {
     ]);
     if (recentPostsResult.error || roomsResult.error || weatherResult.error) throw new Error("Public context unavailable");
     const roomIds = (roomsResult.data ?? []).map(r => r.id);
-    const searchTerms = [...new Set(message.toLowerCase().split(/[^\\p{L}\\p{N}]+/u).filter((term: string) => term.length >= 3))].slice(0, 4);
+    const searchTerms = [...new Set(message.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((term: string) => term.length >= 3))].slice(0, 4);
     const postSearches = await Promise.all(searchTerms.map(term =>
       admin.from("posts").select("title,body,kind,city,published_at")
         .eq("status", "approved").eq("visibility", "public").is("deleted_at", null)
