@@ -176,11 +176,17 @@ function openLogin() {
   $("#adminLoginForm").addEventListener("submit", async event => {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(event.currentTarget));
-    const { error } = await supabase.auth.signInWithPassword({
-      email: String(data.email).trim(),
-      password: String(data.password),
+    const { data: response, error } = await supabase.functions.invoke("username-login", {
+      body: { identity: String(data.email).trim(), password: String(data.password) },
     });
-    if (error) return notice(error.message, true);
+    if (error || !response?.access_token || !response?.refresh_token) {
+      return notice(response?.error || error?.message || "ورود مدیر ناموفق بود.", true);
+    }
+    const sessionResult = await supabase.auth.setSession({
+      access_token: response.access_token,
+      refresh_token: response.refresh_token,
+    });
+    if (sessionResult.error) return notice("ساخت نشست مدیر ناموفق بود.", true);
     const valid = await ensureAdmin();
     if (!valid) return;
     closeModal();
