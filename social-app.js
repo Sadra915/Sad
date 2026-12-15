@@ -198,8 +198,9 @@ function switchView(view) {
 async function castPollVote(button) {
   if (!requireAuth() || !requireBackend()) return;
   button.disabled = true;
+  const pollId = button.dataset.pollId;
   const { error } = await supabase.from("post_poll_votes").insert({
-    poll_id: button.dataset.pollId,
+    poll_id: pollId,
     option_id: button.dataset.optionId,
     voter_id: currentUser.id,
   });
@@ -207,8 +208,36 @@ async function castPollVote(button) {
     button.disabled = false;
     return toast(error.code === "23505" ? "این گزینه را قبلاً انتخاب کرده‌ای." : error.message, true);
   }
+  const [votesResult, mineResult] = await Promise.all([
+    supabase.from("post_poll_votes").select("option_id").eq("poll_id", pollId),
+    supabase.from("post_poll_votes").select("option_id").eq("poll_id", pollId).eq("voter_id", currentUser.id),
+  ]);
+  if (votesResult.error || mineResult.error) {
+    toast("رأی ثبت شد؛ اما شمارش تازه دریافت نشد.", true);
+    return;
+  }
+  const counts = new Map();
+  for (const vote of votesResult.data ?? []) counts.set(vote.option_id, (counts.get(vote.option_id) ?? 0) + 1);
+  const mine = new Set((mineResult.data ?? []).map(vote => vote.option_id));
+  const total = (votesResult.data ?? []).length;
+  const poll = button.closest(".post-poll");
+  if (poll) {
+    const multi = poll.dataset.allowMultiple === "true";
+    const closed = poll.dataset.pollClosed === "true";
+    poll.querySelectorAll("[data-poll-vote]").forEach(option => {
+      const count = counts.get(option.dataset.optionId) ?? 0;
+      const percent = total ? Math.round(count / total * 100) : 0;
+      option.classList.toggle("selected", mine.has(option.dataset.optionId));
+      const bar = option.querySelector(".poll-bar");
+      const label = option.querySelector(".poll-count");
+      if (bar) bar.style.width = percent + "%";
+      if (label) label.textContent = percent.toLocaleString("fa-IR") + "٪ · " + count.toLocaleString("fa-IR");
+      option.disabled = closed || (!multi && mine.size > 0);
+    });
+    const totalLabel = poll.querySelector(".poll-total");
+    if (totalLabel) totalLabel.textContent = total.toLocaleString("fa-IR") + " رأی";
+  }
   toast("رأی تو ثبت شد.");
-  await loadFeed();
 }
 
 async function loadWeatherHub() {
@@ -1091,7 +1120,7 @@ function renderPoll(poll) {
   const closed = poll.ends_at && new Date(poll.ends_at).getTime() <= Date.now();
   const lockedSingle = !poll.allow_multiple && poll.myVotes?.length > 0;
   return `
-    <section class="post-poll" data-poll-id="${esc(poll.id)}">
+    <section class="post-poll" data-poll-id="${esc(poll.id)}" data-allow-multiple="${poll.allow_multiple ? "true" : "false"}" data-poll-closed="${closed ? "true" : "false"}">
       <div class="post-poll-head"><b>${esc(poll.question)}</b><small>${poll.allow_multiple ? "چندانتخابی" : "یک انتخاب"} ${closed ? "· پایان‌یافته" : ""}</small></div>
       ${poll.options.map(option => {
         const percent = total ? Math.round(option.count / total * 100) : 0;
@@ -1112,17 +1141,15 @@ async function renderPost(post, author, likes, liked, comments, commentProfiles 
     ? `<video class="post-video" src="${esc(safeUrl(mediaUrl))}" controls playsinline preload="metadata"></video>`
     : `<img class="post-media" src="${esc(safeUrl(mediaUrl))}" alt="${esc(post.title)}" loading="lazy" decoding="async">`) : "";
   const pollHtml = poll ? renderPoll(poll) : "";
-  const commentsHtml = comments.map(comment => {
-    const commentAuthor = commentProfiles.get(comment.author_id);
-    return `<div class="comment-line"><b>${esc(commentAuthor?.display_name || "کاربر اوج")} ${ticksMarkup(commentAuthor)}</b>${esc(comment.body)}<small class="comment-meta">${dateMetaMarkup(comment.created_at, comment.edited_at)}</small> <button class="post-report" data-report-type="comment" data-report-id="${esc(comment.id)}" data-reported-user-id="${esc(comment.author_id)}">گزارش</button></div>`;
-  }).join("");
+  const commentsHtml = comments.map(comment => renderCommentLine(comment, commentProfiles.get(comment.author_id))).join("");
   return `
     <article class="post-card" data-post-id="${esc(post.id)}" data-author-id="${esc(post.author_id)}">
       <header class="post-author">
-        ${avatar}
-        ${isExploreDetail
-          ? `<button type="button" class="post-author-meta post-author-profile" data-explore-profile="${esc(post.author_id)}"><b>${esc(author?.display_name || author?.username || "کاربر اوج")} ${ticksMarkup(author)}</b><small>@${esc(author?.username || "owj_user")} · ${dateMetaMarkup(post.published_at || post.created_at, post.edited_at)}</small></button>`
-          : `<div class="post-author-meta"><b>${esc(author?.display_name || author?.username || "کاربر اوج")} ${ticksMarkup(author)}</b><small>@${esc(author?.username || "owj_user")} · ${dateMetaMarkup(post.published_at || post.created_at, post.edited_at)}</small></div>`}
+        <button type="button" class="profile-avatar-trigger" data-explore-profile="${esc(post.author_id)}" aria-label="نمایش پروفایل ${esc(author?.display_name || author?.username || "کاربر")}">${avatar}</button>
+        <button type="button" class="post-author-meta post-author-profile" data-explore-profile="${esc(post.author_id)}">
+          <b>${esc(author?.display_name || author?.username || "کاربر اوج")} ${ticksMarkup(author)}</b>
+          <small>@${esc(author?.username || "owj_user")} · ${dateMetaMarkup(post.published_at || post.created_at, post.edited_at)}</small>
+        </button>
         ${!isOwnPost ? `<button class="follow-user ${isFollowing ? "following" : ""}" data-user-id="${esc(post.author_id)}">${isFollowing ? "دنبال می‌کنی" : "دنبال‌کردن"}</button>` : ""}
         <button class="more-button" data-report-type="post" data-report-id="${esc(post.id)}" aria-label="گزارش پست">•••</button>
       </header>
@@ -1144,6 +1171,14 @@ async function renderPost(post, author, likes, liked, comments, commentProfiles 
         ${post.comments_enabled === false ? '<p class="modal-hint">دیدگاه‌گذاری برای این پست غیرفعال است.</p>' : `<form class="comment-form" data-post-id="${esc(post.id)}"><input name="body" maxlength="1000" placeholder="دیدگاهت را بنویس…" required><button>ارسال</button></form>`}
       </div>
     </article>`;
+}
+function renderCommentLine(comment, author) {
+  return `<div class="comment-line" data-comment-id="${esc(comment.id)}">
+    <button type="button" class="comment-author-profile" data-explore-profile="${esc(comment.author_id)}">${esc(author?.display_name || author?.username || "کاربر اوج")} ${ticksMarkup(author)}</button>
+    ${esc(comment.body)}
+    <small class="comment-meta">${dateMetaMarkup(comment.created_at, comment.edited_at)}</small>
+    <button class="post-report" data-report-type="comment" data-report-id="${esc(comment.id)}" data-reported-user-id="${esc(comment.author_id)}">گزارش</button>
+  </div>`;
 }
 function kindLabel(kind) {
   return ({ general: "گزارش محلی", rain: "بارش", dust: "گردوغبار", snow: "برف", storm: "باد و طوفان" })[kind] || "گزارش";
