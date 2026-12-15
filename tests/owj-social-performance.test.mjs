@@ -90,12 +90,13 @@ test("community assets invalidate old browser caches after the incremental UI up
 
 test("Android WebView receives an app-only bottom inset while regular browsers keep the original layout", () => {
   for (const page of [home, community]) {
-    assert.ok(page.includes('document.documentElement.classList.add("android-webview")'));
+    assert.ok(page.includes("webview-mode.js?v=20261215b"));
     assert.ok(page.includes('/Android/i.test(ua)'));
     assert.ok(page.includes("webview-mode.js?v=20261215b"));
     assert.ok(page.includes('href="./' + (page === home ? "home.css" : "community.css") + '?v=20261215-webview2"'));
   }
 
+  assert.ok(webviewMode.includes('document.documentElement.classList.add("android-webview")'));
   assert.ok(homeStyles.includes("html.android-webview .mobile-nav"));
   assert.ok(homeStyles.includes("bottom: max(64px, env(safe-area-inset-bottom, 0px))"));
   assert.ok(styles.includes("html.android-webview .mobile-nav"));
