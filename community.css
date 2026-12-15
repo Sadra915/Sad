@@ -243,3 +243,18 @@ body.dark .owj-ai-shell{background:linear-gradient(145deg,rgba(30,54,67,.98),rgb
 body.dark .owj-ai-memory-clear{background:rgba(255,255,255,.06);color:#c4d9e3;border-color:#405864}
 body.dark .owj-ai-form textarea{background:rgba(20,35,45,.72)}
 @media(prefers-reduced-motion:reduce){.owj-ai-shell,.owj-ai-orb,.owj-ai-orb:after,.owj-ai-message,.owj-ai-shell:before,.owj-ai-shell:after{animation:none!important;transition:none!important}}
+
+
+.owj-ai-coming-soon[hidden]{display:none!important}
+.owj-ai-shell.is-coming-soon .owj-ai-intro,.owj-ai-shell.is-coming-soon .owj-ai-messages,.owj-ai-shell.is-coming-soon .owj-ai-form,.owj-ai-shell.is-coming-soon .owj-ai-disclaimer{filter:blur(5px);pointer-events:none;user-select:none}
+.owj-ai-coming-soon{position:absolute;inset:0;z-index:5;display:grid;place-items:center;padding:18px;background:rgba(242,249,252,.46);backdrop-filter:blur(9px);border-radius:inherit}
+.owj-ai-coming-card{width:min(100%,430px);padding:28px 22px;text-align:center;border:1px solid rgba(139,177,195,.34);border-radius:24px;background:rgba(255,255,255,.78);box-shadow:0 18px 55px rgba(65,112,139,.16);animation:owjAiShellIn .7s ease both}
+.owj-ai-coming-card>b{display:block;margin-top:12px;color:#547f98;font-size:14px}
+.owj-ai-coming-card h3{margin:10px 0 7px;color:#395e75;font-size:19px}
+.owj-ai-coming-card p{margin:0 auto 12px;max-width:320px;color:#718c9c;font-size:11px;line-height:2}
+.owj-ai-coming-card small{color:#8ba2af;font-size:9px}
+.owj-ai-coming-orb{display:grid;place-items:center;width:62px;height:62px;margin:auto;border-radius:21px;background:linear-gradient(135deg,#bdeaf1,#d9d0fa,#c6efd9);color:#598da5;font-size:32px;box-shadow:0 0 0 9px rgba(105,168,193,.09);animation:owjAiPulse 2.7s ease-in-out infinite,owjAiFloat 5s ease-in-out infinite}
+body.dark .owj-ai-coming-soon{background:rgba(13,27,37,.48)}
+body.dark .owj-ai-coming-card{background:rgba(31,50,63,.88);border-color:#405b69}
+body.dark .owj-ai-coming-card>b,body.dark .owj-ai-coming-card h3{color:#d2e5ed}
+body.dark .owj-ai-coming-card p,body.dark .owj-ai-coming-card small{color:#9fb7c3}
