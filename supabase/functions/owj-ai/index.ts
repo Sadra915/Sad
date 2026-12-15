@@ -495,7 +495,7 @@ Deno.serve(async req => {
         body: JSON.stringify({
           model: hasImage ? "qwen/qwen3.6-27b" : "openai/gpt-oss-20b",
           temperature: hasImage ? 0.25 : 0.35,
-          max_tokens: hasImage ? 1000 : 900,
+          max_tokens: 700, ...(hasImage ? { max_tokens: 1000 } : {}),
           messages,
           ...(useTools && !hasImage ? { tools: toolDefinitions, tool_choice: "auto", parallel_tool_calls: false } : {})
         })
@@ -550,7 +550,7 @@ Deno.serve(async req => {
           }
           const serialized = JSON.stringify(output ?? null).slice(0, 6500);
           const { error: logError } = await admin.from("owj_ai_tool_runs").insert({
-            user_id: userId, conversation_id: conversationId, tool_name: ["get_weather", "search_web", "search_owj_knowledge"].includes(toolName) ? toolName : "search_web",
+            user_id: userId, conversation_id: conversationId, tool_name: ["get_weather", "search_web", "search_owj_knowledge"].includes(toolName) ? toolName : "unknown",
             arguments: args, result_summary: serialized.slice(0, 1600), status, duration_ms: Math.max(0, Date.now() - startedAt)
           });
           if (logError) console.warn("Tool execution audit log failed", logError.message);
