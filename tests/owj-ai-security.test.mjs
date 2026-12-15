@@ -139,9 +139,10 @@ test("Owj AI enforces a provider-wide daily and per-minute budget", async () => 
   assert.match(globalQuota, /p_max_tokens > 8000/);
 });
 
-test("Owj AI rejects out-of-domain questions before consuming model quota", () => {
-  assert.match(edge, /const inScope =/);
-  assert.match(edge, /if \(!inScope\) return json\(422/);
+test("Owj AI supports general-purpose questions while retaining its weather identity", () => {
+  assert.match(edge, /دستیار عمومی و چندمنظوره/);
+  assert.doesNotMatch(edge, /if \(!inScope\) return json\(422/);
+  assert.match(edge, /cityMatch/);
 });
 
 test("anonymous users cannot read chat history or the public follow graph", async () => {
