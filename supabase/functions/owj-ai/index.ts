@@ -453,7 +453,7 @@ Deno.serve(async req => {
     const dedupe = (rows: Array<Record<string, unknown>>, key: string) => [...new Map(rows.map(row => [String(row[key]), row])).values()];
     const matchedPosts = dedupe(postSearches.flatMap(result => result.data ?? []) as Array<Record<string, unknown>>, "title");
     const matchedMessages = dedupe(chatSearches.flatMap(result => result.data ?? []) as Array<Record<string, unknown>>, "body");
-    const wantsWeather = hasImage ? Object.keys(SOUTH_KHORASAN_CITIES).some((city: string) => normalizedMessage.includes(city)) || /(?:در|شهر|منطقه)\\s+[\\p{L}]{2,30}/u.test(normalizedMessage) : /(هواشناسی|آب.?و.?هوا|هوای|دما|ابر|باران|بارش|برف|باد|گرد.?وغبار|پیش.?بینی|رطوبت|کیفیت هوا|سامانه)/iu.test(message);
+    const wantsWeather = hasImage ? Object.keys(SOUTH_KHORASAN_CITIES).some((city: string) => normalizedMessage.includes(city)) || /(?:در|شهر|منطقه)\s+[\p{L}]{2,30}/u.test(normalizedMessage) : /(هواشناسی|آب.?و.?هوا|هوای|دما|ابر|باران|بارش|برف|باد|گرد.?وغبار|پیش.?بینی|رطوبت|کیفیت هوا|سامانه)/iu.test(message);
     const wantsSearch = /(جستجو|جست‌وجو|بگرد|منبع|لینک|آخرین|جدیدترین|اطلاعات درباره|پیدا کن)/iu.test(message);
     const [liveWeather, searchResults, knowledgeResults] = await Promise.all([
       wantsWeather ? getLiveWeather(message) : Promise.resolve(null),
