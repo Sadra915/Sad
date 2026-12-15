@@ -79,5 +79,5 @@ test("user history endpoint restricts access to owner/admin and returns score, m
 });
 
 test("service worker cache version is bumped for the standalone AI assets", () => {
-  assert.match(worker, /owj-v56-poll-rpc/);
+  assert.match(worker, /owj-v57-ai-shortcut/);
 });
