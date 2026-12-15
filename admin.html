@@ -71,6 +71,7 @@ body.dark #adminModal section p,body.dark #adminModal section small,body.dark #a
   <button class="active" data-section="overview"><span>▦</span> نمای کلی</button>
   <button data-section="content"><span>▧</span> بررسی محتوا</button>
   <button data-section="reports"><span>⚑</span> گزارش‌های تخلف</button>
+  <button data-section="aiModeration" id="aiModerationNav" hidden><span>🤖</span> تخلفات دستیار هوشمند</button>
   <button data-section="users"><span>♙</span> کاربران</button>
   <button data-section="announcements" id="announcementsNav" hidden><span>✉</span> پیام همگانی</button>
   <button data-section="requests"><span>✦</span> درخواست تیک و پرمیوم</button>
@@ -98,6 +99,10 @@ body.dark #adminModal section p,body.dark #adminModal section small,body.dark #a
    
   </div>
   <div class="panel"><div class="section-title"><h2>رویدادهای مدیریتی</h2><small>فعالیت‌های ثبت‌شده</small></div><div class="activity"><p class="footnote">پس از ورود مدیر، رویدادهای واقعی از تاریخچهٔ مدیریتی بارگذاری می‌شوند.</p></div></div>
+ </section>
+ <section class="section panel" id="aiModeration" hidden style="scroll-margin-top:18px">
+  <div class="section-title"><div><h2>گزارش‌های رفتار نامناسب در دستیار اوج</h2><small>اخطارها، مسدودسازی ۲۴ ساعته و مصرف سهمیهٔ هوش مصنوعی</small></div></div>
+  <div id="aiModerationList"><p class="footnote">برای مشاهدهٔ گزارش‌ها وارد پنل مدیریت شوید.</p></div>
  </section>
  <section class="section panel" id="users"><div class="section-title"><h2>مدیریت کاربران</h2><small>پس از ورود مدیر، کاربران را جست‌وجو و مدیریت کن</small></div><p class="footnote">جست‌وجوی کاربران و اقدامات مدیریتی پس از احراز نقش نمایش داده می‌شوند.</p></section>
  <section class="section panel" id="announcements" hidden style="scroll-margin-top:18px">
@@ -141,6 +146,6 @@ document.querySelectorAll(".tabs").forEach(group=>group.addEventListener("click"
 </script>
 <script src="./runtime-config.js?v=20261213b"></script>
 <script type="module" src="./admin-app.js?v=20261215e"></script>
-<script type="module" src="./admin-user-center.js?v=20261215d"></script>
-<script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js?v=20261215d").catch(()=>{}));}</script>
+<script type="module" src="./admin-user-center.js?v=20261215e"></script>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js?v=20261215e").catch(()=>{}));}</script>
 </body></html>
