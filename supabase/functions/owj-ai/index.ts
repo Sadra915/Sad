@@ -18,6 +18,33 @@ const SOUTH_KHORASAN_CITIES: Record<string, string> = {
   "سه‌قلعه":"Seh Qaleh", "نیمبلوک":"Nimbuluk", "زهان":"Zohan", "اسفدن":"Esfadan",
   "گزیک":"Gazik", "عشق‌آباد":"Eshqabad", "دیهوک":"Deyhuk", "مود":"Mud"
 };
+async function searchKnowledge(question: string) {
+  const query = question.replace(/^(?:لطفاً\s*)?(?:جستجو کن|جستجو|پیدا کن|دربارهٔ|درباره|اطلاعات دربارهٔ|اطلاعات درباره)/u, "").trim().slice(0, 180) || question.slice(0, 180);
+  const braveKey = Deno.env.get("BRAVE_SEARCH_API_KEY");
+  if (braveKey) {
+    try {
+      const response = await fetch("https://api.search.brave.com/res/v1/web/search?" + new URLSearchParams({ q: query, count: "5" }), {
+        headers: { "X-Subscription-Token": braveKey, Accept: "application/json" },
+        signal: AbortSignal.timeout(7000)
+      });
+      if (response.ok) {
+        const data = await response.json();
+        return { provider: "Brave Search", query, results: (data.web?.results ?? []).slice(0, 5).map((item: any) => ({ title: item.title, url: item.url, description: item.description })) };
+      }
+    } catch (error) { console.warn("Brave search unavailable", error); }
+  }
+  try {
+    const response = await fetch("https://fa.wikipedia.org/w/api.php?" + new URLSearchParams({
+      action: "query", list: "search", srsearch: query, srlimit: "5", format: "json", origin: "*"
+    }), { signal: AbortSignal.timeout(6500) });
+    if (!response.ok) return null;
+    const data = await response.json();
+    return { provider: "ویکی‌پدیای فارسی", query, results: (data.query?.search ?? []).slice(0, 5).map((item: any) => ({
+      title: item.title, url: "https://fa.wikipedia.org/wiki/" + encodeURIComponent(String(item.title).replace(/ /g, "_")),
+      description: String(item.snippet ?? "").replace(/<[^>]*>/g, "")
+    })) };
+  } catch (error) { console.warn("Knowledge search unavailable", error); return null; }
+}
 async function getLiveWeather(question: string) {
   const knownCity = Object.keys(SOUTH_KHORASAN_CITIES).find((city: string) => question.includes(city));
   const cityMatch = question.match(/(?:هوای|آب.?و.?هوای|وضعیت(?:\s+هوای)?|پیش.?بینی(?:\s+هوای)?)\s+([آ-یA-Za-z\u0600-\u06FF][آ-یA-Za-z\u0600-\u06FF\s-]{1,35}?)(?:\s+(?:امروز|فردا|پس.?فردا|این هفته|را|رو|چطوره|چگونه|چیست)|[؟?،,.]|$)/u);
@@ -382,9 +409,15 @@ Deno.serve(async req => {
     const dedupe = (rows: Array<Record<string, unknown>>, key: string) => [...new Map(rows.map(row => [String(row[key]), row])).values()];
     const matchedPosts = dedupe(postSearches.flatMap(result => result.data ?? []) as Array<Record<string, unknown>>, "title");
     const matchedMessages = dedupe(chatSearches.flatMap(result => result.data ?? []) as Array<Record<string, unknown>>, "body");
-    const liveWeather = await getLiveWeather(message);
+    const wantsWeather = /(هواشناسی|آب.?و.?هوا|هوای|دما|باران|بارش|برف|باد|گرد.?وغبار|پیش.?بینی|رطوبت|کیفیت هوا)/iu.test(message);
+    const wantsSearch = /(جستجو|جست‌وجو|بگرد|منبع|لینک|آخرین|جدیدترین|اطلاعات درباره|پیدا کن)/iu.test(message);
+    const [liveWeather, searchResults] = await Promise.all([
+      wantsWeather ? getLiveWeather(message) : Promise.resolve(null),
+      wantsSearch ? searchKnowledge(message) : Promise.resolve(null)
+    ]);
     const context = JSON.stringify({
       live_weather_forecast: liveWeather,
+      search_results: searchResults,
       matching_approved_public_posts: matchedPosts.slice(0, 8),
       recent_approved_public_posts: recentPostsResult.data ?? [],
       verified_weather_reports: weatherResult.data ?? [],
