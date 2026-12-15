@@ -560,6 +560,7 @@ Deno.serve(async (req: Request) => {
       target_id: targetId,
       audit_warning: auditWarning,
       badge_verified: badgeVerified,
+      metadata: actionMetadata,
     });
   } catch (error) {
     const err = error as { message?: string; code?: string; details?: string };
