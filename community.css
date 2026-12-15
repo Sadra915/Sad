@@ -214,3 +214,5 @@ body.dark .owj-ai-shell{background:#22343f;border-color:#3a505d}body.dark .owj-a
 .notification-item p{font-size:10px;line-height:1.8;color:var(--muted,#7f929f);margin:4px 0}
 .notification-item small{font-size:8px;color:#9aabb5}
 .notification-item button{flex-shrink:0;border:0;border-radius:8px;padding:6px 9px;background:#e8f3f7;color:#4c8eaa;font:10px Vazirmatn}
+
+.release-version{display:inline-flex;align-items:center;justify-content:center;padding:5px 8px;border:1px solid var(--line,#dce7ec);border-radius:999px;color:var(--muted,#78909c);font-size:9px;white-space:nowrap}
