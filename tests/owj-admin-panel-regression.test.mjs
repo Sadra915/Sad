@@ -55,8 +55,8 @@ test("admin moderation actions use in-panel forms instead of browser prompt dial
   assert.ok(admin.includes("function askAdminConfirm("));
   assert.ok(adminUserCenter.includes("function askReason("));
   assert.ok(adminUserCenter.includes("async function reviewAppeal(id,status,triggerButton)"));
-  assert.ok(adminUserCenter.includes("action:\\"restore\\""));
-  assert.ok(adminUserCenter.includes("action:\\"resolve_appeal\\""));
+  assert.ok(adminUserCenter.includes('action:"restore"'));
+  assert.ok(adminUserCenter.includes('action:"resolve_appeal"'));
   assert.ok(adminUserCenter.includes("در حال ثبت…"));
 });
 
