@@ -14,7 +14,8 @@ const WMO_FA: Record<number, string> = {
   95:"رعدوبرق",96:"رعدوبرق همراه تگرگ خفیف",99:"رعدوبرق همراه تگرگ شدید"
 };
 async function getLiveWeather(question: string) {
-  const requestedCity = SOUTH_KHORASAN_CITIES.find(city => question.includes(city)) ?? "بیرجند";
+  const requestedCity = Object.keys(SOUTH_KHORASAN_CITIES).find(city => question.includes(city)) ?? "بیرجند";
+  const providerCity = SOUTH_KHORASAN_CITIES[requestedCity] ?? "Birjand";
   try {
     const geoUrl = "https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(requestedCity) + "&count=5&language=fa&format=json";
     const geoResponse = await fetch(geoUrl, { signal: AbortSignal.timeout(7000) });
