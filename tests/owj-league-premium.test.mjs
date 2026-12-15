@@ -42,7 +42,7 @@ test("league and premium screens are connected to real data", () => {
   assert.match(community, /id="view-league"/);
   assert.match(community, /id="requestBlueTick"/);
   assert.match(social, /async function loadLeague\(\)/);
-  assert.match(social, /league_weekly_scores/);
+  assert.match(social, /league_public_leaderboard/);
   assert.match(styles, /\.league-row/);
   assert.ok(sw.includes("owj-v"));
 });
