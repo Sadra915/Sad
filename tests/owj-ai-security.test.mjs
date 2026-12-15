@@ -224,3 +224,17 @@ test("AI long-term memory is private, account-scoped and user-clearable", async 
   assert.match(edge, /get_owj_ai_memory/);
   assert.match(ai, /owjAiClearMemory/);
 });
+
+test("AI abuse handling blocks repeat offenders, burns their quota and creates admin-visible reports", async () => {
+  const quota = await read("../supabase/migrations/20261216000000_owj_ai_three_day_quota_and_token_grants.sql");
+  const adminHtml = await read("../admin.html");
+  const adminApp = await read("../admin-app.js");
+  assert.match(edge, /register_owj_ai_abuse/);
+  assert.match(edge, /get_owj_ai_block_status/);
+  assert.match(edge, /abusiveTerms/);
+  assert.match(quota, /owj_ai_moderation_reports/);
+  assert.match(quota, /reserved_tokens = 250000/);
+  assert.match(quota, /interval '24 hours'/);
+  assert.match(adminHtml, /id="aiModeration"/);
+  assert.match(adminApp, /loadAiModerationQueue/);
+});
