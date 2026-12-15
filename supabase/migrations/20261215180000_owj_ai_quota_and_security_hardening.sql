@@ -48,3 +48,33 @@ grant select (id, username, display_name, bio, avatar_path, blue_tick, premium_t
 -- Hide internal moderation metadata from the public Data API while retaining public post fields.
 revoke select on public.posts from anon, authenticated;
 grant select (id, author_id, title, body, kind, city, media_path, status, created_at, media_type, media_size_bytes, visibility, comments_enabled, view_count, edited_at, deleted_at, published_at, location_label, weather_verified, weather_verified_at) on public.posts to anon, authenticated;
+
+
+-- Poll voter identities are private; expose only aggregate counts and the caller's own choices.
+create or replace function public.get_owj_poll_results(p_poll_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare v_result jsonb;
+begin
+  if not exists (
+    select 1 from public.post_polls pp join public.posts p on p.id = pp.post_id
+    where pp.id = p_poll_id and p.status = 'approved' and p.deleted_at is null and p.visibility = 'public'
+  ) then
+    raise exception 'poll_not_available' using errcode = '42501';
+  end if;
+  select jsonb_build_object(
+    'options', coalesce((select jsonb_agg(jsonb_build_object('id', po.id, 'text', po.option_text, 'votes', coalesce(v.cnt,0)) order by po.position)
+      from public.post_poll_options po left join (select option_id, count(*)::integer cnt from public.post_poll_votes where poll_id = p_poll_id group by option_id) v on v.option_id = po.id where po.poll_id = p_poll_id), '[]'::jsonb),
+    'total_votes', (select count(*)::integer from public.post_poll_votes where poll_id = p_poll_id),
+    'my_votes', coalesce((select jsonb_agg(option_id) from public.post_poll_votes where poll_id = p_poll_id and voter_id = auth.uid()), '[]'::jsonb)
+  ) into v_result;
+  return v_result;
+end;
+$$;
+revoke all on function public.get_owj_poll_results(uuid) from public;
+grant execute on function public.get_owj_poll_results(uuid) to anon, authenticated;
+revoke select on public.post_poll_votes from anon, authenticated;
+drop policy if exists "post poll votes visible read" on public.post_poll_votes;
