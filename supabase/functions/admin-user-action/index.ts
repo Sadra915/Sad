@@ -33,7 +33,7 @@ const moderatorActions = new Set([
 
 const administratorActions = new Set([
   "grant_premium", "revoke_premium", "grant_blue_tick", "revoke_blue_tick",
-  "grant_active_user", "revoke_active_user", "grant_badge", "revoke_badge", "broadcast",
+  "grant_active_user", "revoke_active_user", "grant_badge", "revoke_badge", "grant_ai_tokens", "broadcast",
 ]);
 
 function validUuid(value: unknown): value is string {
@@ -193,6 +193,12 @@ Deno.serve(async (req: Request) => {
         (targetType !== "post" || !validUuid(targetId))) {
       return json(400, { error: "برای بررسی باید یک پست معتبر انتخاب شود." });
     }
+    if (action === "grant_ai_tokens" && (
+        !targetUserId || !Number.isInteger(Number(body.tokens)) ||
+        Number(body.tokens) < 1 || Number(body.tokens) > 100000
+    )) {
+      return json(400, { error: "مقدار توکن هدیه باید بین ۱ تا ۱۰۰٬۰۰۰ باشد." });
+    }
     if (action === "broadcast" && (
         targetType !== "system" || targetId !== null ||
         typeof body.title !== "string" || !body.title.trim() || body.title.trim().length > 120 ||
@@ -235,7 +241,17 @@ Deno.serve(async (req: Request) => {
     let actionMetadata: Record<string, unknown> = {};
     let badgeVerified: boolean | null = null;
 
-    if (action === "verify_weather_post" || action === "unverify_weather_post") {
+    if (action === "grant_ai_tokens") {
+      stage = "grant_ai_tokens";
+      const { data: totalTokens, error: grantError } = await admin.rpc("grant_owj_ai_tokens", {
+        p_user_id: targetUserId,
+        p_tokens: Number(body.tokens),
+        p_reason: reason,
+        p_admin_id: callerData.user.id,
+      });
+      if (grantError) throw grantError;
+      actionMetadata = { granted_tokens: Number(body.tokens), period_total_tokens: Number(totalTokens ?? 0), reset_cycle_days: 3 };
+    } else if (action === "verify_weather_post" || action === "unverify_weather_post") {
       const verified = action === "verify_weather_post";
       const { data: post, error: postError } = await admin.from("posts")
         .select("id,author_id,kind,weather_verified")
