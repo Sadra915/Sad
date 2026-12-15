@@ -239,3 +239,10 @@ test("AI abuse handling blocks repeat offenders, burns their quota and creates a
   assert.match(adminHtml, /id="aiModeration"/);
   assert.match(adminApp, /loadAiModerationQueue/);
 });
+
+test("failed AI provider requests release reserved tokens and request slots", async () => {
+  const quotaFix = await read("../supabase/migrations/20261216020000_owj_ai_failed_request_quota_release.sql");
+  assert.match(quotaFix, /p_actual_tokens = 0 then greatest\(0, requests - 1\)/);
+  assert.match(edge, /releaseQuotaReservations/);
+  assert.match(edge, /p_actual_tokens: actualTokens/);
+});
