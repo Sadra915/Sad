@@ -11,6 +11,7 @@ const send = $("#owjAiSend");
 const messages = $("#owjAiMessages");
 const quota = $("#owjAiQuota");
 const history = [];
+let conversationId = localStorage.getItem("owj-ai-conversation-id") || null;
 let busy = false;
 let aiReady = false;
 const aiShell = form?.closest(".owj-ai-shell");
@@ -50,15 +51,19 @@ form?.addEventListener("submit", async event => {
   const pending = document.createElement("article"); pending.className = "owj-ai-message assistant"; pending.textContent = "در حال بررسی اطلاعات اوج…"; messages.append(pending);
   try {
     const { data: { session } } = await client.auth.getSession();
+    const ownerKey = "owj-ai-conversation-owner";
+    if (session?.user?.id && localStorage.getItem(ownerKey) && localStorage.getItem(ownerKey) !== session.user.id) { conversationId = null; localStorage.removeItem("owj-ai-conversation-id"); }
+    if (session?.user?.id) localStorage.setItem(ownerKey, session.user.id);
     const response = await fetch(cfg.supabaseUrl + "/functions/v1/owj-ai", {
       method: "POST",
       headers: { "Content-Type": "application/json", apikey: cfg.publishableKey, Authorization: "Bearer " + (session?.access_token || cfg.publishableKey) },
-      body: JSON.stringify({ message: question, history: history.slice(-6) }),
+      body: JSON.stringify({ message: question, conversation_id: conversationId, history: history.slice(-8) }),
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.error || (response.status === 429 ? "سهمیهٔ این دوره تمام شده؛ بعداً دوباره امتحان کن." : "پاسخ‌گویی موقتاً در دسترس نیست."));
     pending.remove();
     const answer = String(result.answer || "پاسخی دریافت نشد."); addMessage("assistant", answer);
+    if (result.conversation_id) { conversationId = result.conversation_id; localStorage.setItem("owj-ai-conversation-id", conversationId); }
     history.push({ role: "user", content: question }, { role: "assistant", content: answer });
     if (quota && result.remaining_requests != null) quota.textContent = "مانده دوره: " + result.remaining_requests + " درخواست";
   } catch (error) { pending.remove(); addMessage("assistant", error.message || "خطای ارتباط با دستیار."); }

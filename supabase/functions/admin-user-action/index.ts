@@ -33,7 +33,7 @@ const moderatorActions = new Set([
 
 const administratorActions = new Set([
   "grant_premium", "revoke_premium", "grant_blue_tick", "revoke_blue_tick",
-  "grant_active_user", "revoke_active_user", "grant_badge", "revoke_badge", "grant_ai_tokens", "broadcast",
+  "grant_active_user", "revoke_active_user", "grant_badge", "revoke_badge", "grant_ai_tokens", "adjust_score", "broadcast",
 ]);
 
 function validUuid(value: unknown): value is string {
@@ -193,6 +193,10 @@ Deno.serve(async (req: Request) => {
         (targetType !== "post" || !validUuid(targetId))) {
       return json(400, { error: "برای بررسی باید یک پست معتبر انتخاب شود." });
     }
+    if (action === "adjust_score" && (
+        !targetUserId || !Number.isInteger(Number(body.points)) || Number(body.points) < 0 || Number(body.points) > 1000000 ||
+        !["league", "reputation", "both"].includes(String(body.score_type ?? "league"))
+    )) return json(400, { error: "مقدار یا نوع امتیاز معتبر نیست." });
     if (action === "grant_ai_tokens" && (
         !targetUserId || !Number.isInteger(Number(body.tokens)) ||
         Number(body.tokens) < 1 || Number(body.tokens) > 100000
@@ -241,7 +245,40 @@ Deno.serve(async (req: Request) => {
     let actionMetadata: Record<string, unknown> = {};
     let badgeVerified: boolean | null = null;
 
-    if (action === "grant_ai_tokens") {
+    if (action === "adjust_score") {
+      stage = "adjust_score";
+      const scoreType = String(body.score_type ?? "league");
+      const nextPoints = Number(body.points);
+      const scoreMetadata: Record<string, unknown> = { score_type: scoreType, points: nextPoints };
+      if (scoreType === "league" || scoreType === "both") {
+        const nowDate = new Date();
+        const weekday = (nowDate.getUTCDay() + 6) % 7;
+        nowDate.setUTCDate(nowDate.getUTCDate() - weekday);
+        const weekStart = nowDate.toISOString().slice(0, 10);
+        const { data: previousScore, error: scoreLookupError } = await admin.from("league_weekly_scores")
+          .select("points,contribution_count").eq("user_id", targetUserId).eq("week_start", weekStart).maybeSingle();
+        if (scoreLookupError) throw scoreLookupError;
+        const { error: scoreUpdateError } = await admin.from("league_weekly_scores").upsert({
+          user_id: targetUserId, week_start: weekStart, points: nextPoints,
+          contribution_count: Number(previousScore?.contribution_count ?? 0), updated_at: now,
+        }, { onConflict: "week_start,user_id" });
+        if (scoreUpdateError) throw scoreUpdateError;
+        scoreMetadata.week_start = weekStart;
+        scoreMetadata.previous_league_points = Number(previousScore?.points ?? 0);
+        scoreMetadata.league_points = nextPoints;
+      }
+      if (scoreType === "reputation" || scoreType === "both") {
+        const { data: previousProfile, error: profileLookupError } = await admin.from("profiles")
+          .select("reputation").eq("id", targetUserId).maybeSingle();
+        if (profileLookupError || !previousProfile) throw profileLookupError ?? new Error("profile_not_found");
+        const { error: reputationUpdateError } = await admin.from("profiles")
+          .update({ reputation: nextPoints }).eq("id", targetUserId);
+        if (reputationUpdateError) throw reputationUpdateError;
+        scoreMetadata.previous_reputation = Number(previousProfile.reputation ?? 0);
+        scoreMetadata.reputation = nextPoints;
+      }
+      actionMetadata = scoreMetadata;
+    } else if (action === "grant_ai_tokens") {
       stage = "grant_ai_tokens";
       const { data: totalTokens, error: grantError } = await admin.rpc("grant_owj_ai_tokens", {
         p_user_id: targetUserId,
