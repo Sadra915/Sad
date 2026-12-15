@@ -1,0 +1,51 @@
+create or replace function private.notify_content_report_parties()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare v_reason text; v_status text;
+begin
+  v_reason := case new.reason
+    when 'spam' then 'اسپم یا تبلیغات ناخواسته'
+    when 'harassment' then 'آزار یا توهین'
+    when 'hate' then 'محتوای نفرت‌پراکن'
+    when 'impersonation' then 'جعل هویت'
+    when 'privacy' then 'نقض حریم خصوصی'
+    when 'misinformation' then 'اطلاعات نادرست'
+    when 'fake_weather_alert' then 'هشدار هواشناسی نادرست'
+    when 'unsafe_ad' then 'تبلیغ ناامن'
+    when 'nudity' then 'محتوای جنسی نامناسب'
+    when 'violence' then 'محتوای خشونت‌آمیز'
+    when 'scam' then 'کلاهبرداری'
+    else 'سایر موارد'
+  end;
+  if tg_op = 'INSERT' then
+    if new.reported_user_id is not null and new.reported_user_id <> new.reporter_id then
+      insert into public.notifications(recipient_id, event_type, entity_type, entity_id, title, body)
+      values (new.reported_user_id, 'restriction', 'report', new.id, 'اطلاعیهٔ بررسی محتوا',
+        'دربارهٔ یکی از محتواهای مرتبط با حساب شما گزارشی با موضوع «' || v_reason || '» ثبت شده است. این گزارش هنوز به معنی اثبات تخلف نیست و برای بررسی به تیم اوج ارجاع شده است.');
+    end if;
+    return new;
+  end if;
+  if new.status is distinct from old.status then
+    v_status := case new.status
+      when 'in_review' then 'گزارش وارد مرحلهٔ بررسی شد.'
+      when 'resolved' then 'بررسی گزارش به پایان رسید.'
+      when 'dismissed' then 'گزارش پس از بررسی رد شد.'
+      else 'وضعیت گزارش تغییر کرد.'
+    end;
+    insert into public.notifications(recipient_id, event_type, entity_type, entity_id, title, body)
+    values (new.reporter_id, 'report_update', 'report', new.id, 'به‌روزرسانی گزارش شما', v_status);
+    if new.reported_user_id is not null and new.reported_user_id <> new.reporter_id then
+      insert into public.notifications(recipient_id, event_type, entity_type, entity_id, title, body)
+      values (new.reported_user_id, 'report_update', 'report', new.id, 'به‌روزرسانی بررسی محتوا',
+        case new.status when 'resolved' then 'بررسی گزارش مرتبط با محتوای شما به پایان رسید.'
+          when 'dismissed' then 'گزارش مرتبط با محتوای شما پس از بررسی رد شد.'
+          else 'وضعیت بررسی گزارش مرتبط با محتوای شما به‌روزرسانی شد.' end);
+    end if;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function private.notify_content_report_parties() from public, anon, authenticated;
