@@ -62,3 +62,38 @@ drop trigger if exists content_report_notification_trigger on public.content_rep
 create trigger content_report_notification_trigger
 after insert or update of status on public.content_reports
 for each row execute function private.notify_content_report_parties();
+
+-- Atomic per-account daily report quota to stop report flooding.
+create table if not exists private.content_report_daily_usage (
+  reporter_id uuid not null references auth.users(id) on delete cascade,
+  usage_day date not null,
+  report_count integer not null default 0 check (report_count >= 0),
+  primary key (reporter_id, usage_day)
+);
+revoke all on private.content_report_daily_usage from public, anon, authenticated;
+
+create or replace function private.enforce_content_report_daily_limit()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare v_count integer;
+begin
+  insert into private.content_report_daily_usage(reporter_id, usage_day, report_count)
+  values (new.reporter_id, timezone('utc', now())::date, 1)
+  on conflict (reporter_id, usage_day) do update
+    set report_count = private.content_report_daily_usage.report_count + 1
+    where private.content_report_daily_usage.report_count < 10
+  returning report_count into v_count;
+  if not found then
+    raise exception 'daily_report_limit_reached' using errcode = 'P0001';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function private.enforce_content_report_daily_limit() from public, anon, authenticated;
+drop trigger if exists content_report_daily_limit_trigger on public.content_reports;
+create trigger content_report_daily_limit_trigger
+before insert on public.content_reports
+for each row execute function private.enforce_content_report_daily_limit();
