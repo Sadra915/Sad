@@ -196,7 +196,7 @@ Deno.serve(async (req: Request) => {
     if (action === "broadcast" && (
         targetType !== "system" || targetId !== null ||
         typeof body.title !== "string" || !body.title.trim() || body.title.trim().length > 120 ||
-        typeof body.message !== "string" || !body.message.trim() || body.message.trim().length > 500
+        typeof body.message !== "string" || !body.message.trim() || body.message.trim().length > 500 || body.confirm_all !== true
     )) {
       return json(400, { error: "عنوان یا متن پیام همگانی معتبر نیست." });
     }
