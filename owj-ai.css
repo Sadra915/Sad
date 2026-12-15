@@ -74,3 +74,53 @@ body.dark .secure-label,body.dark .quota-label{color:#7894a4}body.dark .quota-la
 body.dark .insight-heading{color:#a8d8e5}body.dark .insight-heading small,body.dark .core-caption p,body.dark .feature-list small,body.dark .insight-bottom small{color:#809b9d}body.dark .core-ring{border-color:rgba(110,207,226,.2)}body.dark .core-center{background:linear-gradient(145deg,rgba(100,219,229,.2),rgba(101,124,203,.15));border-color:rgba(132,218,233,.27);color:#8de9ed}
 body.dark .insight-divider{background:var(--line)}body.dark .feature-icon{background:rgba(109,224,233,.1);color:#8de9ed}body.dark .insight-bottom{background:rgba(107,226,182,.07);border-color:rgba(107,226,182,.13)}body.dark .insight-bottom b{color:#a8e5d0}body.dark .shield{background:rgba(107,226,182,.12);color:#78dfb5}
 @media(prefers-reduced-motion:reduce){.glow,.hero-emblem,.hero-orbit,.hero-orbit:before{animation:none!important}}
+
+
+/* OWJ AI — quiet, minimal interface pass (preserve the existing OWJ palette). */
+.ai-layout{grid-template-columns:220px minmax(0,1fr);gap:18px;max-width:1320px;padding:22px clamp(16px,3vw,40px)}
+.insight-rail{display:none!important}
+.history-rail{padding:16px 13px;border-radius:18px;box-shadow:0 10px 30px rgba(35,81,112,.045);background:rgba(255,255,255,.72);min-height:calc(100vh - 120px)}
+.chat-stage{padding:0 8px}
+.stage-topline{height:34px}
+.welcome-panel{padding:18px 10px 12px;animation:rise .45s ease both}
+.hero-eyebrow{font-size:9px;padding:6px 11px}
+.hero-title-wrap{height:88px;margin:2px auto 0}
+.hero-emblem{width:64px;height:64px;border-radius:21px;box-shadow:0 8px 24px rgba(91,157,190,.12);animation:float 6s ease-in-out infinite}
+.hero-emblem svg{width:45px}
+.hero-orbit{width:88px;height:88px;opacity:.45}
+.orbit-b{width:106px;height:66px}
+.welcome-panel h1{font-size:clamp(25px,3.3vw,36px);letter-spacing:-.8px}
+.hero-description{font-size:10px;margin:6px auto 16px;max-width:440px}
+.suggestion-grid{max-width:590px;gap:8px}
+.suggestion{padding:9px 11px;border-radius:12px;box-shadow:none;transition:transform .2s ease,border-color .2s ease,background .2s ease}
+.suggestion:hover{transform:translateY(-2px)}
+.suggestion-icon{width:31px;height:31px;border-radius:10px;font-size:16px}
+.conversation-area,.composer-wrap{max-width:740px}
+.messages{gap:13px;padding:10px 0 15px}
+.message{animation:messageIn .24s ease both}
+.assistant-avatar{width:29px;height:29px;border-radius:10px}
+.message-content{padding:9px 12px;border-radius:13px;box-shadow:0 5px 16px rgba(35,81,112,.035)}
+.message-content p{font-size:11px;line-height:1.95}
+.composer-wrap{margin:10px auto 0}
+.composer{padding:9px 11px 8px;border-radius:15px;box-shadow:0 8px 25px rgba(35,81,112,.065);backdrop-filter:blur(14px)}
+.composer-bottom button{width:33px;height:33px;border-radius:10px}
+.composer-note{font-size:8px;margin-top:7px}
+.glow{filter:blur(115px);opacity:.13}
+@media(max-width:1150px){.ai-layout{grid-template-columns:210px minmax(0,1fr)}}
+@media(max-width:760px){
+ .ai-layout{padding:9px 11px 16px;gap:9px}
+ .history-rail{border-radius:15px;padding:9px 10px;box-shadow:0 6px 18px rgba(35,81,112,.04)}
+ .chat-stage{padding:0;min-height:calc(100vh - 210px)}
+ .welcome-panel{padding:15px 3px 8px}
+ .hero-title-wrap{height:78px}
+ .hero-emblem{width:58px;height:58px;border-radius:18px}
+ .hero-emblem svg{width:41px}
+ .hero-orbit{width:78px;height:78px}
+ .orbit-b{width:94px;height:58px}
+ .welcome-panel h1{font-size:28px}
+ .suggestion{padding:8px;border-radius:11px}
+ .messages{gap:10px}
+ .message-content{padding:8px 10px}
+ .composer{border-radius:14px}
+}
+@media(prefers-reduced-motion:reduce){.welcome-panel,.message,.hero-emblem{animation:none!important}}
