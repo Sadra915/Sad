@@ -441,6 +441,7 @@ Deno.serve(async req => {
       if (memorySaveError) console.warn("Owj AI memory save failed", memorySaveError.message);
     }
     await releaseQuotaReservations?.(actualTokens);
+    remainingTokens = Math.max(0, remainingTokens + 4500 - actualTokens);
     return json(200, { answer, model: "openai/gpt-oss-20b", usage: result.usage ?? null, remaining_requests: remainingRequests, remaining_tokens: remainingTokens, account_tier: isPremium ? "premium" : userId ? "free" : "guest", memory_enabled: !!userId, remembered_name: rememberedName, conversation_id: conversationId, history_saved: historySaved }, origin);
   } catch (error) {
     try { await releaseQuotaReservations?.(); } catch (settleError) { console.error("AI quota reservation release failed", settleError); }
