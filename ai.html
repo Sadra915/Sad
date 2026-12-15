@@ -10,7 +10,7 @@
   <script src="./runtime-config.js"></script>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/vazirmatn@33.0.3/Vazirmatn-font-face.css">
-  <link rel="stylesheet" href="./owj-ai.css?v=20261215-minimal2">
+  <link rel="stylesheet" href="./owj-ai.css?v=20261216-token-live">
   <style id="ai-minimal-fallback">
     .ai-layout{grid-template-columns:210px minmax(0,1fr)!important;max-width:1320px!important;gap:18px!important}
     .insight-rail{display:none!important}
@@ -102,7 +102,7 @@
       <div class="composer-wrap">
         <form id="chatForm" class="composer">
           <textarea id="chatInput" rows="1" maxlength="1200" placeholder="از آسمان شهرت بپرس…"></textarea>
-          <div class="composer-bottom"><div class="composer-tools"><span class="secure-label"><span>⌑</span> گفتگوی امن و خصوصی</span><span id="quotaLabel" class="quota-label">سهمیهٔ هوشمند</span></div><button id="sendButton" type="submit" aria-label="ارسال پیام"><svg viewBox="0 0 24 24"><path d="m5 12 14-7-4 14-3-6-7-1Z"/><path d="m12 13 7-8"/></svg></button></div>
+          <div class="composer-bottom"><div class="composer-tools"><span class="secure-label"><span>⌑</span> گفتگوی امن و خصوصی</span><span id="quotaLabel" class="quota-label" data-state="loading" aria-live="polite">در حال دریافت موجودی توکن…</span></div><button id="sendButton" type="submit" aria-label="ارسال پیام"><svg viewBox="0 0 24 24"><path d="m5 12 14-7-4 14-3-6-7-1Z"/><path d="m12 13 7-8"/></svg></button></div>
         </form>
         <p class="composer-note">پاسخ‌های هوش مصنوعی ممکن است خطا داشته باشند؛ برای هشدارهای رسمی، اطلاعیه‌های سازمان هواشناسی را بررسی کن.</p>
       </div>
@@ -121,6 +121,6 @@
       <div class="insight-bottom"><span class="shield">✓</span><p><b>محافظت سمت سرور</b><small>دسترسی تاریخچه با احراز هویت و بررسی مالکیت گفتگو</small></p></div>
     </aside>
   </main>
-  <script type="module" src="./owj-ai-page.js?v=20261216-token-balance"></script>
+  <script type="module" src="./owj-ai-page.js?v=20261216-token-live"></script>
 </body>
 </html>
