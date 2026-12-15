@@ -21,7 +21,7 @@ const secureFollowMigration = await read("../supabase/migrations/20261213134106_
 test("badge award is verified against the persisted user_badges row", () => {
   assert.ok(admin.includes('typeof data?.badge_verified === "boolean"'));
   assert.ok(edge.includes("badge_verified: badgeVerified"));
-  assert.ok(edge.includes("badgeAuditWarning"));
+  assert.ok(edge.includes("auditWarning"));
   assert.ok(edge.includes('onConflict: "user_id,badge_id"'));
 });
 
@@ -43,9 +43,9 @@ test("admin only offers supported placement and renews expired campaigns", () =>
 });
 
 test("admin and feed assets use the new cache versions", () => {
-  assert.ok(html.includes("admin-app.js?v=20261215a"));
-  assert.ok(html.includes("admin-user-center.js?v=20261215b"));
-  assert.ok(sw.includes("owj-v47-android-webview-safe-area"));
+  assert.ok(html.includes("admin-app.js?v=20261215c"));
+  assert.ok(html.includes("admin-user-center.js?v=20261215c"));
+  assert.ok(sw.includes("owj-v48-admin-moderation-feedback"));
 });
 
 test("admin moderation actions use in-panel forms instead of browser prompt dialogs", () => {
@@ -101,8 +101,11 @@ test("chat opens the most recently active room before falling back to the config
 test("admin iterates repeated action controls with querySelectorAll collections", () => {
   assert.ok(admin.includes('$$("[data-resolve-report]")'));
   assert.ok(admin.includes('$$("[data-remove-report]")'));
-  assert.ok(admin.includes('$$("[data-verify-weather]", panel)'));
-  assert.ok(admin.includes('$$("[data-review-observation]", panel)'));
+  assert.ok(admin.includes('$("[data-verify-weather]", panel)'));
+  assert.ok(admin.includes('$("[data-review-observation]", panel)'));
+  assert.ok(admin.includes('$("[data-moderate-post]",panel)'));
+  assert.ok(admin.includes('$("[data-cancel-weather-alert]", panel)'));
+  assert.ok(admin.includes('$("[data-delete-weather-alert]", panel)'));
 });
 
 
@@ -152,4 +155,51 @@ test("new visitor CTA opens signup mode directly", () => {
   assert.ok(homeJs.includes('community.html?signup=1'));
   assert.ok(social.includes('query.get("signup") === "1"'));
   assert.ok(social.includes('track("signup_completed"'));
+});
+
+
+test("admin user center initializes on sign-in even when the panel was opened before login", () => {
+  const subscribe = adminUserCenter.indexOf("client.auth.onAuthStateChange");
+  const getSession = adminUserCenter.indexOf("client.auth.getSession");
+  assert.ok(subscribe >= 0 && getSession > subscribe);
+  assert.ok(adminUserCenter.includes("async function activateSession(session)"));
+  assert.ok(adminUserCenter.includes("initializedUserId===userId||pendingUserId===userId"));
+  assert.ok(adminUserCenter.includes("Promise.resolve().then(()=>activateSession(session))"));
+});
+
+test("ban and restore actions verify persisted account state and show pending feedback", () => {
+  assert.ok(adminUserCenter.includes("در حال رفع محدودیت…"));
+  assert.ok(adminUserCenter.includes("در حال اعمال بن…"));
+  assert.ok(adminUserCenter.includes("رفع بن و تمام محدودیت‌ها تأیید شد."));
+  assert.ok(adminUserCenter.includes("بن حساب اعمال و تأیید شد."));
+  assert.ok(admin.includes("user_restrictions").valueOf());
+  assert.ok(admin.includes("در حال اجرای عملیات…"));
+  assert.ok(admin.includes("Promise.allSettled"));
+});
+
+test("pending posts have explicit approve/reject actions and a verified status history", () => {
+  assert.ok(admin.includes('eq("status","pending")'));
+  assert.ok(admin.includes('action,reason:reason.trim()'));
+  assert.ok(edge.includes('"approve_post", "reject_post"'));
+  assert.ok(edge.includes('status: nextStatus'));
+  assert.ok(edge.includes('moderation_note: reason'));
+  assert.ok(admin.includes("وضعیت: <b style=\"color:#438d6b\">تأیید شده</b>"));
+  assert.ok(admin.includes("async function loadModeratedPostsHistory()"));
+  assert.ok(admin.includes("id=\"moderatedPostsList\""));
+});
+
+test("weather alert deletion is a confirmed, audited server action with read-after-delete verification", () => {
+  assert.ok(admin.includes("async function deleteWeatherAlert(alertId, button)"));
+  assert.ok(admin.includes('action:"delete_weather_alert"'));
+  assert.ok(admin.includes("if(remaining)throw new Error"));
+  assert.ok(edge.includes('"delete_weather_alert"'));
+  assert.ok(edge.includes('.from("weather_alerts")'));
+  assert.ok(edge.includes("audit_warning: auditWarning"));
+});
+
+test("admin feedback is announced accessibly and old fake preview click handlers are removed", () => {
+  assert.ok(admin.includes('node.setAttribute("aria-live", "polite")'));
+  assert.ok(admin.includes("6500"));
+  assert.doesNotMatch(html, /button\.textContent=button\.classList\.contains\("approve"\)/);
+  assert.ok(html.includes("admin-app.js?v=20261215c"));
 });

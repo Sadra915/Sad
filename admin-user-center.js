@@ -3,12 +3,12 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const cfg = window.OWJ_CONFIG ?? {};
 const $ = (s, root=document) => root.querySelector(s);
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let client = null, role = null, currentPage = 1;
+let client = null, role = null, currentPage = 1, initializedUserId = null, pendingUserId = null, toastTimer = null;
 const date = value => value ? new Date(value).toLocaleString("fa-IR") : "—";
 function toast(message, error=false) {
   let node=$("#adminUserCenterToast");
   if(!node){node=document.createElement("div");node.id="adminUserCenterToast";node.style.cssText="position:fixed;bottom:20px;right:20px;z-index:10001;padding:12px 16px;border-radius:12px;background:#25485d;color:white;box-shadow:0 12px 34px #102b3c33;font:12px Vazirmatn;max-width:90vw";document.body.append(node);}
-  node.style.background=error?"#a84f58":"#25485d";node.textContent=message;setTimeout(()=>node.remove(),3600);
+  node.style.background=error?"#a84f58":"#25485d";node.setAttribute("role",error?"alert":"status");node.setAttribute("aria-live","polite");node.textContent=message;clearTimeout(toastTimer);toastTimer=setTimeout(()=>node.remove(),6500);
 }
 function modal(title, html) {
   let node=$("#adminCenterModal");
@@ -36,7 +36,7 @@ function askReason({title,description,label="دلیل اقدام",submitLabel="�
 }
 async function callAction(body) {
   const {data,error}=await client.functions.invoke("admin-user-action",{body});
-  if(error||!data?.success){let detail=data?.detail||error?.message||"عملیات ناموفق بود.";if(error?.context instanceof Response){try{detail=(await error.context.clone().json()).detail||detail;}catch{}}throw new Error(data?.error?data.error+" · "+detail:detail);}
+  if(error||!data?.success){let failure=data;if(error?.context instanceof Response){try{failure=await error.context.clone().json();}catch{}}const detail=[failure?.stage?"مرحله: "+failure.stage:"",failure?.code?"کد: "+failure.code:"",failure?.detail||error?.message||"عملیات ناموفق بود."].filter(Boolean).join(" · ");throw new Error((failure?.error||"عملیات مدیریتی انجام نشد.")+" · "+detail);}
   return data;
 }
 function injectPanels(){
@@ -63,32 +63,54 @@ async function loadDirectory(page=1){
   if(!["owner","admin"].includes(role))return;
   const host=$("#directoryList");if(!host)return;host.innerHTML='<p class="footnote">در حال دریافت فهرست حساب‌ها…</p>';
   const {data,error}=await client.functions.invoke("admin-user-directory",{body:{page}});
-  if(error||!data?.users){host.innerHTML='<p class="footnote">فهرست دریافت نشد. تابع امن admin-user-directory باید روی Supabase فعال باشد.</p>';return;}
+  if(error||!data?.users){const detail=data?.error||error?.message||"پاسخ نامعتبر سرور";host.innerHTML='<p class="footnote" style="color:#b65d62">فهرست دریافت نشد: '+esc(detail)+'</p>';toast("دریافت فهرست کاربران ناموفق بود: "+detail,true);return []; }
   currentPage=data.page;$("#directoryPageLabel").textContent="صفحه "+currentPage.toLocaleString("fa-IR");
   $("#directoryPrev").disabled=currentPage<=1;$("#directoryNext").disabled=!data.has_more;
-  if(!data.users.length){host.innerHTML='<p class="footnote">در این صفحه حسابی وجود ندارد.</p>';return;}
+  if(!data.users.length){host.innerHTML='<p class="footnote">در این صفحه حسابی وجود ندارد.</p>';return []; }
   host.innerHTML='<div class="table-wrap"><table><thead><tr><th>حساب</th><th>ایمیل</th><th>وضعیت</th><th>آخرین ورود</th><th>مدیریت</th></tr></thead><tbody>'+data.users.map(u=>{
     const isBanned=!!u.banned_until&&new Date(u.banned_until)>new Date();
     const activeBan=(u.restrictions||[]).some(x=>x.scope==="account");
     const status=isBanned||activeBan?'<span style="color:#c66d68">محدود / بن</span>':'<span class="status">فعال</span>';
     return '<tr><td><b>'+esc(u.display_name)+'</b><small style="display:block;color:#93a5af">@'+esc(u.username||"—")+(u.staff_role?" · "+esc(u.staff_role):"")+'</small></td><td>'+esc(u.email||"—")+'</td><td>'+status+'</td><td>'+esc(date(u.last_sign_in_at))+'</td><td><button class="back" data-account="'+esc(u.id)+'">جزئیات / بن</button></td></tr>';
   }).join("")+'</tbody></table></div>';
-  host.querySelectorAll("[data-account]").forEach(btn=>btn.onclick=()=>openAccount(data.users.find(u=>u.id===btn.dataset.account)));
+  host.querySelectorAll("[data-account]").forEach(btn=>btn.onclick=()=>openAccount(data.users.find(u=>u.id===btn.dataset.account)));return data.users;
 }
 function openAccount(user){
   const restrictions=(user.restrictions||[]).map(r=>'<div style="padding:10px;border:1px solid #e8eef1;border-radius:12px;margin:7px 0"><b>'+esc(({account:"بن حساب",post:"محدودیت انتشار",comment:"محدودیت دیدگاه",chat:"محدودیت چت",social:"محدودیت تعامل"}[r.scope]||r.scope))+'</b><p>'+esc(r.reason)+'</p><small>پایان: '+esc(date(r.expires_at))+'</small></div>').join("")||'<p class="footnote">محدودیت فعالی ثبت نشده است.</p>';
   modal("مدیریت حساب · "+(user.display_name||"کاربر"),'<div style="display:grid;gap:8px;font:12px Vazirmatn"><p><b>ایمیل:</b> '+esc(user.email||"—")+'</p><p><b>نام کاربری:</b> @'+esc(user.username||"—")+'</p><p><b>تاریخ ثبت‌نام:</b> '+esc(date(user.created_at))+'</p><p><b>آخرین ورود:</b> '+esc(date(user.last_sign_in_at))+'</p><p><b>وضعیت Auth:</b> '+esc(user.banned_until?date(user.banned_until):"بدون مسدودی Auth")+'</p><hr><b>محدودیت‌ها</b>'+restrictions+'<button id="accountBanBtn" class="reject" style="padding:11px;border:0;border-radius:10px">⛔ بن / مسدودسازی حساب</button><button id="accountRestoreBtn" class="approve" style="padding:11px;border:0;border-radius:10px">✓ رفع بن و محدودیت‌ها</button></div>');
   $("#accountBanBtn").onclick=()=>banForm(user);
   $("#accountRestoreBtn").onclick=async()=>{
+    const button=$("#accountRestoreBtn");
     const reason=await askReason({title:"رفع بن و محدودیت‌ها",description:"این عملیات مسدودی ورود و تمام محدودیت‌های فعال این حساب را لغو می‌کند.",label:"دلیل رفع بن",submitLabel:"تأیید رفع بن"});
     if(!reason)return;
-    try{await callAction({target_user_id:user.id,target_type:"user",action:"restore",reason});toast("بن و محدودیت‌ها با موفقیت رفع شدند.");await loadDirectory(currentPage);}
-    catch(e){toast(e.message,true);openAccount(user);}
+    button.disabled=true;button.textContent="در حال رفع محدودیت…";
+    try{
+      const result=await callAction({target_user_id:user.id,target_type:"user",action:"restore",reason});
+      const refreshed=await loadDirectory(currentPage);const updated=refreshed?.find(item=>item.id===user.id);if(!updated)throw new Error("وضعیت تازهٔ حساب از سرور دریافت نشد؛ نتیجهٔ رفع بن قابل تأیید نیست.");
+      const stillBanned=!!updated?.banned_until&&new Date(updated.banned_until)>new Date();
+      const stillRestricted=(updated?.restrictions||[]).some(item=>!item.expires_at||new Date(item.expires_at)>new Date());
+      if(stillBanned||stillRestricted)throw new Error("سرور عملیات را پذیرفت اما وضعیت حساب هنوز محدود است؛ دوباره بررسی کن.");
+      toast(result.audit_warning?"محدودیت‌ها رفع شد؛ ثبت تاریخچه هشدار دارد.":"رفع بن و تمام محدودیت‌ها تأیید شد.");
+      if(updated)openAccount(updated);else $("#adminCenterModal")?.remove();
+    }catch(e){toast(e.message,true);openAccount(user);}
   };
 }
 function banForm(user){
   modal("اعمال بن برای "+(user.display_name||"کاربر"),'<form id="banAccountForm" style="display:grid;gap:11px;font:12px Vazirmatn"><label>نوع بن<select name="duration" style="display:block;width:100%;padding:11px;border:1px solid #dce7ec;border-radius:10px"><option value="permanent">دائم</option><option value="1">۱ ساعت</option><option value="24">۱ روز</option><option value="72">۳ روز</option><option value="168">۷ روز</option><option value="720">۳۰ روز</option><option value="2160">۹۰ روز</option><option value="8760">۳۶۵ روز</option></select></label><label>دلیل دقیق بن<textarea name="reason" required minlength="5" maxlength="1000" rows="4" style="display:block;width:100%;padding:11px;border:1px solid #dce7ec;border-radius:10px"></textarea></label><small class="footnote">حساب پس از ثبت از ورود جدید منع می‌شود. بن دائمی در Auth با دوره بسیار طولانی اعمال می‌شود و تا زمان رفع دستی ادامه دارد.</small><button class="modal-submit">تأیید بن حساب</button></form>');
-  $("#banAccountForm").onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.currentTarget));const reason=String(f.reason).trim();if(reason.length<5)return;const hours=f.duration==="permanent"?0:Number(f.duration);try{await callAction({target_user_id:user.id,target_type:"user",action:"ban",duration_hours:hours,reason});$("#adminCenterModal")?.remove();toast("بن حساب ثبت شد.");await loadDirectory(currentPage);}catch(err){toast(err.message,true);}};
+  $("#banAccountForm").onsubmit=async e=>{
+    e.preventDefault();const form=e.currentTarget,button=form.querySelector('button[type="submit"]');
+    const f=Object.fromEntries(new FormData(form));const reason=String(f.reason).trim();if(reason.length<5)return;
+    const hours=f.duration==="permanent"?0:Number(f.duration);button.disabled=true;button.textContent="در حال اعمال بن…";
+    try{
+      const result=await callAction({target_user_id:user.id,target_type:"user",action:"ban",duration_hours:hours,reason});
+      const refreshed=await loadDirectory(currentPage);const updated=refreshed?.find(item=>item.id===user.id);if(!updated)throw new Error("وضعیت تازهٔ حساب از سرور دریافت نشد؛ نتیجهٔ بن قابل تأیید نیست.");
+      const isBanned=!!updated?.banned_until&&new Date(updated.banned_until)>new Date();
+      const hasAccountRestriction=(updated?.restrictions||[]).some(item=>item.scope==="account"&&(!item.expires_at||new Date(item.expires_at)>new Date()));
+      if(!isBanned&&!hasAccountRestriction)throw new Error("پاسخ موفق دریافت شد اما بن در فهرست حساب تأیید نشد.");
+      toast(result.audit_warning?"بن اعمال شد؛ ثبت تاریخچه هشدار دارد.":"بن حساب اعمال و تأیید شد.");
+      if(updated)openAccount(updated);else $("#adminCenterModal")?.remove();
+    }catch(err){toast(err.message,true);button.disabled=false;button.textContent="تأیید بن حساب";}
+  };
 }
 async function loadAppeals(){
   if(!["owner","admin","moderator"].includes(role))return;
@@ -153,19 +175,25 @@ async function loadDetailedReports(){
     catch(e){toast(e.message,true);b.disabled=false;}
   });
 }
+async function activateSession(session){
+  if(!session?.user){role=null;initializedUserId=null;pendingUserId=null;$("#adminDirectoryPanel")?.remove();$("#adminAppealsPanel")?.remove();$("#adminReportsDetailPanel")?.remove();return;}
+  const userId=session.user.id;if(initializedUserId===userId||pendingUserId===userId)return;pendingUserId=userId;
+  try{
+    const {data:staff,error}=await client.from("admin_users").select("role").eq("user_id",userId).maybeSingle();
+    if(error)throw error;if(!staff?.role){role=null;toast("این حساب دسترسی مدیریت کاربران ندارد.",true);return;}
+    role=staff.role;initializedUserId=userId;injectPanels();
+    if(!["owner","admin"].includes(role)&&$("#adminDirectoryPanel"))$("#adminDirectoryPanel").hidden=true;
+    if(!["owner","admin","moderator"].includes(role)){if($("#adminAppealsPanel"))$("#adminAppealsPanel").hidden=true;if($("#adminReportsDetailPanel"))$("#adminReportsDetailPanel").hidden=true;}
+    if(["owner","admin"].includes(role))await loadDirectory(1);
+    if(["owner","admin","moderator"].includes(role))await Promise.all([loadAppeals(),loadDetailedReports()]);
+  }catch(error){console.error("Admin user center session:",error);toast("اتصال مرکز مدیریت کاربران ناموفق بود: "+error.message,true);}
+  finally{if(pendingUserId===userId)pendingUserId=null;}
+}
 async function init(){
-  if(!cfg.supabaseUrl||!cfg.publishableKey)return;
+  if(!cfg.supabaseUrl||!cfg.publishableKey){toast("تنظیمات اتصال پنل مدیریت در دسترس نیست.",true);return;}
   client=createClient(cfg.supabaseUrl,cfg.publishableKey,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:true}});
-  const {data}=await client.auth.getSession();if(!data.session)return;
-  const {data:staff,error}=await client.from("admin_users").select("role").eq("user_id",data.session.user.id).maybeSingle();
-  if(error||!staff)return;role=staff.role;injectPanels();
-  if(!["owner","admin"].includes(role))$("#adminDirectoryPanel").hidden=true;
-  if(!["owner","admin","moderator"].includes(role)){
-    $("#adminAppealsPanel").hidden=true;
-    $("#adminReportsDetailPanel").hidden=true;
-  }
-  if(["owner","admin"].includes(role))await loadDirectory(1);
-  if(["owner","admin","moderator"].includes(role))await Promise.all([loadAppeals(),loadDetailedReports()]);
-  client.auth.onAuthStateChange((_event,session)=>{if(!session){role=null;$("#adminDirectoryPanel")?.remove();$("#adminAppealsPanel")?.remove();$("#adminReportsDetailPanel")?.remove();}});
+  // Subscribe before getSession: admins may sign in after this module has loaded.
+  client.auth.onAuthStateChange((_event,session)=>{Promise.resolve().then(()=>activateSession(session));});
+  const {data,error}=await client.auth.getSession();if(error)throw error;await activateSession(data.session);
 }
 init().catch(error=>{console.error("Admin user center:",error);toast("مرکز مدیریت کاربران بارگذاری نشد.",true);});

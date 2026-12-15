@@ -28,6 +28,7 @@ const moderatorActions = new Set([
   "suspend", "ban", "restore", "hide_content", "remove_content", "resolve_report",
   "verify_weather_post", "unverify_weather_post",
   "verify_weather_observation", "unverify_weather_observation", "reject_weather_observation", "resolve_appeal",
+  "approve_post", "reject_post", "delete_weather_alert",
 ]);
 
 const administratorActions = new Set([
@@ -136,7 +137,7 @@ Deno.serve(async (req: Request) => {
 
     if ((targetUserId !== null && !validUuid(targetUserId)) ||
         (targetId !== null && !validUuid(targetId)) ||
-        (targetUserId === null && !["hide_content", "remove_content", "resolve_report", "resolve_appeal", "verify_weather_post", "unverify_weather_post", "verify_weather_observation", "unverify_weather_observation", "reject_weather_observation"].includes(action)) ||
+        (targetUserId === null && !["hide_content", "remove_content", "resolve_report", "resolve_appeal", "verify_weather_post", "unverify_weather_post", "verify_weather_observation", "unverify_weather_observation", "reject_weather_observation", "approve_post", "reject_post", "delete_weather_alert"].includes(action)) ||
         reason.length < 5 || reason.length > 1000) {
       return json(400, { error: "اطلاعات اقدام مدیریتی معتبر نیست." });
     }
@@ -187,6 +188,14 @@ Deno.serve(async (req: Request) => {
     }
     if (action === "resolve_appeal" && !validUuid(body.appeal_id)) {
       return json(400, { error: "شناسهٔ اعتراض معتبر نیست." });
+    }
+    if (["approve_post", "reject_post"].includes(action) &&
+        (targetType !== "post" || !validUuid(targetId))) {
+      return json(400, { error: "برای بررسی باید یک پست معتبر انتخاب شود." });
+    }
+    if (action === "delete_weather_alert" &&
+        (targetType !== "weather_alert" || !validUuid(targetId))) {
+      return json(400, { error: "شناسهٔ هشدار هواشناسی معتبر نیست." });
     }
     if ((action === "verify_weather_post" || action === "unverify_weather_post") &&
         (targetType !== "post" || !validUuid(targetId))) {
@@ -276,6 +285,37 @@ Deno.serve(async (req: Request) => {
       }).eq("id", String(body.report_id));
       if (error) throw error;
       actionMetadata = { report_id: body.report_id, report_status: reportStatus };
+    } else if (action === "approve_post" || action === "reject_post") {
+      stage = "post_moderation_lookup";
+      const { data: post, error: postLookupError } = await admin.from("posts")
+        .select("id,status,author_id").eq("id", targetId).maybeSingle();
+      if (postLookupError) throw postLookupError;
+      if (!post) return json(404, { error: "پست موردنظر پیدا نشد." });
+      if (post.status !== "pending") return json(409, { error: "این پست دیگر در صف بررسی نیست؛ فهرست را بازخوانی کن." });
+      const nextStatus = action === "approve_post" ? "approved" : "rejected";
+      stage = "post_moderation_update";
+      const { data: updatedPost, error: updatePostError } = await admin.from("posts")
+        .update({
+          status: nextStatus,
+          moderation_note: reason,
+          moderated_by: callerData.user.id,
+          moderated_at: now,
+          ...(nextStatus === "approved" ? { published_at: now } : {}),
+        })
+        .eq("id", targetId).eq("status", "pending")
+        .select("id,status,moderated_at").maybeSingle();
+      if (updatePostError) throw updatePostError;
+      if (!updatedPost || updatedPost.status !== nextStatus) {
+        return json(409, { error: "تغییر وضعیت پست تأیید نشد؛ دوباره فهرست را بارگذاری کن." });
+      }
+      actionMetadata = { target_type: "post", target_id: targetId, previous_status: "pending", status: nextStatus };
+    } else if (action === "delete_weather_alert") {
+      stage = "weather_alert_delete";
+      const { data: deletedAlert, error: deleteAlertError } = await admin.from("weather_alerts")
+        .delete().eq("id", targetId).select("id,title").maybeSingle();
+      if (deleteAlertError) throw deleteAlertError;
+      if (!deletedAlert) return json(404, { error: "هشدار پیدا نشد یا قبلاً حذف شده است." });
+      actionMetadata = { weather_alert_id: deletedAlert.id, title: deletedAlert.title, deleted: true };
     } else if (action === "resolve_appeal") {
       const appealStatus = String(body.appeal_status ?? "");
       if (!["accepted", "rejected"].includes(appealStatus)) return json(400, { error: "نتیجهٔ اعتراض معتبر نیست." });
@@ -297,23 +337,39 @@ Deno.serve(async (req: Request) => {
       if (appealUpdateError) throw appealUpdateError;
       actionMetadata = { appeal_id: appeal.id, appeal_status: appealStatus, target_user_id: appeal.user_id };
     } else if (action === "suspend" || action === "ban") {
-      const banDuration = action === "suspend"
-        ? `${durationHours}h`
-        : (durationHours > 0 ? `${durationHours}h` : "876000h");
-      const { error: authBanError } = await admin.auth.admin.updateUserById(targetUserId!, {
-        ban_duration: banDuration,
-      });
-      if (authBanError) throw authBanError;
-
-      const { error } = await admin.from("user_restrictions").insert({
+      stage = "restriction_insert";
+      const restrictionExpiresAt = action === "suspend" || (action === "ban" && durationHours > 0) ? expiresAt : null;
+      const { data: restriction, error: restrictionInsertError } = await admin.from("user_restrictions").insert({
         user_id: targetUserId,
         scope: "account",
         reason,
         created_by: callerData.user.id,
-        expires_at: action === "suspend" || (action === "ban" && durationHours > 0) ? expiresAt : null,
-      });
-      if (error) throw error;
-      actionMetadata = { auth_ban_duration: banDuration, expires_at: expiresAt };
+        expires_at: restrictionExpiresAt,
+      }).select("id").single();
+      if (restrictionInsertError) throw restrictionInsertError;
+
+      const banDuration = action === "suspend"
+        ? `${durationHours}h`
+        : (durationHours > 0 ? `${durationHours}h` : "876000h");
+      stage = "auth_ban";
+      const { error: authBanError } = await admin.auth.admin.updateUserById(targetUserId!, { ban_duration: banDuration });
+      if (authBanError) {
+        await admin.from("user_restrictions").update({
+          revoked_at: now, revoked_by: callerData.user.id, revoke_reason: "Rollback: Auth ban failed",
+        }).eq("id", restriction.id);
+        throw authBanError;
+      }
+      stage = "ban_verification";
+      const { data: bannedUser, error: bannedUserError } = await admin.auth.admin.getUserById(targetUserId!);
+      if (bannedUserError) throw bannedUserError;
+      if (!bannedUser.user?.banned_until || new Date(bannedUser.user.banned_until).getTime() <= Date.now()) {
+        await admin.auth.admin.updateUserById(targetUserId!, { ban_duration: "none" });
+        await admin.from("user_restrictions").update({
+          revoked_at: now, revoked_by: callerData.user.id, revoke_reason: "Rollback: ban verification failed",
+        }).eq("id", restriction.id);
+        throw new Error("auth_ban_verification_failed");
+      }
+      actionMetadata = { auth_ban_duration: banDuration, expires_at: restrictionExpiresAt, restriction_id: restriction.id, verified: true };
     } else if (restrictionScopes[action]) {
       const { error } = await admin.from("user_restrictions").insert({
         user_id: targetUserId,
@@ -325,16 +381,37 @@ Deno.serve(async (req: Request) => {
       if (error) throw error;
       actionMetadata = { scope: restrictionScopes[action], expires_at: expiresAt };
     } else if (action === "restore") {
-      const { error: unbanError } = await admin.auth.admin.updateUserById(targetUserId!, {
-        ban_duration: "none",
-      });
-      if (unbanError) throw unbanError;
-      const { error } = await admin.from("user_restrictions")
-        .update({ revoked_at: now, revoked_by: callerData.user.id, revoke_reason: reason })
-        .eq("user_id", targetUserId)
-        .is("revoked_at", null);
-      if (error) throw error;
-      actionMetadata = { auth_ban_duration: "none" };
+      stage = "restore_restriction_lookup";
+      const { data: activeRows, error: activeRowsError } = await admin.from("user_restrictions")
+        .select("id").eq("user_id", targetUserId).is("revoked_at", null);
+      if (activeRowsError) throw activeRowsError;
+      const restrictionIds = (activeRows ?? []).map((row: {id:string}) => row.id);
+      stage = "restore_restrictions";
+      if (restrictionIds.length) {
+        const { error: revokeError } = await admin.from("user_restrictions")
+          .update({ revoked_at: now, revoked_by: callerData.user.id, revoke_reason: reason })
+          .in("id", restrictionIds);
+        if (revokeError) throw revokeError;
+      }
+      stage = "restore_auth";
+      const { error: unbanError } = await admin.auth.admin.updateUserById(targetUserId!, { ban_duration: "none" });
+      if (unbanError) {
+        if (restrictionIds.length) {
+          await admin.from("user_restrictions").update({ revoked_at: null, revoked_by: null, revoke_reason: null }).in("id", restrictionIds);
+        }
+        throw unbanError;
+      }
+      stage = "restore_verification";
+      const [{ data: restoredUser, error: restoredUserError }, { data: remainingRows, error: remainingRowsError }] = await Promise.all([
+        admin.auth.admin.getUserById(targetUserId!),
+        admin.from("user_restrictions").select("id,expires_at").eq("user_id", targetUserId).is("revoked_at", null),
+      ]);
+      if (restoredUserError) throw restoredUserError;
+      if (remainingRowsError) throw remainingRowsError;
+      const authStillBanned = !!restoredUser.user?.banned_until && new Date(restoredUser.user.banned_until).getTime() > Date.now();
+      const activeStillExists = (remainingRows ?? []).some((row: {expires_at:string|null}) => !row.expires_at || new Date(row.expires_at).getTime() > Date.now());
+      if (authStillBanned || activeStillExists) throw new Error("restore_verification_failed");
+      actionMetadata = { auth_ban_duration: "none", revoked_restrictions: restrictionIds.length, verified: true };
     } else if (action === "grant_premium" || action === "revoke_premium") {
       const isGrant = action === "grant_premium";
       const premiumUntil = isGrant ? expiresAt : null;
@@ -432,16 +509,15 @@ Deno.serve(async (req: Request) => {
       expires_at: expiresAt,
       metadata: action === "resolve_appeal" ? { ...actionMetadata, audit_action: "resolve_appeal" } : actionMetadata,
     });
-    const badgeAuditWarning = !!auditError && ["grant_badge", "revoke_badge"].includes(action);
-    if (auditError && !badgeAuditWarning) throw auditError;
-    if (badgeAuditWarning) console.error("Badge changed but moderation audit insert failed", { code: auditError.code, message: auditError.message });
+    const auditWarning = !!auditError;
+    if (auditWarning) console.error("Admin action succeeded but moderation audit insert failed", { action, code: auditError.code, message: auditError.message });
 
     return json(200, {
       success: true,
       action,
       target_user_id: targetUserId,
       target_id: targetId,
-      audit_warning: badgeAuditWarning,
+      audit_warning: auditWarning,
       badge_verified: badgeVerified,
     });
   } catch (error) {
