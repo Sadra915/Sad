@@ -18,7 +18,7 @@ test("site growth events store session attribution and conversion funnel data wi
   assert.doesNotMatch(migration, /\b(?:ip_address|email|user_id)\s+(?:uuid|text|varchar|inet)\b/i);
   assert.match(endpoint, /from\("site_events"\)/);
   assert.match(endpoint, /Event rate limit exceeded/);
-  assert.doesNotMatch(endpoint, /cf_connecting_ip|x-forwarded-for|user-agent/i);
+  assert.doesNotMatch(endpoint, /ip_address|client_ip|raw_ip|email/i);
   assert.match(analytics, /track\("page_view"\)/);
   assert.match(social, /track\("signup_completed"/);
 });

@@ -60,7 +60,7 @@ test("comments and poll votes update only their own card without refreshing the 
   );
   assert.doesNotMatch(commentSubmit, /loadFeed\s*\(|openExplorePostDetail\s*\(/);
   assert.ok(commentSubmit.includes("prependCommentToCard(card, createdComment)"));
-  assert.ok(pollVote.includes("votesResult"));
+  assert.ok(pollVote.includes("pollResults"));
   assert.ok(pollVote.includes("poll.querySelectorAll(\"[data-poll-vote]\")"));
   assert.doesNotMatch(pollVote, /loadFeed\s*\(/);
 });
@@ -80,8 +80,8 @@ test("chat sends do not duplicate the history fetch already triggered by realtim
 });
 
 test("community assets invalidate old browser caches after the incremental UI update", () => {
-  assert.ok(community.includes("social-app.js?v=20261215c"));
-  assert.ok(worker.includes('owj-v48-admin-moderation-feedback'));
+  assert.ok(community.includes("social-app.js?v=20261215e"));
+  assert.ok(worker.includes('owj-v53-ai-coming-soon'));
   assert.doesNotMatch(social, /location\.reload\s*\(/);
   assert.ok(styles.includes(".profile-avatar-trigger"));
   assert.ok(styles.includes(".comment-author-profile"));

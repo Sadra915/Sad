@@ -186,3 +186,75 @@ body.dark .chat-bubble-author.profile-name-trigger{color:#b4cad6}
     bottom: 144px;
   }
 }
+
+
+/* Owj AI assistant */
+.owj-ai-shell{max-width:850px;margin:18px auto;padding:18px;border:1px solid var(--line);border-radius:22px;background:var(--card,#fff);box-shadow:var(--shadow)}
+.owj-ai-intro{display:flex;align-items:center;gap:11px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.owj-ai-orb{display:grid;place-items:center;width:43px;height:43px;border-radius:15px;background:linear-gradient(135deg,#dceef4,#e8e7fb);color:#588eaa;font-size:24px}
+.owj-ai-intro>div{display:grid;gap:3px;flex:1}.owj-ai-intro b{font-size:13px}.owj-ai-intro small,.owj-ai-disclaimer{font-size:9px;color:var(--muted)}
+.owj-ai-limit{font-size:9px;color:#6c9a8a;background:#edf7f1;border-radius:20px;padding:6px 9px}
+.owj-ai-messages{display:flex;flex-direction:column;gap:12px;min-height:280px;max-height:55vh;overflow:auto;padding:16px 2px}
+.owj-ai-message{max-width:88%;padding:11px 14px;border-radius:15px;background:#f1f6f8;align-self:flex-start;line-height:1.9}
+.owj-ai-message.user{align-self:flex-end;background:#e4f0f5}.owj-ai-message b{font-size:9px;color:#56839a}.owj-ai-message p{margin:4px 0 0;font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere}
+.owj-ai-form{display:flex;gap:8px;align-items:stretch}.owj-ai-form textarea{flex:1;min-width:0;resize:vertical;border:1px solid var(--line);border-radius:13px;padding:11px;background:transparent;color:inherit;font:inherit;font-size:11px;outline-color:#83b7cb}
+.owj-ai-form button{border:0;border-radius:12px;padding:0 18px;background:#568fa9;color:white;font:inherit;font-size:11px;cursor:pointer}.owj-ai-form button:disabled{opacity:.5;cursor:wait}
+.owj-ai-disclaimer{display:block;margin-top:10px;line-height:1.8}
+body.dark .owj-ai-shell{background:#22343f;border-color:#3a505d}body.dark .owj-ai-message{background:#2b414e}body.dark .owj-ai-message.user{background:#314c59}body.dark .owj-ai-form textarea{border-color:#405864;color:#e6eef2}
+@media(max-width:600px){.owj-ai-shell{padding:12px;margin:10px 0}.owj-ai-message{max-width:95%}.owj-ai-form button{padding:0 12px}}
+
+.notification-dot{position:absolute;top:-4px;left:-4px;min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:#d85c63;color:#fff;font:700 9px Vazirmatn;display:grid;place-items:center}
+#notificationsButton{position:relative}
+.notification-center{display:grid;gap:12px}
+.notification-toolbar{display:flex;align-items:center;justify-content:space-between;color:#8196a4;font-size:10px}
+.notification-list{display:grid;gap:8px;max-height:60vh;overflow:auto}
+.notification-item{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:12px;border:1px solid var(--line,#e5edf0);border-radius:13px;background:var(--surface,#fff)}
+.notification-item.unread{border-color:#bcd8e5;background:rgba(91,154,185,.07)}
+.notification-item b{font-size:11px;color:var(--text,#304b5e)}
+.notification-item p{font-size:10px;line-height:1.8;color:var(--muted,#7f929f);margin:4px 0}
+.notification-item small{font-size:8px;color:#9aabb5}
+.notification-item button{flex-shrink:0;border:0;border-radius:8px;padding:6px 9px;background:#e8f3f7;color:#4c8eaa;font:10px Vazirmatn}
+
+.release-version{display:inline-flex;align-items:center;justify-content:center;padding:5px 8px;border:1px solid var(--line,#dce7ec);border-radius:999px;color:var(--muted,#78909c);font-size:9px;white-space:nowrap}
+
+
+/* Animated Owj AI experience */
+.owj-ai-shell{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(145deg,rgba(230,244,249,.96),rgba(246,243,255,.96),rgba(235,248,243,.96));border-radius:26px;animation:owjAiShellIn .65s cubic-bezier(.2,.8,.2,1) both}
+.owj-ai-shell:before,.owj-ai-shell:after{content:"";position:absolute;z-index:-1;width:190px;height:190px;border-radius:50%;filter:blur(35px);opacity:.36;pointer-events:none}
+.owj-ai-shell:before{top:-85px;right:-65px;background:#91d4e6;animation:owjAiFloat 8s ease-in-out infinite}
+.owj-ai-shell:after{bottom:-100px;left:-60px;background:#b7a9ed;animation:owjAiFloat 10s ease-in-out infinite reverse}
+.owj-ai-orb{position:relative;background:linear-gradient(135deg,#bce7f0,#d8d0fa,#c5eedc);box-shadow:0 0 0 7px rgba(111,174,194,.08),0 8px 25px rgba(91,137,164,.18);animation:owjAiPulse 3s ease-in-out infinite}
+.owj-ai-orb:after{content:"✧";position:absolute;top:-8px;right:-7px;color:#6d9eb2;font-size:13px;animation:owjAiTwinkle 2s ease-in-out infinite}
+.owj-ai-message{animation:owjAiMessageIn .28s ease both;box-shadow:0 5px 18px rgba(67,111,135,.055);backdrop-filter:blur(8px)}
+.owj-ai-message.user{background:linear-gradient(135deg,#dceef6,#e9e8fb)}
+.owj-ai-form textarea{background:rgba(255,255,255,.78);transition:border-color .2s,box-shadow .2s,transform .2s}
+.owj-ai-form textarea:focus{border-color:#83b7cb;box-shadow:0 0 0 4px rgba(102,166,194,.13);transform:translateY(-1px)}
+.owj-ai-form button{background:linear-gradient(135deg,#548fa9,#6c84b4);box-shadow:0 7px 18px rgba(73,124,156,.2);transition:transform .2s,box-shadow .2s}
+.owj-ai-form button:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 10px 23px rgba(73,124,156,.28)}
+.owj-ai-memory-clear{border:1px solid rgba(105,147,166,.22);background:rgba(255,255,255,.55);color:#66879a;border-radius:20px;padding:5px 9px;font:10px Vazirmatn;cursor:pointer}
+.owj-ai-memory-clear:hover{background:#fff;color:#456f87}
+.owj-ai-limit{white-space:nowrap}
+@keyframes owjAiPulse{0%,100%{transform:scale(1);box-shadow:0 0 0 7px rgba(111,174,194,.08),0 8px 25px rgba(91,137,164,.18)}50%{transform:scale(1.055);box-shadow:0 0 0 12px rgba(111,174,194,.035),0 10px 30px rgba(91,137,164,.24)}}
+@keyframes owjAiFloat{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(-18px,15px,0)}}
+@keyframes owjAiTwinkle{0%,100%{opacity:.35;transform:rotate(0) scale(.8)}50%{opacity:1;transform:rotate(35deg) scale(1.2)}}
+@keyframes owjAiMessageIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes owjAiShellIn{from{opacity:0;transform:translateY(15px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
+body.dark .owj-ai-shell{background:linear-gradient(145deg,rgba(30,54,67,.98),rgba(43,42,68,.98),rgba(31,58,53,.98))}
+body.dark .owj-ai-memory-clear{background:rgba(255,255,255,.06);color:#c4d9e3;border-color:#405864}
+body.dark .owj-ai-form textarea{background:rgba(20,35,45,.72)}
+@media(prefers-reduced-motion:reduce){.owj-ai-shell,.owj-ai-orb,.owj-ai-orb:after,.owj-ai-message,.owj-ai-shell:before,.owj-ai-shell:after{animation:none!important;transition:none!important}}
+
+
+.owj-ai-coming-soon[hidden]{display:none!important}
+.owj-ai-shell.is-coming-soon .owj-ai-intro,.owj-ai-shell.is-coming-soon .owj-ai-messages,.owj-ai-shell.is-coming-soon .owj-ai-form,.owj-ai-shell.is-coming-soon .owj-ai-disclaimer{filter:blur(5px);pointer-events:none;user-select:none}
+.owj-ai-coming-soon{position:absolute;inset:0;z-index:5;display:grid;place-items:center;padding:18px;background:rgba(242,249,252,.46);backdrop-filter:blur(9px);border-radius:inherit}
+.owj-ai-coming-card{width:min(100%,430px);padding:28px 22px;text-align:center;border:1px solid rgba(139,177,195,.34);border-radius:24px;background:rgba(255,255,255,.78);box-shadow:0 18px 55px rgba(65,112,139,.16);animation:owjAiShellIn .7s ease both}
+.owj-ai-coming-card>b{display:block;margin-top:12px;color:#547f98;font-size:14px}
+.owj-ai-coming-card h3{margin:10px 0 7px;color:#395e75;font-size:19px}
+.owj-ai-coming-card p{margin:0 auto 12px;max-width:320px;color:#718c9c;font-size:11px;line-height:2}
+.owj-ai-coming-card small{color:#8ba2af;font-size:9px}
+.owj-ai-coming-orb{display:grid;place-items:center;width:62px;height:62px;margin:auto;border-radius:21px;background:linear-gradient(135deg,#bdeaf1,#d9d0fa,#c6efd9);color:#598da5;font-size:32px;box-shadow:0 0 0 9px rgba(105,168,193,.09);animation:owjAiPulse 2.7s ease-in-out infinite,owjAiFloat 5s ease-in-out infinite}
+body.dark .owj-ai-coming-soon{background:rgba(13,27,37,.48)}
+body.dark .owj-ai-coming-card{background:rgba(31,50,63,.88);border-color:#405b69}
+body.dark .owj-ai-coming-card>b,body.dark .owj-ai-coming-card h3{color:#d2e5ed}
+body.dark .owj-ai-coming-card p,body.dark .owj-ai-coming-card small{color:#9fb7c3}

@@ -32,7 +32,7 @@ test("moderation actions enforce administrator hierarchy", () => {
 });
 
 test("username login treats underscores literally instead of ILIKE wildcards", () => {
-  assert.match(usernameLogin, /\.eq\("username", username\.toLowerCase\(\)\)/);
+  assert.match(usernameLogin, /\.eq\("username", identity\.toLowerCase\(\)\)/);
   assert.doesNotMatch(usernameLogin, /\.ilike\("username", username\)/);
 });
 

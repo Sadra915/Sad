@@ -27,15 +27,18 @@
     <nav class="primary-nav" aria-label="ناوبری جامعه">
       <button class="nav-link active" data-view="feed"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>خانه</button>
       <button class="nav-link" data-view="explore"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.8 8.2-2.2 5.4-5.4 2.2 2.2-5.4z"/></svg>اکسپلور</button>
+      <button class="nav-link" data-view="ai">✦ هوش مصنوعی</button>
       <button class="nav-link" data-view="weather"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .4-8 6 6 0 0 0-11.6 1A3.5 3.5 0 0 0 7 18z"/><path d="m9 21 1-2m4 2 1-2"/></svg>گزارش هوا</button>
       <button class="nav-link" data-view="rooms"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-8 7.5 8.7 8.7 0 0 1-3.5-.7L4 20l1.4-3.4A7.2 7.2 0 0 1 4 12c0-4.1 3.6-7.5 8-7.5s8 3.1 8 7z"/></svg>گفت‌وگو</button>
       <button class="nav-link" data-view="league"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v2a4 4 0 0 0 4 4m9-6h3v2a4 4 0 0 1-4 4"/></svg>لیگ اوج</button>
       <button class="nav-link" data-view="premium"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z"/></svg>پرمیوم</button>
     </nav>
     <div class="header-actions">
+      <span class="release-version" title="نسخهٔ سایت اوج">۷٫۱</span>
       <span id="connectionBadge" class="connection-badge offline">آماده‌سازی</span>
       <button id="themeToggle" class="icon-button" aria-label="تغییر پوسته">☼</button>
       <button id="authButton" class="auth-button" data-owj-cta="community_auth">ورود / ثبت‌نام</button>
+      <button id="notificationsButton" class="icon-button" type="button" aria-label="اعلانات" title="اعلانات">♧</button>
       <button id="profileButton" class="profile-button" hidden><span class="avatar mini-avatar" id="headerAvatar">ا</span><span id="headerName">پروفایل</span></button>
     </div>
   </header>
@@ -55,6 +58,7 @@
         <h3>دسترسی سریع</h3>
         <button data-view="feed">⌂ <span>فید اصلی</span></button>
         <button data-view="weather">🌦 <span>مرکز هواشناسی مردمی</span></button>
+        <button data-view="ai">✦ <span>هوش مصنوعی اوج</span></button>
         <button data-view="explore">▦ <span>اکسپلور</span></button>
         <button data-view="rooms">◌ <span>اتاق‌های گفتگو</span></button>
         <button data-view="saved">⌑ <span>ذخیره‌شده‌ها</span></button>
@@ -140,6 +144,16 @@
         <button id="loadMorePosts" class="load-more" hidden>نمایش گزارش‌های بیشتر</button>
       </section>
 
+      <section id="view-ai" class="view">
+        <div class="page-heading"><div><p class="eyebrow">دستیار هوشمند هواشناسی</p><h1>هوش مصنوعی اوج ✦</h1><p>پاسخ‌گوی تخصصی آب‌وهوا، خراسان جنوبی، وب‌سایت و جامعهٔ اوج.</p></div></div>
+        <section class="owj-ai-shell">
+          <div class="owj-ai-intro"><span class="owj-ai-orb">✦</span><div><b>دستیار اوج</b><small>مدل سبک · پاسخ فارسی · اطلاعات عمومی و مجاز</small></div><span class="owj-ai-limit" id="owjAiQuota">سهمیهٔ سه‌روزه</span><button type="button" id="owjAiClearMemory" class="owj-ai-memory-clear" title="پاک کردن حافظهٔ بلندمدت">حافظه <span aria-hidden="true">⌫</span></button></div>
+          <div class="owj-ai-messages" id="owjAiMessages" aria-live="polite"><div class="owj-ai-message assistant"><b>دستیار اوج</b><p>سلام رفیق! 🌦️ من دستیار اوجم؛ هم هوا رو می‌شناسم، هم داستان سایت و کانال اوج رو. راستی اسمت چیه که دفعهٔ بعد هم بشناسمت؟</p></div></div>
+          <form class="owj-ai-form" id="owjAiForm"><textarea id="owjAiInput" rows="2" maxlength="1200" placeholder="مثلاً وضعیت گردوغبار خراسان جنوبی را توضیح بده…" required></textarea><button type="submit" id="owjAiSend">ارسال ↗</button></form>
+          <div id="owjAiComingSoon" class="owj-ai-coming-soon" hidden><div class="owj-ai-coming-card"><span class="owj-ai-coming-orb">✦</span><b>هوش مصنوعی اوج</b><h3>به‌زودی در دسترس قرار می‌گیرد</h3><p>داریم آخرین اتصال‌های هواشناسی و هوشمندی اوج را آماده می‌کنیم.</p><small>🌦️ خراسان جنوبی · اوج</small></div></div>
+          <small class="owj-ai-disclaimer">پاسخ‌ها ممکن است خطا داشته باشند و جایگزین اطلاعیهٔ رسمی هواشناسی نیستند. اطلاعات خصوصی کاربران و پیام‌های دایرکت در اختیار دستیار قرار نمی‌گیرد.</small>
+        </section>
+      </section>
       <section id="view-weather" class="view">
         <div class="page-heading">
           <div><p class="eyebrow">هواشناسی مشارکتی</p><h1>نبض آسمان استان 🌦️</h1><p>گزارش‌های تأییدشدهٔ مردم و هشدارهای رسمی منتشرشده را یک‌جا ببین.</p></div>
@@ -254,7 +268,7 @@
 
       <section id="view-premium" class="view">
         <div class="premium-hero"><div><p class="eyebrow">امکانات کاربردی ویژه</p><h1>اوج پرمیوم ✦</h1><p>ابزارهای بیشتر برای گزارش‌دهی حرفه‌ای، آرشیو شخصی گسترده‌تر و ارسال رسانه باکیفیت.</p><button class="premium-cta" id="requestPremium">درخواست عضویت پرمیوم</button><button class="secondary-button" id="requestBlueTick">درخواست تیک آبی</button></div><div class="premium-cloud">✧</div></div>
-        <div class="premium-benefits"><article><span>🎥</span><b>ارسال ویدئو</b><small>MP4 و WebM تا ۲۵ مگابایت</small></article><article><span>🖼️</span><b>تصویر بدون فشرده‌سازی</b><small>حفظ کیفیت اصلی رسانه</small></article><article><span>📍</span><b>۲۰ شهر ذخیره‌شده</b><small>در برابر سقف ۳ شهر در حساب عادی</small></article><article><span>✦</span><b>ظاهرهای اختصاصی</b><small>قاب، پوسته و افکت‌های ویژه</small></article></div>
+        <div class="premium-benefits"><article><span>🎥</span><b>ارسال ویدئو</b><small>MP4 و WebM تا ۲۵ مگابایت</small></article><article><span>🖼️</span><b>تصویر بدون فشرده‌سازی</b><small>حفظ کیفیت اصلی رسانه</small></article><article><span>📍</span><b>۲۰ شهر ذخیره‌شده</b><small>در برابر سقف ۳ شهر در حساب عادی</small></article><article><span>✦</span><b>ظاهرهای اختصاصی</b><small>قاب، پوسته و افکت‌های ویژه</small></article><article><span>🤖</span><b>سهمیهٔ بیشتر هوش مصنوعی</b><small>۱۲ پرسش روزانه به‌جای ۵ پرسش</small></article></div>
         <section class="league-panel watchlist-panel"><div class="section-heading"><div><p class="eyebrow">ابزار شخصی هواشناسی</p><h2>شهرهای موردعلاقهٔ من</h2></div><span class="premium-chip">رایگان: ۳ · پرمیوم: ۲۰</span></div><p class="modal-hint">شهرها را ذخیره کن تا سریع‌تر وضعیت آب‌وهوای نقاط مهم استان را دنبال کنی.</p><form id="weatherWatchlistForm" class="watchlist-form"><select id="watchlistCity" required aria-label="انتخاب شهر"></select><button class="modal-submit" type="submit">افزودن شهر +</button></form><div id="weatherWatchlist" class="watchlist-items"><div class="loading-line">در حال بارگذاری شهرهای ذخیره‌شده…</div></div></section>
         <div class="section-heading"><div><p class="eyebrow">قاب‌ها و پوسته‌ها</p><h2>کاتالوگ ظاهرها</h2></div><span class="premium-chip">FREE + PREMIUM</span></div>
         <div id="cosmeticsGrid" class="cosmetics-grid"><div class="inline-empty">برای دریافت کاتالوگ به دیتابیس اوج متصل شو.</div></div>
@@ -303,7 +317,8 @@
   <script src="./config.js"></script>
   <script type="module" src="./analytics.js"></script>
   <script type="module" src="./ads.js"></script>
-  <script type="module" src="./social-app.js?v=20261215c"></script>
+  <script type="module" src="./social-app.js?v=20261215e"></script>
+  <script type="module" src="./owj-ai.js?v=20261215c"></script>
 <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./service-worker.js").catch(()=>{}));}</script>
 </body>
 </html>

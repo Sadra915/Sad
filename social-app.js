@@ -12,6 +12,7 @@ let activeRoomId = null;
 let activeRoomChannel = null;
 let activeDirectConversationId = null;
 let activeDirectChannel = null;
+let notificationChannel = null;
 let currentKind = "all";
 let feedOffset = 0;
 let exploreOffset = 0;
@@ -212,18 +213,14 @@ async function castPollVote(button) {
     button.disabled = false;
     return toast(error.code === "23505" ? "این گزینه را قبلاً انتخاب کرده‌ای." : error.message, true);
   }
-  const [votesResult, mineResult] = await Promise.all([
-    supabase.from("post_poll_votes").select("option_id").eq("poll_id", pollId),
-    supabase.from("post_poll_votes").select("option_id").eq("poll_id", pollId).eq("voter_id", currentUser.id),
-  ]);
-  if (votesResult.error || mineResult.error) {
+  const { data: pollResults, error: pollResultsError } = await supabase.rpc("get_owj_poll_results", { p_poll_id: pollId });
+  if (pollResultsError || !pollResults) {
     toast("رأی ثبت شد؛ اما شمارش تازه دریافت نشد.", true);
     return;
   }
-  const counts = new Map();
-  for (const vote of votesResult.data ?? []) counts.set(vote.option_id, (counts.get(vote.option_id) ?? 0) + 1);
-  const mine = new Set((mineResult.data ?? []).map(vote => vote.option_id));
-  const total = (votesResult.data ?? []).length;
+  const counts = new Map((pollResults.options ?? []).map(option => [option.id, Number(option.votes ?? 0)]));
+  const mine = new Set(pollResults.my_votes ?? []);
+  const total = Number(pollResults.total_votes ?? 0);
   const poll = button.closest(".post-poll");
   if (poll) {
     const multi = poll.dataset.allowMultiple === "true";
@@ -502,45 +499,29 @@ async function signUp(form) {
 async function signIn(form) {
   if (!requireBackend()) return;
   const data = Object.fromEntries(new FormData(form));
-  const method = data.login_method || "email";
-  let result;
-  if (method === "username") {
-    const { data: response, error } = await supabase.functions.invoke("username-login", {
-      body: { username: String(data.identity).trim().toLowerCase(), password: String(data.password) },
-    });
-    if (error || !response?.access_token || !response?.refresh_token) {
-      const message = String(response?.error || error?.message || "");
-      if (/banned|ban_duration|user is banned|مسدود|بن شده/i.test(message)) {
-        location.href = "./appeal.html";
-        return;
-      }
-      return toast(response?.error || "ورود ناموفق بود. نام کاربری و رمز عبور را بررسی کن.", true);
+  const { data: response, error } = await supabase.functions.invoke("username-login", {
+    body: { identity: String(data.identity).trim(), password: String(data.password) },
+  });
+  if (error || !response?.access_token || !response?.refresh_token) {
+    const message = String(response?.error || error?.message || "");
+    if (/banned|ban_duration|user is banned|مسدود|بن شده/i.test(message)) {
+      location.href = "./appeal.html";
+      return;
     }
-    const sessionResult = await supabase.auth.setSession({
-      access_token: response.access_token,
-      refresh_token: response.refresh_token,
-    });
-    if (sessionResult.error) return toast("ساخت نشست کاربری ناموفق بود.", true);
-    result = sessionResult.data;
-  } else {
-    const { data: authData, error } = await supabase.auth.signInWithPassword({
-      email: String(data.identity).trim(), password: String(data.password),
-    });
-    if (error) {
-      if (/banned|ban_duration|user is banned|مسدود|بن شده/i.test(String(error.message || ""))) {
-        location.href = "./appeal.html";
-        return;
-      }
-      return toast(error.message, true);
-    }
-    result = authData;
+    return toast(response?.error || "ورود ناموفق بود. نام کاربری/ایمیل و رمز عبور را بررسی کن.", true);
   }
-  session = result.session;
-  currentUser = result.user;
+  const sessionResult = await supabase.auth.setSession({
+    access_token: response.access_token,
+    refresh_token: response.refresh_token,
+  });
+  if (sessionResult.error) return toast("ساخت نشست کاربری ناموفق بود.", true);
+  session = sessionResult.data.session;
+  currentUser = sessionResult.data.user;
   closeModal();
   await afterLogin();
   toast("ورود با موفقیت انجام شد.");
 }
+
 function openForgotPassword() {
   openModal("بازیابی رمز عبور", `
     <form id="forgotForm" class="modal-form">
@@ -571,6 +552,8 @@ async function logout() {
   applyUploadAccepts();
   if (activeRoomChannel) await supabase.removeChannel(activeRoomChannel);
   if (activeDirectChannel) await supabase.removeChannel(activeDirectChannel);
+        if (notificationChannel) await supabase.removeChannel(notificationChannel);
+        notificationChannel = null;
   activeRoomChannel = null;
   activeDirectChannel = null;
   activeRoomId = null;
@@ -615,6 +598,7 @@ async function afterLogin() {
   await loadMyProfile();
   updateAuthHeader();
   await Promise.all([loadFeed(), loadStories(), loadRooms(), loadNotifications()]);
+  subscribeNotifications();
 }
 async function loadMyProfile() {
   if (!currentUser) return null;
@@ -1220,7 +1204,7 @@ async function renderPost(post, author, likes, liked, comments, commentProfiles 
           <small>@${esc(author?.username || "owj_user")} · ${dateMetaMarkup(post.published_at || post.created_at, post.edited_at)}</small>
         </button>
         ${!isOwnPost ? `<button class="follow-user ${isFollowing ? "following" : ""}" data-user-id="${esc(post.author_id)}">${isFollowing ? "دنبال می‌کنی" : "دنبال‌کردن"}</button>` : ""}
-        <button class="more-button" data-report-type="post" data-report-id="${esc(post.id)}" aria-label="گزارش پست">•••</button>
+        ${isOwnPost ? `<button class="post-report" data-delete-post="${esc(post.id)}" type="button">حذف پست</button>` : `<button class="more-button" data-report-type="post" data-report-id="${esc(post.id)}" aria-label="گزارش پست">•••</button>`}
       </header>
       <span class="post-kind">${esc(kindLabel(post.kind))}</span>
       <h3 class="post-title">${esc(post.title)}</h3>
@@ -1246,7 +1230,7 @@ function renderCommentLine(comment, author) {
     <button type="button" class="comment-author-profile" data-explore-profile="${esc(comment.author_id)}">${esc(author?.display_name || author?.username || "کاربر اوج")} ${ticksMarkup(author)}</button>
     ${esc(comment.body)}
     <small class="comment-meta">${dateMetaMarkup(comment.created_at, comment.edited_at)}</small>
-    <button class="post-report" data-report-type="comment" data-report-id="${esc(comment.id)}" data-reported-user-id="${esc(comment.author_id)}">گزارش</button>
+    ${currentUser?.id === comment.author_id ? `<button class="post-report" type="button" data-delete-comment="${esc(comment.id)}">حذف</button>` : `<button class="post-report" data-report-type="comment" data-report-id="${esc(comment.id)}" data-reported-user-id="${esc(comment.author_id)}">گزارش</button>`}
   </div>`;
 }
 function kindLabel(kind) {
@@ -1268,6 +1252,16 @@ function wirePostActions(container = document) {
     $(form)?.focus();
   }));
   $$(".save-post", container).forEach(button => button.addEventListener("click", () => savePost(button.dataset.postId)));
+  $$("[data-delete-post]", container).forEach(button => {
+    if (button.dataset.deleteBound) return;
+    button.dataset.deleteBound = "1";
+    button.addEventListener("click", () => deleteOwnContent("post", button.dataset.deletePost, button));
+  });
+  $$("[data-delete-comment]", container).forEach(button => {
+    if (button.dataset.deleteBound) return;
+    button.dataset.deleteBound = "1";
+    button.addEventListener("click", () => deleteOwnContent("comment", button.dataset.deleteComment, button));
+  });
   $$("[data-poll-vote]", container).forEach(button => {
     if (button.dataset.pollBound) return;
     button.dataset.pollBound = "1";
@@ -1363,6 +1357,30 @@ async function submitComment(event) {
   if (card && createdComment) await prependCommentToCard(card, createdComment);
   toast("دیدگاهت منتشر شد.");
 }
+async function deleteOwnContent(kind, id, button) {
+  if (!requireAuth() || !requireBackend() || !id) return;
+  const labels = { post: "این پست", comment: "این دیدگاه", chat_message: "این پیام" };
+  if (!confirm(labels[kind] + " برای همه حذف شود؟")) return;
+  if (button) button.disabled = true;
+  try {
+    const table = kind === "post" ? "posts" : kind === "comment" ? "comments" : "chat_messages";
+    const patch = kind === "post" ? { deleted_at: new Date().toISOString() } :
+      { deleted_at: new Date().toISOString(), body: kind === "comment" ? "این دیدگاه حذف شد." : "این پیام حذف شد." };
+    const { data, error } = await supabase.from(table).update(patch)
+      .eq("id", id).eq("author_id", currentUser.id).is("deleted_at", null)
+      .select("id").maybeSingle();
+    if (error) throw error;
+    if (!data?.id) throw new Error("محتوا پیدا نشد یا اجازهٔ حذف آن را نداری.");
+    if (kind === "post") $$("[data-post-id]").filter(node => node.dataset.postId === id).forEach(node => node.remove());
+    else if (kind === "comment") $$("[data-comment-id]").filter(node => node.dataset.commentId === id).forEach(node => node.remove());
+    else await loadRoomMessages();
+    toast(kind === "post" ? "پست حذف شد." : kind === "comment" ? "دیدگاه حذف شد." : "پیام حذف شد.");
+  } catch (error) {
+    toast(error.message || "حذف انجام نشد.", true);
+    if (button) button.disabled = false;
+  }
+}
+
 async function savePost(postId) {
   if (!requireAuth() || !requireBackend()) return;
   const { error } = await supabase.from("post_saves").insert({ user_id: currentUser.id, post_id: postId });
@@ -1465,6 +1483,10 @@ async function loadRooms() {
       <span class="room-icon">${esc(initials(room.title))}</span><span><b>${esc(room.title)}</b><small>${esc(room.city || "خراسان جنوبی")}</small></span><span>›</span>
     </button>`).join("") || '<div class="inline-empty">اتاق فعالی موجود نیست.</div>';
   document.querySelectorAll(".room-option").forEach(button => button.addEventListener("click", () => selectRoom(button.dataset.roomId)));
+  if (!currentUser) {
+    $("#chatMessages").innerHTML = '<div class="inline-empty">اتاق‌ها عمومی‌اند؛ برای مشاهدهٔ تاریخچه و ارسال پیام وارد حساب شو.</div>';
+    return;
+  }
   if (!activeRoomId && data?.length) {
     // Open the room with the most recent published message so existing
     // conversations are visible on first load instead of opening an empty
@@ -1484,6 +1506,7 @@ async function loadRooms() {
   }
 }
 async function selectRoom(roomId) {
+  if (!requireAuth()) return;
   activeRoomId = roomId;
   $$(".room-option").forEach(button => button.classList.toggle("active", button.dataset.roomId === roomId));
   const room = $$(".room-option").find(button => button.dataset.roomId === roomId);
@@ -1499,7 +1522,7 @@ async function selectRoom(roomId) {
     .subscribe();
 }
 async function loadRoomMessages() {
-  if (!activeRoomId || !backendReady()) return;
+  if (!currentUser || !activeRoomId || !backendReady()) return;
   const { data, error } = await supabase.from("chat_messages")
     .select("id,room_id,author_id,body,status,created_at,media_path,media_type,deleted_at")
     .eq("room_id", activeRoomId).eq("status", "approved")
@@ -1525,13 +1548,15 @@ async function loadRoomMessages() {
         <div class="chat-bubble-wrap">
           <button type="button" class="chat-bubble-author profile-name-trigger" data-explore-profile="${esc(message.author_id)}">${esc(author?.display_name || "کاربر اوج")} ${ticksMarkup(author)}</button>
           <div class="chat-bubble ${chatTheme} ${messageEffect}">${message.body ? esc(message.body) : ""}${mediaHtml}</div>
-          <small class="chat-time">${dateMetaMarkup(message.created_at)} · <button class="post-report" data-chat-report="${esc(message.id)}" data-author="${esc(message.author_id)}">گزارش</button></small>
+          <small class="chat-time">${dateMetaMarkup(message.created_at)} · ${isMine ? `<button class="post-report" data-delete-chat-message="${esc(message.id)}">حذف پیام</button>` : `<button class="post-report" data-chat-report="${esc(message.id)}" data-author="${esc(message.author_id)}">گزارش</button>`}</small>
         </div>
       </article>`;
   }));
   $("#chatMessages").innerHTML = messages.join("") || '<div class="inline-empty">هنوز پیامی در این اتاق ارسال نشده است.</div>';
   $$("[data-chat-report]").forEach(button => button.addEventListener("click", () =>
     openReport("chat_message", button.dataset.chatReport, button.dataset.author)));
+  $$("[data-delete-chat-message]").forEach(button => button.addEventListener("click", () =>
+    deleteOwnContent("chat_message", button.dataset.deleteChatMessage, button)));
   $("#chatMessages").scrollTop = $("#chatMessages").scrollHeight;
 }
 async function sendChat(event) {
@@ -2000,21 +2025,16 @@ async function loadLeague() {
   weekStart.setUTCDate(weekStart.getUTCDate() - ((weekStart.getUTCDay() + 6) % 7));
   const weekKey = weekStart.toISOString().slice(0, 10);
   if (leaderboard) leaderboard.innerHTML = '<div class="loading-line">در حال دریافت رتبه‌بندی هفتگی…</div>';
-  const { data: scores, error } = await supabase.from("league_weekly_scores")
-    .select("user_id,points,contribution_count")
+  const { data: scores, error } = await supabase.from("league_public_leaderboard")
+    .select("username,display_name,blue_tick,premium_tick,points,contribution_count,is_me")
     .eq("week_start", weekKey).order("points", { ascending: false }).limit(20);
   if (error) {
     if (leaderboard) leaderboard.innerHTML = '<div class="inline-empty">جدول لیگ بارگذاری نشد؛ اتصال را دوباره بررسی کن.</div>';
     return;
   }
   const rows = scores ?? [];
-  const ids = [...new Set(rows.map(item => item.user_id))];
-  const { data: users } = ids.length
-    ? await supabase.from("profiles").select("id,display_name,username,blue_tick,premium_tick").in("id", ids)
-    : { data: [] };
-  const userMap = new Map((users ?? []).map(item => [item.id, item]));
-  const myRow = currentUser ? rows.find(item => item.user_id === currentUser.id) : null;
-  const myRank = currentUser ? rows.findIndex(item => item.user_id === currentUser.id) + 1 : 0;
+  const myRow = currentUser ? rows.find(item => item.is_me) : null;
+  const myRank = currentUser ? rows.findIndex(item => item.is_me) + 1 : 0;
   if (progress) {
     if (!currentUser) {
       progress.innerHTML = '<article class="league-stat"><strong>—</strong><small>امتیاز هفتگی · برای دیدن پیشرفت وارد شو</small></article><article class="league-stat"><strong>۶</strong><small>سطح‌های لیگ</small></article><article class="league-stat"><strong>۲۸</strong><small>شهر در جامعهٔ اوج</small></article>';
@@ -2028,7 +2048,7 @@ async function loadLeague() {
   }
   if (leaderboard) {
     leaderboard.innerHTML = rows.map((item, index) => {
-      const user = userMap.get(item.user_id);
+      const user = item;
       const name = user?.display_name || user?.username || "عضو اوج";
       const marks = [user?.blue_tick ? " ✓" : "", user?.premium_tick ? " ✦" : ""].join("");
       return `<article class="league-row"><span class="league-rank">${(index + 1).toLocaleString("fa-IR")}</span><span class="league-user"><b>${esc(name)}${marks}</b><small>@${esc(user?.username || "owj_member")} · ${Number(item.contribution_count || 0).toLocaleString("fa-IR")} مشارکت</small></span><strong class="league-points">${Number(item.points || 0).toLocaleString("fa-IR")} امتیاز</strong></article>`;
@@ -2236,16 +2256,73 @@ async function recordAdEvent(campaignId, eventType, placement) {
 }
 
 async function loadNotifications() {
-  if (!currentUser || !backendReady()) return;
+  const button = $("#notificationsButton");
+  if (button && button.dataset.bound !== "true") {
+    button.dataset.bound = "true";
+    button.addEventListener("click", openNotifications);
+  }
+  if (!currentUser || !backendReady()) {
+    $("#notificationDot")?.remove();
+    return;
+  }
   const { data, error } = await supabase.from("notifications")
-    .select("id,event_type,title,body,created_at")
-    .eq("recipient_id", currentUser.id).is("read_at", null)
-    .order("created_at", { ascending: false }).limit(8);
-  if (error || !data?.length) return;
-  const badge = document.createElement("span");
-  badge.className = "notification-dot";
-  badge.title = data.length + " اعلان خوانده‌نشده";
-  $("#profileButton").append(badge);
+    .select("id,event_type,title,body,created_at,read_at")
+    .eq("recipient_id", currentUser.id)
+    .order("created_at", { ascending: false }).limit(30);
+  if (error) { console.warn("Notifications could not be loaded", error); return; }
+  const unread = (data ?? []).filter(item => !item.read_at).length;
+  $("#notificationDot")?.remove();
+  if (button && unread) {
+    const badge = document.createElement("span");
+    badge.id = "notificationDot";
+    badge.className = "notification-dot";
+    badge.textContent = unread > 9 ? "۹+" : String(unread);
+    badge.title = unread + " اعلان خوانده‌نشده";
+    button.append(badge);
+  }
+}
+function subscribeNotifications() {
+  if (!currentUser || !supabase) return;
+  if (notificationChannel) supabase.removeChannel(notificationChannel);
+  notificationChannel = supabase.channel("owj-notifications-" + currentUser.id)
+    .on("postgres_changes", {
+      event: "INSERT", schema: "public", table: "notifications",
+      filter: "recipient_id=eq." + currentUser.id,
+    }, payload => {
+      loadNotifications();
+      const title = String(payload.new?.title ?? "اعلان جدید");
+      toast(title.slice(0, 100));
+    }).subscribe();
+}
+async function openNotifications() {
+  if (!currentUser) { toast("برای مشاهدهٔ اعلانات ابتدا وارد شو.", true); return; }
+  const { data, error } = await supabase.from("notifications")
+    .select("id,event_type,title,body,created_at,read_at")
+    .eq("recipient_id", currentUser.id)
+    .order("created_at", { ascending: false }).limit(30);
+  if (error) { toast("دریافت اعلانات ناموفق بود.", true); return; }
+  const rows = data ?? [];
+  openModal("اعلانات اوج", `
+    <div class="notification-center">
+      <div class="notification-toolbar"><span>${rows.filter(row => !row.read_at).length} اعلان خوانده‌نشده</span><button type="button" class="back" id="markAllNotificationsRead">خواندن همه</button></div>
+      <div class="notification-list">${rows.length ? rows.map(row => `
+        <article class="notification-item ${row.read_at ? "" : "unread"}">
+          <div><b>${esc(row.title || "اعلان اوج")}</b><p>${esc(row.body || "")}</p><small>${esc(new Date(row.created_at).toLocaleString("fa-IR"))}</small></div>
+          ${row.read_at ? "" : `<button type="button" data-notification-read="${esc(row.id)}">خواندم</button>`}
+        </article>`).join("") : '<p class="inline-empty">هنوز اعلانی نداری.</p>'}</div>
+    </div>`);
+  $("#markAllNotificationsRead")?.addEventListener("click", async () => {
+    const { error: updateError } = await supabase.from("notifications").update({ read_at: new Date().toISOString() })
+      .eq("recipient_id", currentUser.id).is("read_at", null);
+    if (updateError) return toast("علامت‌گذاری اعلانات ناموفق بود.", true);
+    closeModal(); await loadNotifications(); toast("همهٔ اعلانات خوانده شدند.");
+  });
+  $$("[data-notification-read]").forEach(button => button.addEventListener("click", async () => {
+    const { error: updateError } = await supabase.from("notifications").update({ read_at: new Date().toISOString() })
+      .eq("id", button.dataset.notificationRead).eq("recipient_id", currentUser.id);
+    if (updateError) return toast("به‌روزرسانی اعلان ناموفق بود.", true);
+    await openNotifications(); await loadNotifications();
+  }));
 }
 function wireChatForm() {
   $("#chatForm").addEventListener("submit", sendChat);
@@ -2595,18 +2672,22 @@ async function init() {
       updateAuthHeader();
       if (currentUser) {
         applyUploadAccepts();
-        await Promise.all([loadFeed(), loadStories(), loadRooms()]);
+        await Promise.all([loadFeed(), loadStories(), loadRooms(), loadNotifications()]);
+        subscribeNotifications();
       } else {
         profile = null;
+        $("#notificationDot")?.remove();
         clearSignedUrlCache();
         clearProfileCache();
         applyUploadAccepts();
         if (activeRoomChannel) await supabase.removeChannel(activeRoomChannel);
         if (activeDirectChannel) await supabase.removeChannel(activeDirectChannel);
+        $("#chatMessages").innerHTML = '<div class="inline-empty">برای مشاهدهٔ تاریخچهٔ اتاق‌ها وارد حساب شو.</div>';
         activeRoomChannel = null;
         activeDirectChannel = null;
         activeRoomId = null;
         activeDirectConversationId = null;
+        await loadRooms();
         $("#directMessages").innerHTML = '<div class="inline-empty">برای دیدن پیام‌های خصوصی وارد حساب شو.</div>';
         await loadFeed();
       }
@@ -2621,7 +2702,7 @@ async function init() {
   }
   const query = new URLSearchParams(location.search);
   const requestedView = query.get("view");
-  if (["feed","explore","weather","rooms","saved","profile","premium","league"].includes(requestedView)) {
+  if (["feed","explore","weather","ai","rooms","saved","profile","premium","league"].includes(requestedView)) {
     switchView(requestedView);
   }
   if (query.get("signup") === "1") {

@@ -43,9 +43,10 @@ test("admin only offers supported placement and renews expired campaigns", () =>
 });
 
 test("admin and feed assets use the new cache versions", () => {
-  assert.ok(html.includes("admin-app.js?v=20261215c"));
-  assert.ok(html.includes("admin-user-center.js?v=20261215c"));
-  assert.ok(sw.includes("owj-v48-admin-moderation-feedback"));
+  assert.ok(html.includes("admin-app.js?v=20261215e"));
+  assert.ok(html.includes("admin-user-center.js?v=20261215e"));
+  assert.ok(sw.includes("owj-v53-ai-coming-soon"));
+  assert.ok(html.includes("service-worker.js?v=20261215e"));
 });
 
 test("admin moderation actions use in-panel forms instead of browser prompt dialogs", () => {
@@ -201,5 +202,5 @@ test("admin feedback is announced accessibly and old fake preview click handlers
   assert.ok(admin.includes('node.setAttribute("aria-live", "polite")'));
   assert.ok(admin.includes("6500"));
   assert.doesNotMatch(html, /button\.textContent=button\.classList\.contains\("approve"\)/);
-  assert.ok(html.includes("admin-app.js?v=20261215c"));
+  assert.ok(html.includes("admin-app.js?v=20261215e"));
 });

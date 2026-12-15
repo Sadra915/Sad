@@ -176,14 +176,22 @@ function openLogin() {
   $("#adminLoginForm").addEventListener("submit", async event => {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(event.currentTarget));
-    const { error } = await supabase.auth.signInWithPassword({
-      email: String(data.email).trim(),
-      password: String(data.password),
+    const { data: response, error } = await supabase.functions.invoke("username-login", {
+      body: { identity: String(data.email).trim(), password: String(data.password) },
     });
-    if (error) return notice(error.message, true);
+    if (error || !response?.access_token || !response?.refresh_token) {
+      return notice(response?.error || error?.message || "ورود مدیر ناموفق بود.", true);
+    }
+    const sessionResult = await supabase.auth.setSession({
+      access_token: response.access_token,
+      refresh_token: response.refresh_token,
+    });
+    if (sessionResult.error) return notice("ساخت نشست مدیر ناموفق بود.", true);
     const valid = await ensureAdmin();
     if (!valid) return;
     closeModal();
+    initSecurityCenter();
+    initBroadcastCenter();
     await loadDashboard();
     notice("ورود مدیر با موفقیت انجام شد.");
   });
@@ -199,6 +207,39 @@ async function count(table, filters = []) {
   }
   return total ?? 0;
 }
+async function loadAiModerationQueue() {
+  const allowed = ["owner", "admin", "moderator"].includes(adminRole);
+  const nav = $("#aiModerationNav"), section = $("#aiModeration"), host = $("#aiModerationList");
+  if (nav) nav.hidden = !allowed;
+  if (section) section.hidden = !allowed;
+  if (!allowed || !host) return;
+  const { data, error } = await supabase.from("owj_ai_moderation_reports")
+    .select("id,user_id,excerpt,matched_terms,strike_count,blocked_until,status,created_at")
+    .order("created_at", { ascending: false }).limit(50);
+  if (error) { host.innerHTML = '<p class="footnote">دریافت گزارش‌های دستیار ناموفق بود: ' + escapeHtml(error.message) + '</p>'; return; }
+  if (!data?.length) { host.innerHTML = '<p class="footnote">هنوز گزارشی ثبت نشده است.</p>'; return; }
+  host.innerHTML = data.map(item => `
+    <article class="queue-item" style="display:flex;gap:12px;align-items:flex-start;padding:12px;border-bottom:1px solid #edf1f3">
+      <div class="thumb text">🤖</div>
+      <div class="queue-info" style="flex:1;min-width:0">
+        <b>${Number(item.strike_count) >= 2 ? "دسترسی مسدودشده" : "اخطار اولیه"} · ${escapeHtml(item.user_id.slice(0,8))}</b>
+        <p style="white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(item.excerpt)}</p>
+        <small>واژه‌ها: ${escapeHtml((item.matched_terms || []).join("، "))} · ${escapeHtml(new Date(item.created_at).toLocaleString("fa-IR"))}</small>
+        ${item.blocked_until ? `<small style="display:block">مسدود تا ${escapeHtml(new Date(item.blocked_until).toLocaleString("fa-IR"))}</small>` : ""}
+      </div>
+      ${item.status === "new" ? `<button class="back" data-ai-report-review="${escapeHtml(item.id)}">بررسی شد</button>` : '<span class="footnote">بررسی‌شده</span>'}
+    </article>`).join("");
+  $("[data-ai-report-review]").forEach(button => button.addEventListener("click", async () => {
+    button.disabled = true;
+    const { data: updated, error: updateError } = await supabase.from("owj_ai_moderation_reports")
+      .update({ status: "reviewed", reviewed_by: adminUser.id, reviewed_at: new Date().toISOString() })
+      .eq("id", button.dataset.aiReportReview).eq("status", "new").select("id").maybeSingle();
+    if (updateError || !updated?.id) { notice("ثبت بررسی گزارش انجام نشد.", true); button.disabled = false; return; }
+    notice("گزارش دستیار بررسی شد.");
+    await loadAiModerationQueue();
+  }));
+}
+
 async function loadDashboard() {
   if (!adminUser) return;
   const [users, posts, reports, requests, messages, ads] = await Promise.all([
@@ -222,7 +263,7 @@ async function loadDashboard() {
   if (extra) extra.innerHTML = `
     <div class="ad-row"><span>پیام‌های ثبت‌شده</span><b>${messages == null ? "—" : messages.toLocaleString("fa-IR")}</b></div>
     <div class="ad-row"><span>کمپین‌های فعال</span><b>${ads == null ? "—" : ads.toLocaleString("fa-IR")}</b></div>`;
-  const sections=await Promise.allSettled([loadReportQueue(),loadRequests(),loadCampaigns(),loadModerationHistory(),loadPendingPosts(),loadModeratedPostsHistory(),loadWeatherVerificationQueue(),loadVerifiedWeatherPosts(),loadWeatherAlertsAdmin()]);
+  const sections=await Promise.allSettled([loadReportQueue(),loadRequests(),loadCampaigns(),loadModerationHistory(),loadPendingPosts(),loadModeratedPostsHistory(),loadWeatherVerificationQueue(),loadVerifiedWeatherPosts(),loadWeatherAlertsAdmin(),loadAiModerationQueue()]);
   const failures=sections.filter(result=>result.status==="rejected");
   if(failures.length)notice(failures.length+" بخش پنل کامل بارگذاری نشد؛ جزئیات خطا را در کنسول بررسی کن.",true);
 }
@@ -275,10 +316,10 @@ async function openUserActions(userId, displayName) {
   showModal("مدیریت " + displayName, `
     <form id="userActionForm" style="display:grid;gap:10px;font:10px Vazirmatn">
       <label>اقدام<select name="action" style="display:block;width:100%;padding:10px;border:1px solid #e3edf1;border-radius:10px">
-        <option value="warn">اخطار</option><option value="restrict_post">محدودیت انتشار</option><option value="restrict_comment">محدودیت دیدگاه</option><option value="restrict_chat">محدودیت چت</option><option value="restrict_social">محدودیت تعامل اجتماعی</option><option value="suspend">تعلیق موقت حساب</option><option value="ban">بن حساب (دائمی یا مدت‌دار)</option><option value="restore">رفع تمام محدودیت‌ها و بن</option><option value="grant_blue_tick">اعطای تیک آبی</option><option value="revoke_blue_tick">لغو تیک آبی</option><option value="grant_premium">اعطای پرمیوم</option><option value="revoke_premium">لغو پرمیوم</option><option value="grant_active_user">اعطای نشان کاربر فعال</option><option value="revoke_active_user">لغو نشان کاربر فعال</option>
+        <option value="warn">اخطار</option><option value="restrict_post">محدودیت انتشار</option><option value="restrict_comment">محدودیت دیدگاه</option><option value="restrict_chat">محدودیت چت</option><option value="restrict_social">محدودیت تعامل اجتماعی</option><option value="suspend">تعلیق موقت حساب</option><option value="ban">بن حساب (دائمی یا مدت‌دار)</option><option value="restore">رفع تمام محدودیت‌ها و بن</option><option value="grant_blue_tick">اعطای تیک آبی</option><option value="revoke_blue_tick">لغو تیک آبی</option><option value="grant_premium">اعطای پرمیوم</option><option value="revoke_premium">لغو پرمیوم</option><option value="grant_active_user">اعطای نشان کاربر فعال</option><option value="revoke_active_user">لغو نشان کاربر فعال</option><option value="grant_ai_tokens">هدیه توکن هوش مصنوعی</option>
       </select></label>
       <label>مدت اقدام<select name="duration_unit" style="display:block;width:100%;padding:10px;border:1px solid #e3edf1;border-radius:10px"><option value="hours">ساعت</option><option value="days" selected>روز</option><option value="weeks">هفته</option><option value="months">ماه (۳۰ روز)</option></select></label>
-      <label>مقدار مدت<input type="number" min="1" max="365" name="duration_value" placeholder="خالی = دائمی (برای بن/پرمیوم)" style="display:block;width:100%;padding:10px;border:1px solid #e3edf1;border-radius:10px"></label>
+      <label>مقدار مدت<input type="number" min="1" max="365" name="duration_value" placeholder="خالی = دائمی (برای بن/پرمیوم)" style="display:block;width:100%;padding:10px;border:1px solid #e3edf1;border-radius:10px"></label><label>تعداد توکن هدیه (فقط برای هدیهٔ توکن)<input type="number" min="1" max="100000" name="ai_tokens" placeholder="مثلاً ۵۰۰۰" style="display:block;width:100%;padding:10px;border:1px solid #e3edf1;border-radius:10px"></label>
       <small style="color:#8da0ab;line-height:1.8">برای تعلیق، مدت الزامی است. بن و پرمیوم می‌توانند دائمی باشند یا در زمان تعیین‌شده منقضی شوند. تعامل اجتماعی شامل پسندیدن، دنبال‌کردن و رأی‌دادن است.</small>
       <label>دلیل اقدام (اجباری)<textarea name="reason" minlength="5" maxlength="1000" required style="display:block;width:100%;padding:10px;border:1px solid #e3edf1;border-radius:10px"></textarea></label>
       <button class="modal-submit">ثبت اقدام و تاریخچه</button>
@@ -366,10 +407,11 @@ async function openUserActions(userId, displayName) {
     const durationHours = durationValue > 0 ? durationValue * durationFactor : 0;
     if (durationHours > 8760) return notice("حداکثر مدت قابل تنظیم ۳۶۵ روز است.", true);
     if (formData.action === "suspend" && durationHours <= 0) return notice("برای تعلیق موقت، مقدار مدت را وارد کن.", true);
+    if (formData.action === "grant_ai_tokens" && (!Number.isInteger(Number(formData.ai_tokens)) || Number(formData.ai_tokens) < 1 || Number(formData.ai_tokens) > 100000)) return notice("تعداد توکن هدیه باید بین ۱ تا ۱۰۰٬۰۰۰ باشد.", true);
     if (userId === adminUser?.id && !["grant_badge", "revoke_badge"].includes(formData.action)) return notice("این عملیات روی حساب خود مدیر مجاز نیست؛ یک کاربر دیگر را انتخاب کن.", true);
     if(submit){submit.disabled=true;submit.textContent="در حال اجرای عملیات…";}
     try{
-      const { data, error } = await supabase.functions.invoke("admin-user-action", {body:{target_user_id:userId,target_type:"user",action:formData.action,duration_hours:durationHours,reason:String(formData.reason).trim()}});
+      const { data, error } = await supabase.functions.invoke("admin-user-action", {body:{target_user_id:userId,target_type:"user",action:formData.action,duration_hours:durationHours,tokens:Number(formData.ai_tokens||0),reason:String(formData.reason).trim()}});
       if (error || !data?.success) throw new Error(await adminActionFailure(data,error,"اقدام مدیریتی انجام نشد."));
       if(["ban","suspend","restore","restrict_post","restrict_comment","restrict_chat","restrict_social"].includes(formData.action)){
         const {data:rows,error:verifyError}=await supabase.from("user_restrictions").select("id,scope,expires_at").eq("user_id",userId).is("revoked_at",null);
@@ -1043,6 +1085,34 @@ function renderSecurityFindings(filter="all") {
       <span class="security-status ${item.level}">${labels[item.level]}</span>
     </article>`).join("")||'<p class="footnote">موردی در این فیلتر نیست.</p>';
 }
+function initBroadcastCenter() {
+  const allowed = ["owner", "admin"].includes(adminRole);
+  const nav = $("#announcementsNav");
+  const section = $("#announcements");
+  if (nav) nav.hidden = !allowed;
+  if (section) section.hidden = !allowed;
+  const form = $("#broadcastForm");
+  if (!allowed || !form || form.dataset.initialized === "true") return;
+  form.dataset.initialized = "true";
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const data = Object.fromEntries(new FormData(form));
+    const button = form.querySelector('button[type="submit"]');
+    if (button) { button.disabled = true; button.textContent = "در حال ارسال به کاربران…"; }
+    try {
+      const { data: result, error } = await supabase.functions.invoke("admin-user-action", {
+        body: { target_user_id: null, target_type: "system", action: "broadcast",
+          reason: ("پیام همگانی: " + String(data.title).trim()).slice(0, 1000),
+          title: String(data.title).trim(), message: String(data.message).trim(), confirm_all: data.confirm_all === "on" }
+      });
+      if (error || !result?.success) throw new Error(await adminActionFailure(result, error, "ارسال پیام همگانی ناموفق بود."));
+      const count = Number(result.metadata?.recipients ?? 0);
+      form.reset();
+      notice("پیام همگانی ثبت شد و برای " + count.toLocaleString("fa-IR") + " حساب ارسال شد.");
+    } catch (error) { notice(error.message || "ارسال پیام همگانی ناموفق بود.", true); }
+    finally { if (button?.isConnected) { button.disabled = false; button.textContent = "ارسال اعلان همگانی"; } }
+  });
+}
 function initSecurityCenter() {
   const nav=$("#securityNav");
   if(nav)nav.hidden=!["owner","admin"].includes(adminRole);
@@ -1077,7 +1147,7 @@ async function initAdminApp() {
   const { data } = await supabase.auth.getSession();
   if (data.session) {
     const valid = await ensureAdmin();
-    if (valid) { initSecurityCenter(); await loadDashboard(); }
+    if (valid) { initSecurityCenter(); initBroadcastCenter(); await loadDashboard(); }
   }
   supabase.auth.onAuthStateChange((_event, session) => {
     if (!session) {
