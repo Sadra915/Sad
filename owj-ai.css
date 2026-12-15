@@ -156,3 +156,7 @@ body.dark .insight-divider{background:var(--line)}body.dark .feature-icon{backgr
  .suggestion-icon{width:28px;height:28px}
 }
 @media(prefers-reduced-motion:reduce){.welcome-panel,.message,.hero-emblem,.hero-orbit{animation:none!important}}
+
+/* Live AI token balance */
+.quota-label{font-size:10px!important;font-weight:700!important;color:#a9f4e7!important;background:rgba(80,210,184,.09)!important;border-color:rgba(109,224,197,.28)!important;padding:6px 10px!important;min-height:28px;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}.quota-label[data-state="loading"]{color:#b7c8d6!important}.quota-label[data-state="error"]{color:#ffc28e!important;border-color:rgba(255,184,120,.3)!important}.quota-label[data-state="ready"]{color:#9df2df!important}
+@media(max-width:480px){.composer-tools{gap:7px!important;flex-wrap:wrap}.quota-label{font-size:9px!important;max-width:100%;white-space:normal}}
