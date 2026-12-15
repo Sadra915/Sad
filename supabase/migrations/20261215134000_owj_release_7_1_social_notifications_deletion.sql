@@ -145,6 +145,22 @@ create trigger award_province_sky_scout_badge
 after update of status on public.weather_observations
 for each row execute function private.award_province_sky_scout_badge();
 
+-- Award the new badge to existing users who already meet its verified-city requirement.
+with awarded as (
+  insert into public.user_badges(user_id,badge_id,awarded_by)
+  select reporter_id,'province_sky_scout',null
+  from public.weather_observations
+  where status='verified'
+  group by reporter_id
+  having count(distinct city)>=3
+  on conflict do nothing
+  returning user_id
+)
+insert into public.notifications(recipient_id,event_type,entity_type,title,body)
+select user_id,'badge_awarded','badge','نشان جدید گرفتی 🧭',
+       'نشان «دیده‌بان آسمان استان» برای گزارش‌های تأییدشده از سه شهر متفاوت به تو تعلق گرفت.'
+from awarded;
+
 -- Announce the release once to every existing account.
 insert into public.notifications(recipient_id,event_type,entity_type,title,body)
 select u.id,'system','release','اوج نسخهٔ ۷٫۱ منتشر شد',
