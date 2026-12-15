@@ -71,19 +71,21 @@ Deno.serve(async (req: Request) => {
       return await respond(429, { error: "تعداد تلاش‌های ورود زیاد است؛ کمی بعد دوباره تلاش کن.", retry_after_seconds: retry });
     }
 
+    const publicClient = createClient(url, publishableKey, { auth: { autoRefreshToken: false, persistSession: false } });
     const { data: profile, error: profileError } = await admin
       .from("profiles").select("id").eq("username", username.toLowerCase()).maybeSingle();
     if (profileError || !profile?.id) {
+      await publicClient.auth.signInWithPassword({ email: "unknown-account@invalid.owj", password });
       return await respond(401, { error: "نام کاربری یا رمز عبور نادرست است." });
     }
 
     const { data: userResult, error: userError } = await admin.auth.admin.getUserById(profile.id);
     const email = userResult?.user?.email;
     if (userError || !email) {
+      await publicClient.auth.signInWithPassword({ email: "unknown-account@invalid.owj", password });
       return await respond(401, { error: "نام کاربری یا رمز عبور نادرست است." });
     }
 
-    const publicClient = createClient(url, publishableKey, { auth: { autoRefreshToken: false, persistSession: false } });
     const { data: sessionData, error: signInError } = await publicClient.auth.signInWithPassword({ email, password });
     if (signInError || !sessionData.session) {
       if (/banned|user is banned/i.test(String(signInError?.message || ""))) {
