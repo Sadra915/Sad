@@ -171,7 +171,7 @@ Deno.serve(async req => {
       const { data: blockedUntil, error: blockError } = await admin.rpc("get_owj_ai_block_status", { p_user_id: userId });
       if (blockError) throw blockError;
       if (blockedUntil) return json(403, { error: "به‌دلیل تکرار رفتار توهین‌آمیز، دسترسی به گفت‌وگوی هوش مصنوعی تا " + new Date(blockedUntil).toLocaleString("fa-IR") + " بسته شده است." , blocked_until: blockedUntil }, origin);
-      const abusiveTerms = [...new Set([...normalizedMessage.matchAll(/(?:^|[\\s،.!؟])((?:کص|کیر|جنده|حرامزاده|حرومزاده|مادرجنده|کسکش|کسخل|بی‌شرف|بی شرف))(?:$|[\\s،.!؟])/gu)].map(match => match[1]))];
+      const abusiveTerms = [...new Set([...normalizedMessage.matchAll(/(?:^|[\s،.!؟])((?:کص|کیر|جنده|حرامزاده|حرومزاده|مادرجنده|کسکش|کسخل|بی‌شرف|بی شرف))(?:$|[\s،.!؟])/gu)].map(match => match[1]))];
       if (abusiveTerms.length) {
         const userQuotaHash = await hmac("user:" + userId, salt);
         const { data: moderation, error: moderationError } = await admin.rpc("register_owj_ai_abuse", {
