@@ -147,7 +147,7 @@ for each row execute function private.award_province_sky_scout_badge();
 -- Announce the release once to every existing account.
 insert into public.notifications(recipient_id,event_type,entity_type,title,body)
 select u.id,'system','release','اوج نسخهٔ ۷٫۱ منتشر شد',
-       'اعلان لایک، دیدگاه و دنبال‌کننده؛ جبران اعلان‌های ۳۰ روز اخیر؛ حذف پست و پیام؛ دستیار هواشناسی با منابع و کیفیت هوای بیشتر.'
+       'اعلان لایک، دیدگاه و دنبال‌کننده؛ جبران اعلان‌های ۳۰ روز اخیر؛ حذف پست و پیام؛ دستیار هواشناسی با منابع و کیفیت هوای بیشتر؛ نشان جدید دیده‌بان آسمان استان.'
 from auth.users u
 where not exists (
   select 1 from public.notifications n where n.recipient_id=u.id
