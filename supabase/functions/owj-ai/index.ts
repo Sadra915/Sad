@@ -1,4 +1,4 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
+import { createClient } from "@supabase/supabase-js";
 
 const allowedOrigins = new Set((Deno.env.get("OWJ_ALLOWED_ORIGIN") ?? "https://sadra915.github.io").split(",").map(v => v.trim()).filter(Boolean));
 const cors = (origin: string | null) => ({ ...(origin && allowedOrigins.has(origin) ? { "Access-Control-Allow-Origin": origin } : {}), "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS", "Vary": "Origin" });
