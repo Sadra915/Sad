@@ -92,7 +92,8 @@ test("Android WebView receives an app-only bottom inset while regular browsers k
   for (const page of [home, community]) {
     assert.ok(page.includes("webview-mode.js?v=20261215b"));
     assert.ok(page.includes("webview-mode.js?v=20261215b"));
-    assert.ok(page.includes('href="./' + (page === home ? "home.css" : "community.css") + '?v=20261215-webview2"'));
+    const stylesheet = page === home ? "home.css?v=20261215-webview2" : "community.css?v=20261216-ai-dm";
+    assert.ok(page.includes('href="./' + stylesheet + '"'));
   }
 
   assert.ok(webviewMode.includes('root.classList.add("android-webview")'));
