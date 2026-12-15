@@ -31,7 +31,27 @@ async function checkAiAvailability() {
     setAiReady(response.ok && status.ready === true);
   } catch { setAiReady(false); }
 }
+async function loadOwjAiQuota() {
+  if (!quota || !cfg.supabaseUrl || !cfg.publishableKey) return;
+  try {
+    const { data: { session } } = await client.auth.getSession();
+    const response = await fetch(cfg.supabaseUrl + "/functions/v1/owj-ai?action=quota", {
+      headers: { apikey: cfg.publishableKey, Authorization: "Bearer " + (session?.access_token || cfg.publishableKey) },
+      cache: "no-store",
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || data.remaining_tokens == null) throw new Error(data.error || "quota unavailable");
+    quota.textContent = "مانده " + Number(data.remaining_tokens).toLocaleString("fa-IR") + " از " + Number(data.token_limit ?? 0).toLocaleString("fa-IR") + " توکن";
+    quota.title = "مصرف‌شده: " + Number(data.used_tokens ?? 0).toLocaleString("fa-IR") + " توکن؛ تمدید: " + (data.period_resets_at ? new Date(data.period_resets_at).toLocaleString("fa-IR") : "پایان دورهٔ سه‌روزه");
+    quota.setAttribute("aria-label", quota.title);
+  } catch {
+    quota.textContent = "موجودی توکن در دسترس نیست";
+    quota.title = "برای دریافت موجودی، اتصال سرویس را بررسی کن.";
+  }
+}
 checkAiAvailability();
+loadOwjAiQuota();
+client?.auth.onAuthStateChange(() => { loadOwjAiQuota(); });
 $("#owjAiClearMemory")?.addEventListener("click", () => { if (!input) return; input.value = "حافظه‌ات را پاک کن"; form?.requestSubmit(); });
 function addMessage(role, text) {
   const item = document.createElement("article");
@@ -65,7 +85,7 @@ form?.addEventListener("submit", async event => {
     const answer = String(result.answer || "پاسخی دریافت نشد."); addMessage("assistant", answer);
     if (result.conversation_id) { conversationId = result.conversation_id; localStorage.setItem("owj-ai-conversation-id", conversationId); }
     history.push({ role: "user", content: question }, { role: "assistant", content: answer });
-    if (quota && result.remaining_tokens != null) quota.textContent = "مانده توکن: " + Number(result.remaining_tokens).toLocaleString("fa-IR");
+    if (quota && result.remaining_tokens != null) { quota.textContent = "مانده " + Number(result.remaining_tokens).toLocaleString("fa-IR") + " توکن"; loadOwjAiQuota(); } else loadOwjAiQuota();
   } catch (error) { pending.remove(); addMessage("assistant", error.message || "خطای ارتباط با دستیار."); }
   finally { busy = false; send.disabled = false; send.textContent = "ارسال ↗"; input?.focus(); }
 });
