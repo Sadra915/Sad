@@ -79,7 +79,7 @@ test("user history endpoint restricts access to owner/admin and returns score, m
 });
 
 test("service worker cache version is bumped for the standalone AI assets", () => {
-  assert.match(worker, /owj-v72-social-bot-bootstrap/);
+  assert.match(worker, /owj-v73-rich-output-analytics/);
   assert.match(pageCss, /quiet, minimal interface pass/);
   assert.match(pageCss, /\.insight-rail\{display:none!important\}/);
   assert.match(page, /owj-ai\.css\?v=20261216-clean/);
@@ -90,4 +90,17 @@ test("standalone Owj AI page displays the remaining personal token balance", asy
   const pageScript = await read("../owj-ai-page.js");
   assert.match(pageScript, /data\.remaining_tokens/);
   assert.match(pageScript, /توکن باقی‌مانده/);
+});
+
+test("AI answers render markdown tables and interactive chart payloads safely", () => {
+  assert.match(pageJs, /function renderRichAnswer/);
+  assert.match(pageJs, /owj-ai-answer-table/);
+  assert.match(pageJs, /data\?\.type===\"chart\"/);
+  assert.match(pageJs, /paragraph\.map\(line=>line\.replace/);
+});
+test("AI quota endpoint and admin analytics are implemented server-side", () => {
+  assert.match(edge, /action === \"quota\"/);
+  assert.match(edge, /action === \"admin_analytics\"/);
+  assert.match(edge, /owj_ai_usage_logs/);
+  assert.match(edge, /Groq rate limit persisted/);
 });
