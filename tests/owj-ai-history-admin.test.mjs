@@ -117,3 +117,5 @@ test("annual site and AI metrics are wired into owner dashboard", () => {
     assert.match(content, /admin_analytics/);
   });
 });
+
+test("annual AI usage migration is RLS protected and admin-only", async () => { const migration = await read("../supabase/migrations/20261216143000_owj_ai_usage_annual_metrics.sql"); assert.match(migration,/enable row level security/i); assert.match(migration,/grant execute on function public\.get_owj_annual_metrics\(\) to service_role/i); });
