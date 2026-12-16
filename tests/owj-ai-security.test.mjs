@@ -38,7 +38,7 @@ test("AI server scopes retrieved context to approved public content and excludes
 
 test("AI endpoint pins a low-cost model and enforces bounded prompts and completions", () => {
   assert.match(edge, /openai\/gpt-oss-20b/);
-  assert.match(edge, /max_tokens: 700/);
+  assert.match(edge, /max_tokens: hasImage \? 1100 : 1400/);
   assert.match(edge, /slice\(0, 1200\)/);
   assert.match(edge, /consume_owj_ai_quota/);
   assert.match(edge, /tool_choice: "auto"/);
@@ -93,7 +93,7 @@ test("admin warning and broadcast actions create actual notifications", async ()
 
 test("AI token reservations are reconciled against provider usage", async () => {
   const quotaMigration = await read("../supabase/migrations/20261215193000_owj_ai_quota_settlement_and_rpc_hardening.sql");
-  assert.match(edge, /p_reserved_tokens: 4500/);
+  assert.match(edge, /p_reserved_tokens: 1500/);
   assert.match(edge, /result\.usage\?\.total_tokens/);
   assert.match(edge, /settle_owj_ai_quota/);
   assert.match(quotaMigration, /reserved_tokens - p_reserved_tokens/);
@@ -145,8 +145,8 @@ test("user-editable metadata cannot retain privilege-looking role fields", async
 test("Owj AI enforces a provider-wide daily and per-minute budget", async () => {
   const globalQuota = await read("../supabase/migrations/20261215213000_owj_ai_global_provider_quota.sql");
   assert.match(edge, /consume_owj_ai_minute_quota/);
-  assert.match(edge, /p_max_requests: 10/);
-  assert.match(edge, /p_max_tokens: 2000000/);
+  assert.match(edge, /p_max_requests: 12/);
+  assert.match(edge, /p_max_tokens: providerTokenLimit/);
   assert.match(globalQuota, /owj_ai_minute_usage/);
   assert.match(globalQuota, /p_max_tokens > 8000/);
 });
@@ -206,7 +206,7 @@ test("premium accounts receive a larger server-verified Owj AI quota", () => {
   assert.match(edge, /premium_tick,premium_expires_at/);
   assert.match(edge, /p_max_requests: 1000/);
   assert.match(edge, /isPremium \? 150000 : 50000/);
-  assert.match(edge, /p_reserved_tokens: 4500, p_actual_tokens: actualTokens/);
+  assert.match(edge, /p_reserved_tokens: 1500, p_actual_tokens: actualTokens/);
 });
 
 test("email and username login, including admin login, use the rate-limited gateway", () => {
