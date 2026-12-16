@@ -82,8 +82,8 @@ test("service worker cache version is bumped for the standalone AI assets", () =
   assert.match(worker, /owj-v73-rich-output-analytics/);
   assert.match(pageCss, /quiet, minimal interface pass/);
   assert.match(pageCss, /\.insight-rail\{display:none!important\}/);
-  assert.match(page, /owj-ai\.css\?v=20261216-clean/);
-  assert.match(page, /owj-ai-page\.js\?v=20261216-social-bot/);
+  assert.match(page, /owj-ai\.css\?v=20261216-rich-output/);
+  assert.match(page, /owj-ai-page\.js\?v=20261216-rich-output/);
 });
 
 test("standalone Owj AI page displays the remaining personal token balance", async () => {
