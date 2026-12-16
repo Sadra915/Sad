@@ -243,7 +243,7 @@ async function loadAiModerationQueue() {
 async function loadAnnualAnalytics(){
  if(!adminUser)return;
  let host=document.getElementById("owjAnnualAnalytics");
- if(!host){host=document.createElement("section");host.id="owjAnnualAnalytics";host.className="section panel";host.innerHTML='<div class="section-title"><h2>آمار سالانهٔ سایت و هوش مصنوعی</h2><small>از ابتدای سال جاری تا امروز</small></div><div id="owjAnnualAnalyticsBody" class="stats-grid"><p class="footnote">در حال دریافت آمار…</p></div>';$ ("#overview")?.append(host);}
+ if(!host){host=document.createElement("section");host.id="owjAnnualAnalytics";host.className="section panel";host.innerHTML='<div class="section-title"><h2>آمار سالانهٔ سایت و هوش مصنوعی</h2><small>از ابتدای سال جاری تا امروز</small></div><div id="owjAnnualAnalyticsBody" class="stats-grid"><p class="footnote">در حال دریافت آمار…</p></div>';$("#overview")?.append(host);}
  const body=document.getElementById("owjAnnualAnalyticsBody");if(!body)return;
  try{const {data:{session}}=await supabase.auth.getSession();const response=await fetch(CFG.supabaseUrl+"/functions/v1/owj-ai?action=admin_analytics",{headers:{apikey:CFG.publishableKey,Authorization:"Bearer "+session.access_token},cache:"no-store"});const data=await response.json();if(!response.ok)throw new Error(data.error||"دریافت آمار ناموفق بود");
  const cards=[["بازدید صفحه‌ها",data.page_views],["نشست‌های یکتا",data.unique_sessions],["درخواست‌های هوش مصنوعی",data.ai?.requests],["توکن مصرف‌شده",data.ai?.tokens],["اجرای ابزارها",data.ai?.toolCalls],["پاسخ موفق",data.ai?.success]];
