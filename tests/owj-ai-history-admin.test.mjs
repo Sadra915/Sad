@@ -104,3 +104,16 @@ test("AI quota endpoint and admin analytics are implemented server-side", () => 
   assert.match(edge, /owj_ai_usage_logs/);
   assert.match(edge, /Groq rate limit persisted/);
 });
+
+test("AI backend exposes an image-backed story tool with expiry", () => {
+  assert.match(edge, /social_publish_story/);
+  assert.match(edge, /stories\/owj-ai/);
+  assert.match(edge, /expires_at:new Date\(Date\.now\(\)\+24\*60\*60\*1000\)/);
+});
+test("annual site and AI metrics are wired into owner dashboard", () => {
+  const adminApp = readFile(new URL("../admin-app.js", import.meta.url), "utf8");
+  return adminApp.then(content => {
+    assert.match(content, /loadAnnualAnalytics/);
+    assert.match(content, /admin_analytics/);
+  });
+});
