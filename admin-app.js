@@ -241,7 +241,7 @@ async function loadAiModerationQueue() {
 }
 
 async function loadAnnualAnalytics(){
- if(!adminUser)return;
+ if(!adminUser||!["owner","admin"].includes(adminRole))return;
  let host=document.getElementById("owjAnnualAnalytics");
  if(!host){host=document.createElement("section");host.id="owjAnnualAnalytics";host.className="section panel";host.innerHTML='<div class="section-title"><h2>آمار سالانهٔ سایت و هوش مصنوعی</h2><small>از ابتدای سال جاری تا امروز</small></div><div id="owjAnnualAnalyticsBody" class="stats-grid"><p class="footnote">در حال دریافت آمار…</p></div>';$("#overview")?.append(host);}
  const body=document.getElementById("owjAnnualAnalyticsBody");if(!body)return;
