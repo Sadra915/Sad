@@ -1,4 +1,4 @@
-const CACHE_VERSION = "owj-v72-social-bot-bootstrap"; // OWJ AI bot identity bootstrap and messaging
+const CACHE_VERSION = "owj-v73-rich-output-analytics"; // OWJ AI bot identity bootstrap and messaging
 const SHELL_CACHE = CACHE_VERSION + "-shell";
 const DATA_CACHE = CACHE_VERSION + "-weather";
 const SHELL_FILES = [
