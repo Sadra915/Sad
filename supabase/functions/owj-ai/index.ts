@@ -825,6 +825,12 @@ Deno.serve(async req => {
     } catch (completionError) {
       const status = Number((completionError as any)?.status ?? 502);
       await releaseQuotaReservations?.();
+      const {error:failedUsageLogError}=await admin.from("owj_ai_usage_logs").insert({
+        user_id:userId,model:hasImage?"qwen/qwen3.6-27b":"openai/gpt-oss-20b",
+        input_tokens:0,output_tokens:0,total_tokens:0,tool_calls:totalToolCalls,
+        status:status===429?"rate_limited":"error"
+      });
+      if(failedUsageLogError) console.warn("AI failed usage log insert failed",failedUsageLogError.message);
       return json(status === 429 ? 429 : 502, { error: status === 429 ? "سرویس Groq به سقف سرعت لحظه‌ای رسیده است؛ ۲۰ تا ۳۰ ثانیه دیگر دوباره تلاش کن. سهمیهٔ حساب تو تمام نشده است." : "مدل هوش مصنوعی موقتاً پاسخ نداد." }, origin);
     }
     const answer = String(result?.choices?.[0]?.message?.content ?? "").trim().slice(0, 12000) || (totalToolCalls ? "ابزارها اجرا شدند، اما مدل پاسخ نهایی نساخت. نتیجهٔ ابزارها در گزارش اجرا ثبت شده است؛ لطفاً درخواست را کوتاه‌تر بفرست." : "پاسخی از مدل دریافت نشد؛ لطفاً دوباره تلاش کن.");
