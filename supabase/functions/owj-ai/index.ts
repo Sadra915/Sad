@@ -274,8 +274,8 @@ Deno.serve(async req => {
           return json(200,{...data,account_tier:premium?"premium":"free",gifted_tokens:gifted},origin);
         }
         if (action === "admin_analytics") {
-          const {data:adminRow} = await admin.from("admin_users").select("user_id").eq("user_id",authData.user.id).maybeSingle();
-          if(!adminRow) return json(403,{error:"دسترسی مدیر لازم است."},origin);
+          const {data:adminRow} = await admin.from("admin_users").select("user_id,role").eq("user_id",authData.user.id).maybeSingle();
+          if(!adminRow?.user_id || !["owner","admin"].includes(adminRow.role)) return json(403,{error:"دسترسی مالک یا مدیر لازم است."},origin);
           const {data:metrics,error:metricsError}=await admin.rpc("get_owj_annual_metrics");
           if(metricsError) throw metricsError;
           return json(200,metrics??{year:new Date().getFullYear(),page_views:0,unique_sessions:0,ai:{requests:0,tokens:0,toolCalls:0,success:0,errors:0}},origin);
@@ -688,8 +688,8 @@ Deno.serve(async req => {
               output = await searchOwjKnowledge(admin, query);
             } else if (toolName === "social_publish_post") {
               if (!userId) throw new Error("برای انتشار پست با حساب اوج باید وارد حساب مدیر شوی");
-              const { data: operator } = await admin.from("admin_users").select("user_id").eq("user_id",userId).maybeSingle();
-              if (!operator?.user_id) throw new Error("انتشار پست از طرف حساب هوش مصنوعی اوج فقط با درخواست مدیر مجاز است");
+              const { data: operator } = await admin.from("admin_users").select("user_id,role").eq("user_id",userId).maybeSingle();
+              if (!operator?.user_id || !["owner","admin"].includes(operator.role)) throw new Error("انتشار پست از طرف حساب هوش مصنوعی اوج فقط برای مالک یا مدیر مجاز است");
               const title = typeof args.title === "string" ? args.title.trim().slice(0, 100) : "";
               const postBody = typeof args.body === "string" ? args.body.trim().slice(0, 1500) : "";
               const city = typeof args.city === "string" ? args.city.trim().slice(0, 80) : "سراسری";
@@ -709,8 +709,8 @@ Deno.serve(async req => {
               output = { published: true, post_id: post.id, title: post.title, author: "هوش مصنوعی اوج" };
             } else if (toolName === "social_publish_story") {
               if (!userId) throw new Error("برای انتشار استوری باید وارد حساب مدیر شوی");
-              const {data:operator}=await admin.from("admin_users").select("user_id").eq("user_id",userId).maybeSingle();
-              if(!operator?.user_id) throw new Error("انتشار استوری فقط برای مدیر مجاز است");
+              const {data:operator}=await admin.from("admin_users").select("user_id,role").eq("user_id",userId).maybeSingle();
+              if(!operator?.user_id || !["owner","admin"].includes(operator.role)) throw new Error("انتشار استوری فقط برای مالک یا مدیر مجاز است");
               const {data:botConfig}=await admin.from("owj_ai_bot_config").select("enabled,public_posts_enabled").eq("id",1).maybeSingle();
               if(!botConfig?.enabled||!botConfig?.public_posts_enabled) throw new Error("انتشار محتوای عمومی بات غیرفعال است");
               const headline=typeof args.headline==="string"?args.headline.trim().slice(0,80):"";
@@ -748,8 +748,8 @@ Deno.serve(async req => {
               output={published:true,story_id:story.id,media_path:path,expires_at:story.expires_at,author:"هوش مصنوعی اوج"};
             } else if (toolName === "social_send_dm") {
               if (!userId) throw new Error("برای ارسال پیام خصوصی باید وارد حساب مدیر شوی");
-              const { data: operator } = await admin.from("admin_users").select("user_id").eq("user_id",userId).maybeSingle();
-              if (!operator?.user_id) throw new Error("ارسال پیام از طرف حساب بات فقط با درخواست مدیر مجاز است");
+              const { data: operator } = await admin.from("admin_users").select("user_id,role").eq("user_id",userId).maybeSingle();
+              if (!operator?.user_id || !["owner","admin"].includes(operator.role)) throw new Error("ارسال پیام از طرف حساب بات فقط برای مالک یا مدیر مجاز است");
               const username = typeof args.username === "string" ? args.username.trim().replace(/^@/,"").slice(0,24) : "";
               const dmBody = typeof args.message === "string" ? args.message.trim().slice(0,2000) : "";
               if (!/^[a-zA-Z0-9_]{3,24}$/.test(username) || !dmBody) throw new Error("نام کاربری یا متن پیام معتبر نیست");
