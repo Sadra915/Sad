@@ -205,7 +205,7 @@ test("public leaderboard view uses invoker security and a private curated functi
 test("premium accounts receive a larger server-verified Owj AI quota", () => {
   assert.match(edge, /premium_tick,premium_expires_at/);
   assert.match(edge, /p_max_requests: 1000/);
-  assert.match(edge, /isPremium \? 150000 : 50000/);
+  assert.match(edge, /isPremium \? 300000 : 120000/);
   assert.match(edge, /p_reserved_tokens: 1500, p_actual_tokens: actualTokens/);
 });
 
@@ -265,7 +265,7 @@ test("Owj AI quotas are account-scoped and token gifts increase each account bud
   const capacity = await read("../supabase/migrations/20261216030000_owj_ai_per_account_token_capacity.sql");
   assert.match(edge, /if \(!userId\)/);
   assert.match(edge, /p_max_requests: 1000/);
-  assert.match(edge, /isPremium \? 150000 : 50000/);
+  assert.match(edge, /isPremium \? 300000 : 120000/);
   assert.match(edge, /remaining_tokens: remainingTokens/);
   assert.match(edge, /Math\.min\(1000000, Number\(tokenBonus/);
   assert.match(capacity, /p_max_requests > 5000/);
