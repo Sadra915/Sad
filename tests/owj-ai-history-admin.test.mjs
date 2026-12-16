@@ -56,7 +56,7 @@ test("authenticated AI chats use server-persisted history rather than trusting b
   assert.match(edge, /\.insert\(\[/);
   assert.match(edge, /conversation_id: conversationId/);
   assert.match(edge, /history_saved: historySaved/);
-  assert.match(edge, /userId \? persistedHistory\.slice\(-16\)/);
+  assert.match(edge, /userId \? persistedHistory\.slice\(-8\)/);
 });
 
 test("score adjustment is administrator-only, validated and written to the moderation audit log", () => {
