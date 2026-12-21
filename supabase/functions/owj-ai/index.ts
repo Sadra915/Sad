@@ -248,6 +248,27 @@ Deno.serve(async req => {
   if (req.method === "GET") {
     const auth = req.headers.get("Authorization") ?? "";
     const action = new URL(req.url).searchParams.get("action");
+    if (action === "quota" && !auth.startsWith("Bearer ")) {
+      try {
+        const url = Deno.env.get("SUPABASE_URL")!;
+        const secretRaw = Deno.env.get("SUPABASE_SECRET_KEYS") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+        let serviceKey = secretRaw;
+        try { serviceKey = JSON.parse(secretRaw).default ?? secretRaw; } catch { /* legacy key */ }
+        if (!url || !serviceKey) throw new Error("Supabase service credentials are unavailable");
+        const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+        const ip = req.headers.get("cf-connecting-ip") ?? req.headers.get("x-real-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+        const salt = Deno.env.get("OWJ_AI_QUOTA_SECRET") ?? serviceKey;
+        const ipHash = await hmac("ip:" + ip, salt);
+        const { data, error } = await admin.rpc("get_owj_ai_quota_snapshot", {
+          p_quota_key: ipHash, p_token_limit: 80000, p_request_limit: 200
+        });
+        if (error) throw error;
+        return json(200, { ...data, account_tier: "guest", gifted_tokens: 0 }, origin);
+      } catch (error) {
+        console.error("owj-ai guest quota error", error);
+        return json(500, { error: "دریافت سهمیهٔ مهمان انجام نشد." }, origin);
+      }
+    }
     if (auth.startsWith("Bearer ") && action) {
       try {
         const url = Deno.env.get("SUPABASE_URL")!;
