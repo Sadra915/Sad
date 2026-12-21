@@ -45,7 +45,7 @@ test("admin only offers supported placement and renews expired campaigns", () =>
 test("admin and feed assets use the new cache versions", () => {
   assert.ok(html.includes("admin-app.js?v=20261215e"));
   assert.ok(html.includes("admin-user-center.js?v=20261215-ai-audit"));
-  assert.ok(sw.includes("owj-v73-rich-output-analytics"));
+  assert.ok(sw.includes("owj-v74-guest-quota-fix"));
   assert.ok(html.includes("service-worker.js?v=20261215e"));
 });
 
