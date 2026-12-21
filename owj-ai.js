@@ -35,8 +35,10 @@ async function loadOwjAiQuota() {
   if (!quota || !cfg.supabaseUrl || !cfg.publishableKey) return;
   try {
     const { data: { session } } = await client.auth.getSession();
+    const quotaHeaders = { apikey: cfg.publishableKey };
+    if (session?.access_token) quotaHeaders.Authorization = "Bearer " + session.access_token;
     const response = await fetch(cfg.supabaseUrl + "/functions/v1/owj-ai?action=quota", {
-      headers: { apikey: cfg.publishableKey, Authorization: "Bearer " + (session?.access_token || cfg.publishableKey) },
+      headers: quotaHeaders,
       cache: "no-store",
     });
     const data = await response.json().catch(() => ({}));
@@ -76,7 +78,7 @@ form?.addEventListener("submit", async event => {
     if (session?.user?.id) localStorage.setItem(ownerKey, session.user.id);
     const response = await fetch(cfg.supabaseUrl + "/functions/v1/owj-ai", {
       method: "POST",
-      headers: { "Content-Type": "application/json", apikey: cfg.publishableKey, Authorization: "Bearer " + (session?.access_token || cfg.publishableKey) },
+      headers: { "Content-Type": "application/json", apikey: cfg.publishableKey, ...(session?.access_token ? { Authorization: "Bearer " + session.access_token } : {}) },
       body: JSON.stringify({ message: question, conversation_id: conversationId, history: history.slice(-8) }),
     });
     const result = await response.json().catch(() => ({}));
