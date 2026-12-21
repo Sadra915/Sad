@@ -82,7 +82,7 @@ test("service worker cache version is bumped for the standalone AI assets", () =
   assert.match(worker, /owj-v74-guest-quota-fix/);
   assert.match(pageCss, /quiet, minimal interface pass/);
   assert.match(pageCss, /\.insight-rail\{display:none!important\}/);
-  assert.match(page, /owj-ai\.css\?v=20261221-guest-quota/);
+  assert.match(page, /owj-ai\.css\?v=20261216-rich-output/);
   assert.match(page, /owj-ai-page\.js\?v=20261221-guest-quota/);
 });
 
